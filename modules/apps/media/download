@@ -11,6 +11,7 @@ Usage:
   dlm <URL> [yt-dlp options...]
   dlm -v <URL> [yt-dlp options...]
   dlv <URL> [yt-dlp options...]
+  dlv -w <URL> [yt-dlp options...]
   dlv -v <URL> [yt-dlp options...]
 
 Aliases: m = music, v = video
@@ -22,6 +23,7 @@ Existing Opus is copied; other audio uses capped, source-aware Opus VBR.
 Music is saved under /home/v/sync/music/_unsorted/.
 
 Video defaults to AV1 + Opus in WebM. Only incompatible streams are encoded.
+Use -w or --whatsapp for a compact WhatsApp MP4 (H.264/AAC).
 Use --original with video to retain source codecs without transcoding.
 Video arguments are forwarded to yt-dlp; its default destination is
 /home/v/Downloads/videos/.
@@ -72,16 +74,20 @@ esac
 media_args=()
 keep_video=0
 original=0
+whatsapp=0
 for arg in "$@"; do
   case "$arg" in
     -v|--verbose) verbose=1 ;;
     --original) original=1 ;;
+    -w|--whatsapp) whatsapp=1 ;;
     -k|--keep-video) keep_video=1; media_args+=("$arg") ;;
     --no-keep-video) keep_video=0; media_args+=("$arg") ;;
     *) media_args+=("$arg") ;;
   esac
 done
 [[ "$media_mode" != audio || "$original" == 0 ]] || fail "--original is supported for video downloads"
+[[ "$media_mode" != audio || "$whatsapp" == 0 ]] || fail "--whatsapp is supported for video downloads"
+(( ! original || ! whatsapp )) || fail "--original and --whatsapp are mutually exclusive"
 [[ ${#media_args[@]} -gt 0 ]] || fail "missing URL or yt-dlp option"
 staging_parent="${XDG_CACHE_HOME:-$HOME/.cache}/phoenix-media"
 mkdir -p -- "$staging_parent"
@@ -96,6 +102,7 @@ helper=${PHOENIX_MEDIA_CLI_HELPER:-${BASH_SOURCE[0]%/*}/media-cli.py}
 export PHOENIX_MEDIA_CLI_HELPER="$helper"
 policy_flags=()
 (( ! original )) || policy_flags+=(--original)
+(( ! whatsapp )) || policy_flags+=(--whatsapp)
 "$python_bin" "$helper" policy-args "$media_mode" "${policy_flags[@]}" > "$temporary_files/policy-args"
 mapfile -d '' -t codec_args < "$temporary_files/policy-args"
 diagnostic_output="$temporary_files/yt-dlp.log"

@@ -180,6 +180,27 @@ else:
             PHOENIX_MEDIA_CLI_HELPER=str(ROOT / "media-cli.py"), PHOENIX_MEDIA_AB_AV1=str(optimizer),
             PHOENIX_MEDIA_FFMPEG_DIRECTORY=str(Path(shutil.which("ffmpeg")).parent))
 
+    def test_whatsapp_publishes_compact_faststart_mp4(self):
+        dlv = self.root / "dlv"
+        dlv.symlink_to(ROOT / "download")
+        destination = self.root / "whatsapp"
+        result = subprocess.run(["bash", str(dlv), "-w", "--enable-file-urls",
+            "--load-info-json", str(self.info), "-P", str(destination)],
+            env=dict(self.env, TEST_OPTIMIZER="infeasible"), capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        output = destination / "Fixture Video.mp4"
+        data = output.read_bytes()
+        self.assertLess(data.index(b"moov"), data.index(b"mdat"))
+        self.assertLess(len(data), self.source.stat().st_size)
+        probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
+            "-show_format", "-show_streams", "-of", "json", str(output)]))
+        video, audio = probe["streams"]
+        self.assertEqual(("h264", "Main", "yuv420p", 0), (
+            video["codec_name"], video["profile"], video["pix_fmt"], video["has_b_frames"]))
+        self.assertEqual("aac", audio["codec_name"])
+        self.assertEqual("Fixture Video", probe["format"]["tags"]["title"])
+        self.assertEqual([output], list(destination.iterdir()))
+
     def test_missing_upload_year_is_not_invented(self):
         data = json.loads(self.info.read_text())
         data.pop("upload_date")

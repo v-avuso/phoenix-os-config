@@ -175,6 +175,15 @@ VMAF, NVENC, SVT-AV1 and Opus in one maintained package. The adapter uses upstre
 `crf-search` (NVENC values map to CQ), then performs **one final encode** through
 the existing stream-selective FFmpeg path. There is no local bitrate-search algorithm.
 
+Use `dlv -w <URL>` or `dlv --whatsapp <URL>` to save a separate
+`<title>.mp4` sharing copy. This mode uses H.264 Main without
+B-frames, 8-bit 4:2:0 video, and a single 96 kbit/s AAC track when the source
+has audio. It preserves aspect ratio, caps landscape video at 1280 × 720
+(and portrait video at 720 × 1280), and uses x264 CRF 24 with a 1.4 Mbit/s video bitrate
+ceiling. Output size depends
+on the clip. The MP4 has fast-start metadata and is validated before publication.
+See [WhatsApp's supported video formats](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media#supported-media-types).
+
 Search targets VMAF **96** with a maximum encoded percentage of **100**, minimum
 three 10-second samples, the upstream default sample-every interval, eight VMAF
 threads and no persistent cache. The one-point search margin responds to observed

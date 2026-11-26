@@ -652,7 +652,7 @@ def validate_video_budget(output: Path, source: Path, emit) -> None:
     emit('PHOENIX_ENCODE ' + json.dumps({"status": "quality-result", "vmaf": score}))
 
 
-def validate_media(path: Path, mode: str, source: dict, *, original: bool = False) -> None:
+def validate_media(path: Path, mode: str, source: dict, *, original: bool = False, whatsapp: bool = False) -> None:
     media = probe_media(path)
     streams = media.get("streams", [])
     audio = [s for s in streams if s.get("codec_type") == "audio"]
@@ -663,7 +663,18 @@ def validate_media(path: Path, mode: str, source: dict, *, original: bool = Fals
                     and not s.get("disposition", {}).get("attached_pic")]
     if (mode == "audio" and not audio) or (mode == "video" and not video):
         raise MediaIntegrityError("Output is missing its primary media stream")
-    if not original:
+    if whatsapp:
+        if (path.suffix != ".mp4"
+                or "mp4" not in media.get("format", {}).get("format_name", "").split(",")
+                or sum(s.get("codec_type") == "video" for s in streams) != 1
+                or video[0].get("codec_name") != "h264"
+                or video[0].get("pix_fmt") != "yuv420p"
+                or video[0].get("profile") != "Main" or video[0].get("has_b_frames") != 0
+                or len(audio) != bool(source_audio)
+                or any(s.get("codec_name") != "aac" or s.get("channels", 0) not in (1, 2)
+                       for s in audio)):
+            raise MediaIntegrityError("Output does not match the WhatsApp MP4 profile")
+    elif not original:
         if any(s.get("codec_name") != "opus" for s in audio):
             raise MediaIntegrityError("Output audio is not Opus")
         if mode == "video":
@@ -713,7 +724,7 @@ def retain_original(source: Path, media: dict, reason: Exception, emit) -> Path:
     return source
 
 
-def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=print,
+def enforce_codecs(source: Path, mode: str, *, original: bool = False, whatsapp: bool = False, emit=print,
                    prefer_gpu: bool = True) -> Path:
     media = probe_media(source)
     if original:
@@ -725,17 +736,18 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=prin
     audios = [s for s in streams if s.get("codec_type") == "audio"]
     if (mode == "video" and not videos) or (mode == "audio" and not audios):
         raise RuntimeError("Source is missing its primary media stream")
-    destination = source.with_suffix(".webm" if mode == "video" else ".opus")
-    convert_video = mode == "video" and any(s.get("codec_name") != "av1" for s in videos)
+    destination = source.with_suffix(".mp4" if whatsapp else ".webm" if mode == "video" else ".opus")
+    convert_video = not whatsapp and mode == "video" and any(s.get("codec_name") != "av1" for s in videos)
     convert_audio = any(s.get("codec_name") != "opus" for s in audios)
-    if destination == source and not convert_video and not convert_audio and (mode == "video" or not videos):
+    if not whatsapp and destination == source and not convert_video and not convert_audio and (mode == "video" or not videos):
         emit('PHOENIX_ENCODE ' + json.dumps({"status": "validating"}))
         validate_media(source, mode, media)
         return source
     import tempfile
     duration = positive_number(media.get("format", {}).get("duration"))
     ceiling = float(codec_policy()["audio"]["quality"].removesuffix("K"))
-    measure_audio_bitrates(source, audios)
+    if not whatsapp:
+        measure_audio_bitrates(source, audios)
     gpu = convert_video and prefer_gpu and nvenc_available()
     if convert_video:
         # Do not let optional compression hide a genuinely corrupt download.
@@ -751,32 +763,42 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=prin
         quality = None
     args = [media_tool("ffmpeg"), "-hide_banner", "-v", "error", "-nostdin", "-y", "-i", str(source),
             "-map_metadata", "0", "-map_chapters", "0"]
-    selected = (videos if mode == "video" else []) + audios
-    for stream in selected:
-        args += ["-map", f"0:{stream['index']}"]
-    args += ["-c", "copy"]
-    for index, stream in enumerate(videos if mode == "video" else []):
-        if stream.get("codec_name") != "av1":
-            options = [*(NVENC_OPTIONS if gpu else SOFTWARE_OPTIONS),
-                       "-cq" if gpu else "-crf", f"{quality:g}", "-g", "250"]
-            # Scope every encoder option so mixed AV1/non-AV1 tracks still copy AV1.
-            for option, value in zip(options[::2], options[1::2]):
-                args += [option if option.endswith(":v") else option + ":v", value]
-                args[-2] += f":{index}"
-            high_depth = "10" in str(stream.get("pix_fmt")) or "12" in str(stream.get("pix_fmt"))
-            pixel_format = ("p010le" if gpu else "yuv420p10le") if high_depth else "yuv420p"
-            args += [f"-pix_fmt:v:{index}", pixel_format, f"-fps_mode:v:{index}", "passthrough"]
-    for index, stream in enumerate(audios):
-        if stream.get("codec_name") != "opus":
-            args += [f"-c:a:{index}", "libopus", f"-b:a:{index}", f"{audio_bitrate(stream, ceiling):g}k",
-                     f"-vbr:a:{index}", "on"]
+    if whatsapp:
+        args += ["-map", f"0:{videos[0]['index']}", "-c:v", "libx264", "-preset", "medium",
+                 "-crf", "24", "-maxrate", "1400k", "-bufsize", "1400k",
+                 "-profile:v", "main", "-bf", "0", "-pix_fmt", "yuv420p",
+                 "-vf", "scale=w='min(iw,if(gte(dar,1),1280,720))':h='min(ih,if(gte(dar,1),720,1280))'"
+                        ":force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1",
+                 "-fps_mode:v", "passthrough", "-movflags", "+faststart"]
+        if audios:
+            args += ["-map", f"0:{audios[0]['index']}", "-c:a", "aac", "-b:a", "96k", "-ac", "2"]
+    else:
+        selected = (videos if mode == "video" else []) + audios
+        for stream in selected:
+            args += ["-map", f"0:{stream['index']}"]
+        args += ["-c", "copy"]
+        for index, stream in enumerate(videos if mode == "video" else []):
+            if stream.get("codec_name") != "av1":
+                options = [*(NVENC_OPTIONS if gpu else SOFTWARE_OPTIONS),
+                           "-cq" if gpu else "-crf", f"{quality:g}", "-g", "250"]
+                # Scope every encoder option so mixed AV1/non-AV1 tracks still copy AV1.
+                for option, value in zip(options[::2], options[1::2]):
+                    args += [option if option.endswith(":v") else option + ":v", value]
+                    args[-2] += f":{index}"
+                high_depth = "10" in str(stream.get("pix_fmt")) or "12" in str(stream.get("pix_fmt"))
+                pixel_format = ("p010le" if gpu else "yuv420p10le") if high_depth else "yuv420p"
+                args += [f"-pix_fmt:v:{index}", pixel_format, f"-fps_mode:v:{index}", "passthrough"]
+        for index, stream in enumerate(audios):
+            if stream.get("codec_name") != "opus":
+                args += [f"-c:a:{index}", "libopus", f"-b:a:{index}", f"{audio_bitrate(stream, ceiling):g}k",
+                         f"-vbr:a:{index}", "on"]
     descriptor, temporary = tempfile.mkstemp(prefix=".phoenix-codecs-", suffix=destination.suffix,
                                             dir=source.parent)
     os.close(descriptor)
     staged = Path(temporary)
     args += ["-progress", "pipe:1", "-stats_period", "1", str(staged)]
     start = time.monotonic()
-    encoder = "NVENC" if gpu else "SVT-AV1" if convert_video else "Opus" if convert_audio else "stream copy"
+    encoder = "H.264" if whatsapp else "NVENC" if gpu else "SVT-AV1" if convert_video else "Opus" if convert_audio else "stream copy"
     emit('PHOENIX_ENCODE ' + json.dumps({"status": "started", "encoder": encoder, "argv": args}))
     try:
         with tempfile.TemporaryFile(mode="w+") as diagnostics:
@@ -799,7 +821,7 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=prin
                     if convert_video:
                         emit('PHOENIX_ENCODE ' + json.dumps({"status": "diagnostic", "detail": detail}))
                         raise OptimizationUnavailable("AV1 encoding failed")
-                    raise EncodingError("FFmpeg audio conversion failed: " + detail)
+                    raise EncodingError(f"FFmpeg {encoder} conversion failed: " + detail)
             finally:
                 process.stdout.close()
                 if process.poll() is None:
@@ -807,7 +829,7 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=prin
                     process.wait()
         encoding_seconds = time.monotonic() - start
         emit('PHOENIX_ENCODE ' + json.dumps({"status": "validating"}))
-        validate_media(staged, mode, media)
+        validate_media(staged, mode, media, whatsapp=whatsapp)
         if convert_video:
             validate_video_budget(staged, source, emit)
         if destination != source and destination.exists():
@@ -823,11 +845,15 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, emit=prin
         staged.unlink(missing_ok=True)
 
 
-def policy_args(mode: str, *, original: bool = False) -> int:
+def policy_args(mode: str, *, original: bool = False, whatsapp: bool = False) -> int:
     policy = codec_policy()
     args = ["--format", "bestvideo+bestaudio/best" if original and mode == "video"
             else "bestaudio/best" if original else policy[mode]["format"]]
-    if mode == "video" and not original:
+    if whatsapp:
+        args = ["--format", "bestvideo+bestaudio/best/bestvideo",
+                "--format-sort", "res:720", "--merge-output-format", "mkv",
+                "--postprocessor-args", "Metadata+ffmpeg_o:-movflags +faststart"]
+    elif mode == "video" and not original:
         args += ["--merge-output-format", policy[mode]["container"]]
     if os.environ.get("PHOENIX_MEDIA_FFMPEG_DIRECTORY"):
         args += ["--ffmpeg-location", os.environ["PHOENIX_MEDIA_FFMPEG_DIRECTORY"]]
@@ -838,7 +864,8 @@ def policy_args(mode: str, *, original: bool = False) -> int:
         args += ["--postprocessor-args", "Metadata+ffmpeg_o:-map -0:v?"]
     args += ["--no-embed-metadata", "--no-embed-chapters", "--no-embed-thumbnail",
              "--plugin-dirs", plugins, "--use-postprocessor",
-             f"PhoenixCodecs:mode={mode};original={str(original).lower()}", "--no-ignore-errors"]
+             f"PhoenixCodecs:mode={mode};original={str(original).lower()}"
+             + (";whatsapp=true" if whatsapp else ""), "--no-ignore-errors"]
     sys.stdout.buffer.write(b"\0".join(a.encode() for a in args) + b"\0")
     return 0
 
@@ -863,9 +890,10 @@ def main() -> int:
     policy_parser = commands.add_parser("policy-args")
     policy_parser.add_argument("mode", choices=["audio", "video"])
     policy_parser.add_argument("--original", action="store_true")
+    policy_parser.add_argument("--whatsapp", action="store_true")
     arguments = parser.parse_args()
     if arguments.command == "policy-args":
-        return policy_args(arguments.mode, original=arguments.original)
+        return policy_args(arguments.mode, original=arguments.original, whatsapp=arguments.whatsapp)
     if arguments.command == "diagnose-merge":
         return diagnose_merge(arguments.output, arguments.seconds)
     if arguments.command == "run-download":

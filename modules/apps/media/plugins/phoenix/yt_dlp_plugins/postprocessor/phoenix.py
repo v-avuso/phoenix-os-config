@@ -14,10 +14,11 @@ from yt_dlp.utils import PostProcessingError
 
 
 class PhoenixCodecsPP(PostProcessor):
-    def __init__(self, downloader=None, mode="video", original="false"):
+    def __init__(self, downloader=None, mode="video", original="false", whatsapp="false"):
         super().__init__(downloader)
         self.mode = mode
         self.original = original == "true"
+        self.whatsapp = whatsapp == "true"
         helper = Path(os.environ["PHOENIX_MEDIA_CLI_HELPER"])
         spec = importlib.util.spec_from_file_location("phoenix_media_cli", helper)
         self.cli = importlib.util.module_from_spec(spec)
@@ -61,10 +62,12 @@ class PhoenixCodecsPP(PostProcessor):
         except self.cli.MediaIntegrityError as error:
             raise PostProcessingError(f"Media validation failed: {error}") from error
         source_size = source.stat().st_size
-        expected = source if self.original else source.with_suffix(".webm" if self.mode == "video" else ".opus")
+        expected = source if self.original else source.with_suffix(
+            ".mp4" if self.whatsapp else ".webm" if self.mode == "video" else ".opus")
         self.destination_available(info, expected)
         try:
             output = self.cli.enforce_codecs(source, self.mode, original=self.original,
+                                             whatsapp=self.whatsapp,
                                              emit=lambda record: print(record, flush=True))
         except self.cli.MediaIntegrityError as error:
             raise PostProcessingError(f"Media validation failed: {error}") from error
@@ -94,7 +97,8 @@ class PhoenixCodecsPP(PostProcessor):
         self.emit(status="validating")
         try:
             fallback = self.mode == "video" and (info["vcodec"] != "av1" or info["acodec"] not in ("opus", "none"))
-            self.cli.validate_media(output, self.mode, source_media, original=self.original or fallback)
+            self.cli.validate_media(output, self.mode, source_media, original=self.original or fallback,
+                                    whatsapp=self.whatsapp)
         except (OSError, ValueError, RuntimeError) as error:
             raise PostProcessingError(f"Media validation failed after metadata/artwork: {error}") from error
         if output != source:
