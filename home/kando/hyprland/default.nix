@@ -3,9 +3,31 @@
 let
   cfg = config.phoenix.kando;
   hypr = (import ../../../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland.hyprland;
+  recoverShortcuts = pkgs.writeShellApplication {
+    name = "phoenix-kando-recover-shortcuts";
+    runtimeInputs = [
+      hypr
+      pkgs.jq
+      pkgs.systemd
+      pkgs.coreutils
+    ];
+    text = builtins.readFile ./recover-shortcuts.sh;
+  };
 in
 {
   sessionTarget = "hyprland-session.target";
+  shortcutRecoveryService = {
+    Unit = {
+      Description = "Recover missing Kando shortcuts in Hyprland";
+      PartOf = [ "hyprland-session.target" ];
+    };
+    Service = {
+      ExecStart = "${recoverShortcuts}/bin/phoenix-kando-recover-shortcuts";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "hyprland-session.target" ];
+  };
   commands = {
     overview = ''${hypr}/bin/hyprctl eval 'hl.plugin.hyprexpo.expo("on all")' '';
     nextWorkspace = "${hypr}/bin/hyprctl eval 'phoenix_workspace_step(1)'";

@@ -84,6 +84,11 @@ and restart. This deliberately differs from Caelestia/VSCodium experiment
 preservation: promote Kando edits before restarting it. Chromium caches and other
 app-owned state remain untouched. Menu-launched apps regain the normal config
 root and use upstream systemd isolation to survive a Kando service restart.
+During the Hyprland session, a user service checks both Kando shortcut
+registrations every three seconds. If a registration stays missing across two
+valid compositor replies and the same Kando process is still running, it
+restarts Kando and checks for both shortcuts again. Failed recovery attempts
+back off before retrying. See the `kando-shortcut-recovery.service` user journal.
 The restricted non-root filter debounces the physical mouse's two side buttons
 and emits held F23 (global) / F24 (context) through a separate virtual keyboard.
 Mouse movement, ordinary clicks and high-resolution scrolling pass unchanged.

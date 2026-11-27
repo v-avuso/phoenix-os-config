@@ -176,6 +176,7 @@ in
       run ${writer} "$mode" ${configBaseline} ${lib.escapeShellArg "${directory}/config.json"} object
       run ${writer} "$mode" ${menusBaseline} ${lib.escapeShellArg "${directory}/menus.json"} object
     '';
+    systemd.user.services.kando-shortcut-recovery = desktop.shortcutRecoveryService;
     # Requested restart semantics: only these two declarations reset at every
     # start, including login. Promote GUI experiments before restarting Kando.
     # Chromium caches, achievements and other app state are never reconciled.
