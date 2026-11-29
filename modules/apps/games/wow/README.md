@@ -35,7 +35,7 @@ resolution results and Toolkit limitation. Release matching does not prove
 in-game compatibility. WowUp-managed packages remain separate; if WowUp scans
 Forever, mark InstaWoW-owned packages Ignore with Auto Update off before writes.
 
-**74 desired instawow packages + 16 WowUp-CF packages.** The original ElvUI/ToxiUI profile,
+**75 desired instawow packages + 16 WowUp-CF packages.** The original ElvUI/ToxiUI profile,
 bindings, casting settings and private WTF files are preserved. The user has completed ToxiUI's in-game installer and customization;
 this addon batch preserves those current settings and does not launch WoW.
 **No addon-specific configuration overrides, new ToxiUI profiles or action-bar bindings have been
