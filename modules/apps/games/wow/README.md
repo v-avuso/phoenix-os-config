@@ -35,7 +35,7 @@ resolution results and Toolkit limitation. Release matching does not prove
 in-game compatibility. WowUp-managed packages remain separate; if WowUp scans
 Forever, mark InstaWoW-owned packages Ignore with Auto Update off before writes.
 
-**72 desired instawow packages + 16 WowUp-CF packages.** The original ElvUI/ToxiUI profile,
+**74 desired instawow packages + 16 WowUp-CF packages.** The original ElvUI/ToxiUI profile,
 bindings, casting settings and private WTF files are preserved. The user has completed ToxiUI's in-game installer and customization;
 this addon batch preserves those current settings and does not launch WoW.
 **No addon-specific configuration overrides, new ToxiUI profiles or action-bar bindings have been
@@ -54,6 +54,22 @@ The **12 newer BtWQuests package records** may need discovery and Ignore reconci
 individual folders: after cleanup, 84 packages supply 151 AddOns folders, including bundled modules. Do not
 reinstall or adopt either manager's packages in the other. The ten new English voice packs below
 are also instawow-owned and must be ignored if WowUp discovers them.
+
+## Angleur
+
+InstaWoW installs Angleur from its [GitHub releases](https://github.com/LegolandoBloom/Angleur).
+After deploying the manifest, use `wow-addons sync` with WoW closed to install
+missing Retail packages. The 05:00 Europe/Berlin updater syncs the same manifest
+and checks installed packages for updates. Forever uses its own profile and
+release selection. Better Fishing remains managed by WowUp-CF. If WowUp
+discovers Angleur, set **Ignore** and turn **Auto Update** off.
+
+InstaWoW also installs [Angleur_Underlight](https://github.com/LegolandoBloom/Angleur_Underlight/releases)
+from GitHub without a CurseForge API key. It switches fishing rods for swimming.
+For the Underlight Angler artifact-trait display fix, use Plumber's
+**NPC Interaction → Blitz Fix: Underlight Angler**. Plumber is already in the
+same manifest. If WowUp discovers the plugin, set **Ignore** and turn
+**Auto Update** off.
 
 ## SimulationCraft and Voidcore prompts
 
