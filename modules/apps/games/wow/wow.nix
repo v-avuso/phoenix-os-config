@@ -26,8 +26,9 @@ let
       pkgs.coreutils
     ];
     text = ''
-      mkdir -p "''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow"
-      exec 9>"''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow/lock"
+      wow_state="''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow"
+      mkdir -p "$wow_state"
+      exec 9>"$wow_state/lock"
       flock -w 60 9
       exec python3 ${./deploy-toolkit.py} "$@"
     '';
@@ -56,7 +57,11 @@ let
   };
   tsmSession = pkgs.writeShellApplication {
     name = "wow-tsm-session";
-    runtimeInputs = [ tsmApp pkgs.procps pkgs.coreutils ];
+    runtimeInputs = [
+      tsmApp
+      pkgs.procps
+      pkgs.coreutils
+    ];
     text = builtins.readFile ./tsm-session.sh;
   };
   battleNet = pkgs.writeShellApplication {
@@ -117,7 +122,10 @@ let
       tag = "v7.3.0";
       hash = "sha256-NJDx1eUj+0Vq61lmR0y8R+H6sV8ajUFIpBrWzw2vATA=";
     };
-    patches = (old.patches or [ ]) ++ [ ./instawow-bounded-ranges.patch ];
+    patches = (old.patches or [ ]) ++ [
+      ./instawow-bounded-ranges.patch
+      ./instawow-warn-only.patch
+    ];
     nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.python3.pkgs.versioningit ];
     # GitHub archives omit Git metadata; versioningit supports an explicit fallback.
     postPatch = ''
@@ -170,8 +178,9 @@ let
       pkgs.coreutils
     ];
     text = ''
-      mkdir -p "''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow"
-      exec 9>"''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow/lock"
+      wow_state="''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow"
+      mkdir -p "$wow_state"
+      exec 9>"$wow_state/lock"
       flock -w 3600 9
       wow_sync() {
         while IFS= read -r addon; do
@@ -185,9 +194,18 @@ let
       if [[ "''${1:-}" == sync ]]; then
         wow_sync
       elif [[ "''${1:-}" == sync-forever ]]; then
-        wow_sync_forever ${./wow-addons.json}
+        wow_sync_forever ${./wow-addons-forever.json}
       elif [[ "''${1:-}" == scheduled-update ]]; then
-        wow_manifest=${./wow-addons.json}
+        wow_manifest=${./wow-addons-forever.json}
+        wow_retail_enabled=${lib.boolToString config.phoenix.wow.updates.retail.enable}
+        wow_forever_enabled=${lib.boolToString config.phoenix.wow.updates.forever.enable}
+        export INSTAWOW_WARN_ONLY_ADDONS=${lib.escapeShellArg (builtins.toJSON config.phoenix.wow.updates.warnOnlyAddons)}
+        export TZDIR=${pkgs.tzdata}/share/zoneinfo
+        shift
+        if [[ $# != 0 && ( $# != 1 || $1 != --force ) ]]; then
+          echo 'Usage: wow-addons scheduled-update [--force]' >&2
+          exit 2
+        fi
         ${builtins.readFile ./scheduled-update.sh}
       else
         exec instawow -v -p phoenix-retail "$@"
@@ -206,6 +224,19 @@ in
       type = lib.types.strMatching "/.+";
       default = "${user.homeDirectory}/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns";
       description = "Existing WoW Forever AddOns directory for its separate InstaWoW profile.";
+    };
+    updates = {
+      retail.enable = lib.mkEnableOption "scheduled Retail add-on updates" // {
+        default = true;
+      };
+      forever.enable = lib.mkEnableOption "scheduled Forever add-on updates" // {
+        default = true;
+      };
+      warnOnlyAddons = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Package source URIs whose instawow errors count as warnings during scheduled updates.";
+      };
     };
     toolkit.enable = lib.mkOption {
       type = lib.types.bool;
@@ -254,6 +285,9 @@ in
         Unit = {
           Description = "Update managed WoW Retail and Forever add-ons";
           OnFailure = [ "wow-addons-update-notify.service" ];
+          # A persistent timer can start the oneshot during Home Manager's reload.
+          # Let that run finish without making activation wait on provider traffic.
+          X-SwitchMethod = "keep-old";
         };
         Service = {
           Type = "oneshot";
@@ -270,22 +304,24 @@ in
           CacheDirectoryMode = "0700";
           StateDirectory = "instawow phoenix-wow";
           StateDirectoryMode = "0700";
-          BindPaths = [
-            "\"${addonDir}\""
-            "\"${foreverAddonDir}\""
-            "%h/.config/instawow"
-            "%h/.cache/instawow"
-            "%h/.local/state/instawow"
-            "%h/.local/state/phoenix-wow"
-          ];
-          ReadWritePaths = [
-            "\"${addonDir}\""
-            "\"${foreverAddonDir}\""
-            "%h/.config/instawow"
-            "%h/.cache/instawow"
-            "%h/.local/state/instawow"
-            "%h/.local/state/phoenix-wow"
-          ];
+          BindPaths =
+            lib.optional config.phoenix.wow.updates.retail.enable "\"${addonDir}\""
+            ++ lib.optional config.phoenix.wow.updates.forever.enable "\"${foreverAddonDir}\""
+            ++ [
+              "%h/.config/instawow"
+              "%h/.cache/instawow"
+              "%h/.local/state/instawow"
+              "%h/.local/state/phoenix-wow"
+            ];
+          ReadWritePaths =
+            lib.optional config.phoenix.wow.updates.retail.enable "\"${addonDir}\""
+            ++ lib.optional config.phoenix.wow.updates.forever.enable "\"${foreverAddonDir}\""
+            ++ [
+              "%h/.config/instawow"
+              "%h/.cache/instawow"
+              "%h/.local/state/instawow"
+              "%h/.local/state/phoenix-wow"
+            ];
         };
       };
       systemd.user.services.wow-addons-update-notify = {
@@ -297,15 +333,21 @@ in
           ProtectSystem = "strict";
         };
       };
-      systemd.user.timers.wow-addons-update = {
-        Unit.Description = "Daily WoW add-on updates at 05:00 Berlin time";
-        Timer = {
-          OnCalendar = "*-*-* 05:00:00 Europe/Berlin";
-          Persistent = true;
-          AccuracySec = "1min";
-        };
-        Install.WantedBy = [ "timers.target" ];
-      };
+      systemd.user.timers.wow-addons-update =
+        lib.mkIf (config.phoenix.wow.updates.retail.enable || config.phoenix.wow.updates.forever.enable)
+          {
+            Unit.Description = "Daily WoW add-on updates with startup and hourly catch-up";
+            Timer = {
+              OnCalendar = [
+                "*-*-* 05:00:00 Europe/Berlin"
+                "*-*-* *:15:00 Europe/Berlin"
+              ];
+              OnStartupSec = "2min";
+              Persistent = true;
+              AccuracySec = "1min";
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
     };
   };
 }

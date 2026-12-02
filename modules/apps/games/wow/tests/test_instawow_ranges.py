@@ -117,5 +117,32 @@ class DeadlineTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(.01)
 
 
+
+
+class WarningOnlyTests(unittest.TestCase):
+    def test_only_configured_package_errors_become_warnings(self):
+        from click import Context, unstyle
+        from click.exceptions import Exit
+        from instawow.cli import cli, report_results
+
+        optional = Defn('github', 'fixture/optional')
+        required = Defn('github', 'fixture/required')
+        error = InternalError('fixture timeout')
+        config = SimpleNamespace(global_config=SimpleNamespace(auto_update_check=False))
+        with patch.object(ctx.config, 'config', return_value=config), Context(cli):
+            with patch.dict('os.environ', {'INSTAWOW_WARN_ONLY_ADDONS': '["github:Fixture/Optional"]'}):
+                for results, expected in (([(optional, error)], 0),
+                                          ([(optional, error), (required, error)], 1)):
+                    with self.subTest(expected=expected), patch('click.echo') as echo:
+                        with self.assertRaises(Exit) as exit:
+                            report_results(results, exit=True)
+                        self.assertEqual(exit.exception.exit_code, expected)
+                        self.assertIn('github:fixture/optional (warning only)', unstyle(echo.call_args.args[0]))
+            with patch.dict('os.environ', {'INSTAWOW_WARN_ONLY_ADDONS': '[]'}), patch('click.echo'):
+                with self.assertRaises(Exit) as exit:
+                    report_results([(optional, error)], exit=True)
+                self.assertEqual(exit.exception.exit_code, 1)
+
+
 if __name__ == '__main__':
     unittest.main()

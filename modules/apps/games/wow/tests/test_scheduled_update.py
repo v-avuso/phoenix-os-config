@@ -10,9 +10,11 @@ HELPER = Path(__file__).resolve().parents[1] / "scheduled-update.sh"
 
 
 class ScheduledUpdateTests(unittest.TestCase):
-    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False):
+    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            for profile in existing:
+                (root / f"{profile}.last-success").write_text("2026-12-02\n")
             # Executable stubs preserve exit status and externally visible call order.
             for name, body in {
                 "pgrep": '''i=$(cat "$TEST_ROOT/guard-index" 2>/dev/null || echo 0)
@@ -41,22 +43,40 @@ wow_sync() {
 }
 wow_sync_forever() { echo forever-sync >> "$TEST_ROOT/events"; }
 wow_manifest=fixture
-source "$1"
+wow_state=$TEST_ROOT
+wow_forever_enabled=$FOREVER_ENABLED
+wow_retail_enabled=true
+date() { echo '2026-12-02 12'; }
+helper=$1
+shift
+source "$helper"
 '''
             result = subprocess.run(
-                ["bash", "-c", script, "test", str(HELPER)],
+                ["bash", "-c", script, "test", str(HELPER), *(["--force"] if force else [])],
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
-                     "TEST_ROOT": str(root), "GUARDS": guards,
+                     "TEST_ROOT": str(root), "GUARDS": guards, "FOREVER_ENABLED": str(forever).lower(),
                      "SYNC_FAILURES": str(sync_failures), "UPDATE_FAILURES": str(update_failures)},
                 capture_output=True, text=True,
             )
             events = (root / "events").read_text().splitlines() if (root / "events").exists() else []
+            result.stamps = {p.stem: p.read_text().strip() for p in root.glob("*.last-success")}
             return result, events
 
     def test_success_stops_after_one_attempt(self):
         result, events = self.run_update()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sync", "update:phoenix-retail"])
+
+    def test_catchup_skips_the_client_that_already_succeeded(self):
+        result, events = self.run_update(existing=("phoenix-forever",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["sync", "update:phoenix-retail"])
+        self.assertEqual(result.stamps, {"phoenix-forever": "2026-12-02", "phoenix-retail": "2026-12-02"})
+
+    def test_disabled_forever_stays_disabled_when_forced(self):
+        result, events = self.run_update(existing=("phoenix-retail",), forever=False, force=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["sync", "update:phoenix-retail"])
 
     def test_transient_sync_failure_retries_whole_sequence(self):
         result, events = self.run_update(sync_failures=1)
@@ -72,11 +92,13 @@ source "$1"
         result, events = self.run_update(update_failures=2)
         self.assertEqual(result.returncode, 23)
         self.assertIn("update:phoenix-retail", events)
+        self.assertEqual(result.stamps, {"phoenix-retail": "2026-12-02"})
 
     def test_running_game_skips_without_mutation(self):
         result, events = self.run_update(guards="0")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, [])
+        self.assertEqual(result.stamps, {})
 
     def test_game_started_during_sync_skips_update(self):
         result, events = self.run_update(guards="1 0")

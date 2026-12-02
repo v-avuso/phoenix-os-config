@@ -1,0 +1,53 @@
+--- a/src/instawow/cli/__init__.py
++++ b/src/instawow/cli/__init__.py
+@@ -3,6 +3,8 @@
+ import contextvars
+ import datetime as dt
+ import enum
++import json
++import os
+ import textwrap
+ from collections.abc import Awaitable, Collection, Mapping, Sequence
+ from functools import partial, reduce
+@@ -37,7 +39,21 @@
+         if outdated:
+             click.echo(f'{_WARNING_SYMBOL} instawow v{new_version} is available')
+ 
+-    def result_to_symbol(result: _results.Result[Any]):
++    warning_addons = {
++        uri.casefold()
++        for uri in json.loads(os.environ.get('INSTAWOW_WARN_ONLY_ADDONS', '[]'))
++    }
++
++    def is_warning(addon: definitions.Defn, result: _results.Result[Any]) -> bool:
++        return _results.is_error_result(result) and (
++            addon.as_uri().casefold() in warning_addons
++            or (addon.id is not None and addon.as_uri(alias_is_id=True) in warning_addons)
++        )
++
++    def result_to_symbol(addon: definitions.Defn, result: _results.Result[Any]):
++        if is_warning(addon, result):
++            return _WARNING_SYMBOL
++
+         match result:
+             case _results.InternalError():
+                 return _WARNING_SYMBOL
+@@ -47,7 +63,8 @@
+                 return _SUCCESS_SYMBOL
+ 
+     report = '\n'.join(
+-        f'{result_to_symbol(r)} {click.style(a.as_uri(), bold=True)}\n'
++        f'{result_to_symbol(a, r)} {click.style(a.as_uri(), bold=True)}'
++        f'{" (warning only)" if is_warning(a, r) else ""}\n'
+         f'{textwrap.fill(str(r), initial_indent=" " * 2, subsequent_indent=" " * 4)}'
+         for a, r in results
+     )
+@@ -55,7 +72,7 @@
+         click.echo(report)
+ 
+     if exit:
+-        exit_code = any(_results.is_error_result(r) for _, r in results)
++        exit_code = any(_results.is_error_result(r) and not is_warning(a, r) for a, r in results)
+         click.get_current_context().exit(
+             exit_code,
+         )

@@ -32,12 +32,9 @@ class SystemdRuntimeTests(unittest.TestCase):
             attempts = root / "attempts"
             catchup = root / "catchup"
             runner = root / "failure.sh"
-            runner.write_text("set -euo pipefail\n"
-                              "pgrep() { return 1; }\n"
-                              "sleep() { :; }\n"
-                              "wow_sync_forever() { :; }\nwow_manifest=fixture\ninstawow() { return 0; }\n"
-                              f"wow_sync() {{ echo attempt >> {shlex.quote(str(attempts))}; return 23; }}\n"
-                              f"source {shlex.quote(str(HELPER))}\n")
+            settings = (f"wow_state={shlex.quote(str(root))}\n"
+                        "wow_forever_enabled=false\nwow_retail_enabled=true\n"
+                        "set -- --force\n")
             shell = subprocess.check_output(["sh", "-c", "command -v bash"], text=True).strip()
             units = {
                 names[0]: f"[Unit]\nOnFailure={names[1]}\n[Service]\nType=oneshot\nExecStart={shell} {runner}\n",
@@ -64,7 +61,7 @@ class SystemdRuntimeTests(unittest.TestCase):
                         "wow_sync() { local count=0; "
                         f"if [[ -f {attempts} ]]; then count=$(wc -l < {attempts}); fi; "
                         f"echo attempt >> {attempts}; (( count >= {failures} )) || return 23; }}\n"
-                        f"source {shlex.quote(str(HELPER))}\n"
+                        + settings + f"source {shlex.quote(str(HELPER))}\n"
                     )
                     ctl("start", names[0])
                     actual_attempts = len(attempts.read_text().splitlines()) if attempts.exists() else 0
@@ -75,7 +72,7 @@ class SystemdRuntimeTests(unittest.TestCase):
                                   "pgrep() { return 1; }\nsleep() { :; }\n"
                                   "wow_sync_forever() { :; }\nwow_manifest=fixture\ninstawow() { return 0; }\n"
                                   f"wow_sync() {{ echo attempt >> {shlex.quote(str(attempts))}; return 23; }}\n"
-                                  f"source {shlex.quote(str(HELPER))}\n")
+                                  + settings + f"source {shlex.quote(str(HELPER))}\n")
                 result = ctl("start", names[0], check=False)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 deadline = time.monotonic() + 5

@@ -58,9 +58,30 @@ wow_update_profile() {
   return "$status"
 }
 
+# Treat 05:00 Berlin time as the start of the update day. A startup check
+# before then can recover yesterday's run without consuming today's.
+read -r wow_day wow_hour <<< "$(TZ=Europe/Berlin date '+%F %H')"
+if (( 10#$wow_hour < 5 )); then
+  wow_day=$(TZ=Europe/Berlin date -d "$wow_day 12:00 yesterday" +%F)
+fi
+
+wow_update_if_due() {
+  local profile=$1 stamp="$wow_state/$1.last-success" pending="$wow_state/$1.last-success.tmp"
+  if [[ $wow_force != --force && -f $stamp && $(<"$stamp") == "$wow_day" ]]; then
+    return 0
+  fi
+  wow_update_profile "$profile" || return "$?"
+  printf '%s\n' "$wow_day" > "$pending" && mv -f -- "$pending" "$stamp"
+}
+
 # Each client gets an independent bounded budget and is attempted even if the
 # other fails; retain a failure for the existing terminal notification.
+wow_force=${1:-}
 result=0
-wow_update_profile phoenix-forever || result=$?
-wow_update_profile phoenix-retail || result=$?
+if [[ $wow_forever_enabled == true ]]; then
+  wow_update_if_due phoenix-forever || result=$?
+fi
+if [[ $wow_retail_enabled == true ]]; then
+  wow_update_if_due phoenix-retail || result=$?
+fi
 exit "$result"

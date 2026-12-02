@@ -242,13 +242,31 @@ consent and package availability still apply; no provider request was routed thr
 Keep all WowUp automatic updates and autostart off for today's setup; update only its chosen,
 non-ignored packages individually with WoW closed. Neither manager should touch the other's folders.
 
-The instawow user timer remains **05:00 Europe/Berlin**, `Persistent=true`, with a
-single shared flock, terminal-only notification and safe WoW-running skips. It
-updates only its database/manifest packages. Each client receives an independent
-300-second network budget including retries; a failure for either still allows
-the other to run and triggers the terminal notification. The 60-second retry remains when time permits, while 300/900-second waits
-no longer extend a timed-out batch. File extraction/database writes are not killed
-by the network deadline; local sync, lock waits and safe writes can extend runtime.
+The instawow user timer runs at **05:00 Europe/Berlin**, with persistent calendar
+catch-up, a user-manager startup check and hourly checks at :15. Under the shared
+lock, each enabled profile skips provider requests once its sync and update have
+completed for the current 05:00-to-05:00 update day. The profile's success date is
+stored in `~/.local/state/phoenix-wow`. Interrupted or failed profiles remain due,
+and a running WoW client defers the update without recording success.
+`systemctl --user start wow-addons-update.service` checks for pending work now.
+`wow-addons scheduled-update --force` reruns enabled profiles from the shell.
+
+Set `phoenix.wow.updates.retail.enable` and `phoenix.wow.updates.forever.enable`
+in the host configuration to select scheduled clients. On metal-4tb, Retail is
+enabled and Forever is paused. Manual `wow-addons sync-forever` still uses the
+explicit `wow-addons-forever.json` manifest, which starts with the installed Forever
+package set and excludes the Retail BtWQuests entries. Sync is additive.
+
+`phoenix.wow.updates.warnOnlyAddons` lists exact instawow source URIs whose
+package errors are logged as warnings during scheduled sync and update. The
+Vanilla Chatty Little NPC voiceover pack is configured for both clients.
+Other package errors still fail the batch and trigger the terminal notification.
+A warning-only result permits the day's batch to complete, and the package will be
+tried again on the next update day or forced run.
+
+Each profile has an independent 300-second network budget per invocation,
+including the 60-second retry when time permits. Local lock waits and safe
+file or database writes can extend runtime beyond the network budget.
 
 The pinned `instawow-bounded-ranges.patch` keeps native concurrency and update
 semantics. GitHub's assets API returned 501 for suffix ranges (`bytes=-25000`),
