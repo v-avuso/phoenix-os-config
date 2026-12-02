@@ -100,7 +100,7 @@ alongside `xwayland = true` and the existing `game*` tag. Thus the identifying t
 is already available for a static rule; no title-change listener is needed.
 
 The override requires that exact title, XWayland, and either `steam_app_default`
-or `wow.exe` (observed on 2026-12-02). It sets native `fullscreen = true`.
+or `wow.exe` (observed on 2026-12-02). It sets native `fullscreen = true` and suppresses client fullscreen and maximize requests.
 It does not match differently titled Battle.net,
 Wine dialogs or other applications sharing that class. Existing game tiling remains
 responsible for `floating = false`. Hyprland 0.56.2 applies static fullscreen once

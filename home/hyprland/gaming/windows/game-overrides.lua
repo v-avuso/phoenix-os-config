@@ -15,6 +15,7 @@ return function(options)
           xwayland = true,
         },
         fullscreen = true,
+        suppress_event = "fullscreen maximize",
       })
     end
   end

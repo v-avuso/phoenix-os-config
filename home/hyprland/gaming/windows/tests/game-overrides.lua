@@ -9,14 +9,15 @@ configure({enable = true, excluded_classes = {}})
 assert(#rules == 2)
 assert(rules[1].match.class == "^steam_app_default$")
 assert(rules[2].match.class == "^wow\\.exe$")
--- The override changes only startup fullscreen; tiling, input and placement
+-- The override owns fullscreen and client event suppression; tiling, input and placement
 -- remain owned by their existing policies.
 for _, rule in ipairs(rules) do
   assert(rule.fullscreen == true)
+  assert(rule.suppress_event == "fullscreen maximize")
   assert(rule.match.title == "^World of Warcraft$")
   assert(rule.match.xwayland == true)
   for key in pairs(rule) do
-    assert(key == "match" or key == "fullscreen")
+    assert(key == "match" or key == "fullscreen" or key == "suppress_event")
   end
   for key in pairs(rule.match) do
     assert(key == "class" or key == "title" or key == "xwayland")
