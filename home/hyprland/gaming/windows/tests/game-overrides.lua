@@ -6,23 +6,31 @@ hl = {
   dispatch = function() error("Existing windows must remain untouched") end,
 }
 configure({enable = true, excluded_classes = {}})
-assert(#rules == 1)
-local rule = rules[1]
-assert(rule.fullscreen == true)
-assert(rule.match.class == "^steam_app_default$")
-assert(rule.match.title == "^World of Warcraft$")
-assert(rule.match.xwayland == true)
+assert(#rules == 2)
+assert(rules[1].match.class == "^steam_app_default$")
+assert(rules[2].match.class == "^wow\\.exe$")
 -- The override changes only startup fullscreen; tiling, input and placement
 -- remain owned by their existing policies.
-for key in pairs(rule) do
-  assert(key == "match" or key == "fullscreen")
+for _, rule in ipairs(rules) do
+  assert(rule.fullscreen == true)
+  assert(rule.match.title == "^World of Warcraft$")
+  assert(rule.match.xwayland == true)
+  for key in pairs(rule) do
+    assert(key == "match" or key == "fullscreen")
+  end
+  for key in pairs(rule.match) do
+    assert(key == "class" or key == "title" or key == "xwayland")
+  end
 end
-for key in pairs(rule.match) do
-  assert(key == "class" or key == "title" or key == "xwayland")
-end
+rules = {}
 configure({enable = false, excluded_classes = {}})
+assert(#rules == 0)
 configure({enable = true, excluded_classes = {"steam_app_default"}})
-assert(#rules == 1) -- both existing escape hatches cover the override
+assert(#rules == 1 and rules[1].match.class == "^wow\\.exe$")
+rules = {}
+configure({enable = true, excluded_classes = {"wow.exe"}})
+assert(#rules == 1 and rules[1].match.class == "^steam_app_default$")
+rules = {}
 configure({enable = true, excluded_classes = {"dialog.exe"}})
 assert(#rules == 2)
 print("game fullscreen overrides: passed")
