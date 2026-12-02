@@ -1,7 +1,7 @@
 # OPie hidden quick actions
 
 In Retail Phoenix WoW Toolkit settings, **Enable hidden quick actions** defaults
-on and is available with the local OPie 8.10.4 adapter. In OPie's ring editor,
+on and is available with the local OPie 8.10.4 or 8.10.5a adapter. In OPie's ring editor,
 turn on **Allow as quick action** for an existing slice, then enter
 `hide-active` as its visibility conditional. A conditional such as
 `[combat] hide-active; show` hides it and enables center release in combat,

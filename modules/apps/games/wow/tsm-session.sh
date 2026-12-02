@@ -7,13 +7,13 @@ tsm-app &
 remaining=120
 seen_wow=0
 while true; do
-  if pgrep -u "$(id -u)" -i -x 'Wow(-64|T|B|Classic|ClassicT|ClassicB)?\.exe' >/dev/null; then
+  if wow_game_running; then
     seen_wow=1
   else
     status=$?
     (( status == 1 )) || exit "$status"
     (( seen_wow == 0 )) || exit 0
-    if pgrep -u "$(id -u)" -i -x 'Battle\.net\.exe' >/dev/null; then
+    if wow_process_present 'Battle\.net\.exe'; then
       remaining=240
     else
       status=$?

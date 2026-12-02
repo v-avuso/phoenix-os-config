@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 HELPER = Path(__file__).resolve().parents[1] / "tsm-session.sh"
+PROCESSES = HELPER.with_name("wow-processes.sh")
 
 
 class TsmSessionTests(unittest.TestCase):
@@ -19,19 +20,22 @@ class TsmSessionTests(unittest.TestCase):
             harness = '''
 set -euo pipefail
 i=0
-pgrep() {
+ps() {
   state=${SNAPSHOTS:i:1}
   [[ -n "$state" ]] || state=${SNAPSHOTS: -1}
-  [[ "$state" != e ]] || return 2
-  if [[ "${*: -1}" == Battle* ]]; then [[ "$state" == b ]]
-  else [[ "$state" == w ]]; fi
+  case "$state" in
+    e) return 2 ;;
+    b) printf '%s\n' Battle.net.exe ;;
+    w) printf '%s\n' WoW.exe ;;
+  esac
 }
 sleep() { wait; i=$((i + 1)); }
 trap 'wait || true; printf "%s" "$i" > "$XDG_RUNTIME_DIR/tick"' EXIT
 source "$1"
+source "$2"
 '''
             result = subprocess.run(
-                ["bash", "-c", harness, "fixture", str(HELPER)],
+                ["bash", "-c", harness, "fixture", str(PROCESSES), str(HELPER)],
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
                      "XDG_RUNTIME_DIR": directory, "SNAPSHOTS": snapshots},
                 capture_output=True, text=True, timeout=10,

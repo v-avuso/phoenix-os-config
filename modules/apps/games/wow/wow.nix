@@ -55,22 +55,52 @@ let
     categories = [ "Game" ];
     terminal = false;
   };
+  wowGame = pkgs.writeShellApplication {
+    name = "wow-game-running";
+    runtimeInputs = [ pkgs.procps pkgs.coreutils pkgs.gnugrep ];
+    text = builtins.readFile ./wow-processes.sh + "\nwow_game_running";
+  };
   tsmSession = pkgs.writeShellApplication {
     name = "wow-tsm-session";
-    runtimeInputs = [
-      tsmApp
-      pkgs.procps
-      pkgs.coreutils
-    ];
-    text = builtins.readFile ./tsm-session.sh;
+    runtimeInputs = [ tsmApp pkgs.procps pkgs.coreutils pkgs.gnugrep ];
+    text = builtins.readFile ./wow-processes.sh + builtins.readFile ./tsm-session.sh;
   };
+  tsmRecover = pkgs.writeShellApplication {
+    name = "wow-tsm-recover";
+    runtimeInputs = [ wowGame pkgs.systemd ];
+    text = ''
+      if wow-game-running; then
+        systemctl --user start --no-block wow-tsm-session.service
+      else
+        status=$?
+        [[ "$status" == 1 ]] || exit "$status"
+      fi
+    '';
+  };
+  addonPatchManifest = pkgs.writeText "wow-addon-patches.json" (
+    builtins.toJSON (lib.filterAttrs (_: command: command != [ ]) ({
+      OPie = [
+        "${pkgs.python3}/bin/python3"
+        "${./AddOns/PhoenixWoWToolkit/features/opie-center-release/stage-opie.py}"
+      ];
+    } // config.phoenix.wow.extraAddonPatchers))
+  );
   battleNet = pkgs.writeShellApplication {
     name = "wow-battlenet";
     runtimeInputs = [
       pkgs.lutris-free
       pkgs.systemd
+      pkgs.python3
+      pkgs.coreutils
+      pkgs.util-linux
+      pkgs.libnotify
     ];
     text = ''
+      wow_state="''${XDG_STATE_HOME:-$HOME/.local/state}/phoenix-wow"
+      if ! { mkdir -p "$wow_state" &&
+        flock -w 2 "$wow_state/lock" python3 ${./apply-addon-patches.py} ${lib.escapeShellArg addonDir} ${addonPatchManifest} ${wowGame}/bin/wow-game-running; }; then
+        notify-send --app-name="Phoenix WoW" "Add-on patches skipped" "Patch preflight could not complete." || true
+      fi
       systemctl --user start --no-block wow-tsm-session.service || true
       exec env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/1
     '';
@@ -238,6 +268,11 @@ in
         description = "Package source URIs whose instawow errors count as warnings during scheduled updates.";
       };
     };
+    extraAddonPatchers = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      description = "Retail addon folder names mapped to patch commands that receive the live source and staging destination.";
+    };
     toolkit.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -274,6 +309,22 @@ in
           KillMode = "control-group";
           TimeoutStopSec = 15;
         };
+      };
+      systemd.user.services.wow-tsm-recover = {
+        Unit.Description = "Recover the TSM companion after a late or direct WoW launch";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${tsmRecover}/bin/wow-tsm-recover";
+        };
+      };
+      systemd.user.timers.wow-tsm-recover = {
+        Unit.Description = "Check for a running WoW session";
+        Timer = {
+          OnStartupSec = "10s";
+          OnUnitActiveSec = "10s";
+          AccuracySec = "1s";
+        };
+        Install.WantedBy = [ "timers.target" ];
       };
       # Native OAuth configuration also rewrites the selected profile. Reuse the
       # existing writer to migrate the old store symlink without touching its DB.

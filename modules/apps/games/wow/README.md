@@ -356,3 +356,26 @@ See [inventory, sources and recovery](docs.md) for exact providers, ownership an
 
 - Consider a `phoenix-wow-update` convenience command that triggers the existing updater and opens
   WowUp. **Not implemented**; reuse the existing update service rather than adding another scheduler.
+
+### Local add-on patches
+
+The Phoenix Battle.net menu checks explicitly configured Retail patches before
+launching Lutris. OPie is included. Compatible updates are patched once and the
+result stays in place until the add-on manager replaces it. If the check or patch
+fails, Phoenix raises a desktop notification and continues the launch. The
+preflight skips while WoW is already running. A direct Lutris launch bypasses
+patching, and an update after Battle.net opens takes effect on the next managed
+launch. WowUp still owns OPie.
+
+Add another patch through `phoenix.wow.extraAddonPatchers`, keyed by the exact
+Retail add-on folder. Set `OPie = [ ];` there to disable its patch. Each value is an argv list beginning with an executable
+from the Nix store. The command receives the live source and a fresh destination.
+It should treat the source as read-only, verify accepted and already-patched
+inputs, and produce a complete staged folder. Exit successfully with no folder
+for already-patched inputs. Exit nonzero with a short reason on incompatibility.
+The runner exchanges a completed staging directory with the installed add-on
+under the shared update lock.
+
+TSM starts with the Battle.net menu. A lightweight user timer also checks for
+WoW and starts the managed companion if a late or direct game launch missed
+the Battle.net handoff. Closing WoW still cleans up that managed session.

@@ -1,4 +1,4 @@
-"""Stage the hide-active adapter against exact private OPie 8.10.4 sources."""
+"""Stage the hide-active adapter against reviewed private OPie sources."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -12,6 +12,25 @@ DIGESTS = {
     CORE: "c636b8fdc2d93ddf7f5e3b1205db6746f00573391502d07fb1fb37917609c242",
     BOOK: "303059e3f3b158f46a6f415d563cd919fb4ab062ce6bbbe36a40c53eb4557f7f",
 }
+
+
+CURRENT = {
+    CORE: "f9bf1afa4fd2adcff2ea74d382b881a33a06b43806a74123b74c81c73373dec7",
+    BOOK: "303059e3f3b158f46a6f415d563cd919fb4ab062ce6bbbe36a40c53eb4557f7f",
+    EDITOR: "d7dc765c0adab0931a0e7af0fa1f71c9dfcf6653895de9844e1fc1a45eed6bba",
+}
+PATCHED = (
+    {
+        CORE: "c7358b27c8b49481c41cf703a3e2e67adb376c62ca4e69ce022e04dfd4203937",
+        BOOK: "e1cd33d7415878720eb6408f9f7d3123a0af3ee1a8eaee35ae00cccef2d1bae1",
+        EDITOR: "025337f57f0f3aef81e0643bc3a84a5ae745ca381d4d22e99ed65965dd876695",
+    },
+    {
+        CORE: "e9a82f3e55778b29455bbd103d60a90c4dea836421e7898d2ec07fe4e902248f",
+        BOOK: "e1cd33d7415878720eb6408f9f7d3123a0af3ee1a8eaee35ae00cccef2d1bae1",
+        EDITOR: "32049f9f5b46779c6d90a74b1968f1bbfdce5f35bd3eeb266f43f8076608aef6",
+    },
+)
 
 
 def replace_once(source, old, new):
@@ -100,12 +119,17 @@ def patch_editor(editor):
 def stage(source, destination):
     if destination == source or source in destination.parents:
         raise ValueError("Use a separate destination outside the source add-on")
-    patched = {}
-    for name, patch in ((CORE, patch_core), (BOOK, patch_book), (EDITOR, patch_editor)):
-        data = (source / name).read_bytes()
-        if hashlib.sha256(data).hexdigest() != DIGESTS[name]:
-            raise ValueError(f"{name} differs from the reviewed OPie 8.10.4 source")
-        patched[name] = patch(data.decode("utf-8")).encode("utf-8")
+    paths = (CORE, BOOK, EDITOR)
+    data = {name: (source / name).read_bytes() for name in paths}
+    digests = {name: hashlib.sha256(contents).hexdigest() for name, contents in data.items()}
+    if digests in PATCHED:
+        return
+    if digests not in (DIGESTS, CURRENT):
+        raise ValueError("OPie files differ from the reviewed 8.10.4 and 8.10.5a sources")
+    patched = {
+        name: patch(data[name].decode("utf-8")).encode("utf-8")
+        for name, patch in ((CORE, patch_core), (BOOK, patch_book), (EDITOR, patch_editor))
+    }
     shutil.copytree(source, destination)
     for name, data in patched.items():
         (destination / name).write_bytes(data)
