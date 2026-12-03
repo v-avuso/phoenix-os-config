@@ -56,7 +56,7 @@ let
       command = [
         "${pkgs.python3}/bin/python3"
         "-I"
-        (toString ./launch.py)
+        "${./launch.py}"
         (toString phoenixAgentLauncherConfig)
       ];
       inherit environment;
@@ -77,7 +77,7 @@ let
       oldState = "${user.homeDirectory}/.local/state/phoenix-openshell";
       nativeHome = "${user.homeDirectory}/.codex";
       historyRoot = "${user.homeDirectory}/.local/state/phoenix-openshell/history";
-      historyRuntime = toString ./history-runtime.py;
+      historyRuntime = "${./history-runtime.py}";
       cp = "${pkgs.coreutils}/bin/cp";
       setfacl = "${pkgs.acl}/bin/setfacl";
       workspaces = config.phoenix.agent.workspaces;

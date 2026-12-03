@@ -115,7 +115,7 @@ let
       caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       # Nix store binaries are not setuid; NixOS owns the privileged wrapper.
       pkexec = "/run/wrappers/bin/pkexec";
-      policy = toString ./review-policy.md;
+      policy = "${./review-policy.md}";
       inherit (cfg.securityReview) adapter model effort;
       baseline = "/etc/phoenix-agent/activated-source";
       migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated";
@@ -217,7 +217,7 @@ let
       codex = if cfg.securityReview.enable then "${reviewerCodexPackage}/bin/codex" else null;
       bwrap = "${pkgs.bubblewrap}/bin/bwrap";
       caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-      policy = toString ./review-policy.md;
+      policy = "${./review-policy.md}";
       inherit (cfg.securityReview) adapter model effort;
       activationLock = "/var/lib/phoenix-deploy/activation.lock";
       activationSpool = "/var/lib/phoenix-deploy/activation";

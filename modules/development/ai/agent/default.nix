@@ -272,19 +272,19 @@ let
     builtins.toJSON {
       nativeHome = "${user.homeDirectory}/.codex";
       root = historyRoot;
-      transportHelper = toString ./launch.py;
+      transportHelper = "${./launch.py}";
     }
   );
   protectedHistoryConfig = pkgs.writeText "phoenix-codex-protected-history.json" (builtins.toJSON {
     nativeHome = "${user.homeDirectory}/.codex";
     root = historyRoot;
-    transportHelper = toString ./launch.py;
+    transportHelper = "${./launch.py}";
     protectedReadiness = true;
   });
   historyCommand = [
     "${pkgs.python3}/bin/python3"
     "-I"
-    (toString ./history-runtime.py)
+    "${./history-runtime.py}"
     (toString (if protected then protectedHistoryConfig else historyConfig))
   ];
   launcherConfig = pkgs.writeText "phoenix-openshell-launcher.json" (
@@ -313,7 +313,7 @@ let
       appServerPreferences = lib.optionals (!protected) [
         "${pkgs.python3}/bin/python3"
         "-I"
-        (toString ./gui-profile.py)
+        "${./gui-profile.py}"
         "--worker"
         "${user.homeDirectory}/.codex/config.toml"
       ];

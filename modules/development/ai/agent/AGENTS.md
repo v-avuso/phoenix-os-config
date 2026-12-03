@@ -88,8 +88,9 @@
 - Nix may package Python entry points as individual store files. Pass helper paths
   explicitly in immutable config and test an isolated entry point; do not assume
   sibling files exist in its store directory. For checkpoint fingerprints, package
-  embedded helper content individually: whole-repository source prefixes otherwise
-  invalidate reuse on unrelated changes. Test relocation and actual helper changes;
+  embedded helpers and policy files individually. Use path interpolation in
+  generated JSON and launcher scripts to retain their Nix store references
+  across unrelated source edits. Test relocation and actual file changes;
   retain helper-byte hashing rather than normalizing away changed authority.
 - Pass generated gateway configuration directly by immutable store path. OpenShell
   0.1.2 preflight rejects symlinks (including NixOS `/etc` links); preserve that

@@ -32,7 +32,7 @@ let
       asar extract "$out/opt/codex-desktop/resources/app.asar" phoenix-app
       bootstrap=phoenix-app/.vite/build/early-bootstrap.js
       test -f "$bootstrap"
-      { printf '%s\n' 'require(${builtins.toJSON (toString ./gui-http-hook.cjs)});'; cat "$bootstrap"; } > phoenix-bootstrap.js
+      { printf '%s\n' 'require(${builtins.toJSON "${./gui-http-hook.cjs}"});'; cat "$bootstrap"; } > phoenix-bootstrap.js
       mv phoenix-bootstrap.js "$bootstrap"
       # A failed tray registration and hidden service windows can retain the
       # private profile after its last primary window closes. Reuse upstream
@@ -42,7 +42,7 @@ let
       ${python} -I ${./gui-permissions.py} phoenix-app
       ${lib.optionalString cfg.gui.sharedState.enable ''
         ${python} -I ${./gui-control-patch.py} phoenix-app/.vite/build
-        { printf '%s\n' 'require(${builtins.toJSON (toString ./gui-control.cjs)});'; cat "$bootstrap"; } > phoenix-control.js
+        { printf '%s\n' 'require(${builtins.toJSON "${./gui-control.cjs}"});'; cat "$bootstrap"; } > phoenix-control.js
         mv phoenix-control.js "$bootstrap"
       ''}
       # Electron native modules must retain their original unpacked layout.
@@ -56,11 +56,11 @@ let
   client = pkgs.writeShellScriptBin "phoenix-gui-codex" ''
     exec ${python} -I ${./gui-client.py} ${runtime}/phoenix-agent-gui.sock ${lib.removePrefix "codex-" codexCliPackage.name} "$@"
   '';
-  relayLauncherConfig = if cfg.identity.enable then pkgs.writeText "phoenix-agent-gui-protected-launch.json" (builtins.toJSON { identitySocket = "/run/phoenix-agent/launch.sock"; identityTransport = toString ./identity-transport.py; }) else phoenixAgentLauncherConfig;
+  relayLauncherConfig = if cfg.identity.enable then pkgs.writeText "phoenix-agent-gui-protected-launch.json" (builtins.toJSON { identitySocket = "/run/phoenix-agent/launch.sock"; identityTransport = "${./identity-transport.py}"; }) else phoenixAgentLauncherConfig;
   relayConfig = pkgs.writeText "phoenix-agent-gui-relay.json" (
     builtins.toJSON {
       inherit python;
-      launcher = toString ./launch.py;
+      launcher = "${./launch.py}";
       launcher_config = toString relayLauncherConfig;
       home = user.homeDirectory;
       workdir = user.repoDirectory;
@@ -189,7 +189,7 @@ let
     destination = "${profile}/home/.codex/.codex-global-state.json";
     marker = "${profile}/preferences-seeded-v1";
     launcherConfig = toString phoenixAgentLauncherConfig;
-    accountCommand = [ python "-I" (toString ./launch.py) (toString relayLauncherConfig) "--phoenix-account-id" ];
+    accountCommand = [ python "-I" "${./launch.py}" (toString relayLauncherConfig) "--phoenix-account-id" ];
     workdir = user.repoDirectory;
     workspaces = cfg.workspaces;
   });
@@ -197,7 +197,7 @@ let
     builtins.toJSON {
       inherit profile;
       sharedControlDir = lib.optionalString cfg.gui.sharedState.enable "${runtime}/phoenix-shared-gui";
-      profileSeed = lib.optionals (!cfg.gui.sharedState.enable) [ python "-I" (toString ./gui-profile.py) (toString profileSeedConfig) ];
+      profileSeed = lib.optionals (!cfg.gui.sharedState.enable) [ python "-I" "${./gui-profile.py}" (toString profileSeedConfig) ];
       busctl = "${pkgs.systemd}/bin/busctl";
       proxyExecutable = "${pkgs.xdg-dbus-proxy}/bin/xdg-dbus-proxy";
       proxySocket = "${runtime}/app/io.phoenix.Codex/bus";
