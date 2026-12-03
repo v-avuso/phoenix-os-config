@@ -129,6 +129,8 @@ until their documented acceptance checks pass.
   password fallback.
 - [Configuration and state](docs/CONFIGURATION_STATE.md): declarative baselines,
   live experiments, and settings persistence.
+- [Cryptography audit](docs/CRYPTOGRAPHY_AUDIT.md): observed algorithms,
+  configuration owners, and recheck points for future migrations.
 - [Media workflow](modules/apps/media/MEDIA_WORKFLOW.md): fallback-tagged yt-dlp downloads,
   conservative AcoustID/MusicBrainz matching, and Picard review.
 - [Validation](docs/VALIDATION.md): build checks and one combined manual
