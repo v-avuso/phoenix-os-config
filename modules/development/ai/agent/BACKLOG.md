@@ -29,15 +29,10 @@ verification. Historical receipts do not identify today's running generation.
   restoration pass within their stated limits. Shutdown remains OFF; repaired GUI
   and host manager-shutdown
   acceptance precede persistent enablement. See [current evidence](shutdown-acceptance.md).
-- GUI sharing: primary workflow is accepted and integrated into `main`.
-  `codex/gui-sharing-trial` at
-  `/home/v/.codex/worktrees/gui-sharing-trial/phoenix-os-config` is retained for
-  preservation, not an unfinished implementation to merge wholesale. Its four
-  branch-only commits have patch-equivalent counterparts in main (`git cherry`
-  reports four minus entries); its sole dirty change enables the sharing flag,
-  which main already enables. Inspect/preserve that checkout before cleanup or
-  relevant regression investigation; start fixes from current main/task source
-  because the old trial lacks later repairs. Do not reset or deploy the old trial.
+- GUI sharing: primary workflow is accepted and enabled on `main`. Use the
+  current reviewed source for regression work and the
+  [history layout guide](history-layout.md#bounded-live-gui-sharing-trial) for
+  trial context and recovery constraints.
 - Deployment/review: primary reviewed deployment is accepted; successful
   valid-pending critical override/recovery remains a separate acceptance task.
   The earlier inert capacity fixture produced a protected refusal before the

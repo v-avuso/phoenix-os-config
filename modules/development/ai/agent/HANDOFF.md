@@ -302,20 +302,6 @@ activation only; verify final persistent installation against actual runtime/pro
 and the authorization journal.
 The concrete trial receipts above remain fixed.
 
-## Worktrees and preservation
-
-| Purpose | Checkout | State to preserve |
-| --- | --- | --- |
-| Main/integration | `/home/v/repos/code/phoenix-os-config` | Accepted repairs, sharing promotion and lifecycle guard integrated and persistently installed |
-| Feature | `/home/v/.codex/worktrees/deployment-security-review/phoenix-os-config` | Repair committed; root `AGENTS.md` is an unrelated uncommitted operator-review draft |
-| Trial (`codex/gui-sharing-trial`) | `/home/v/.codex/worktrees/gui-sharing-trial/phoenix-os-config` | Repair merged; sole uncommitted sharing-ON flag remains |
-
-Do not include the root instructions draft in a deployment snapshot, reset it,
-stash it or silently copy it into a deployment snapshot. The approved feature
-source now enables the same sharing flag as the trial; the trial flag is
-redundant after integration. Identity, reservations, shutdown ordering, disruption
-guard, security review and authorization explanation remain off.
-
 ## Integration and next bounded work
 
 Main contains the accepted repairs, separate human/agent command routing and
@@ -324,9 +310,7 @@ fixture passed. Effective evaluation showed sharing true; security review,
 identity, reservations, shutdown ordering, disruption and explanation false.
 The authenticated persistent controller workflow succeeded through the newly
 separated agent adapter; runtime and boot match the built closure above.
-The root instructions draft remains only in the feature worktree. The older
-`gui-sharing-trial` checkout is retained for preservation, not the deployment
-source: it predates subsequent command repairs. Use reviewed main/current work.
+
 
 The current shutdown procedure/evidence is in
 [shutdown-acceptance.md](shutdown-acceptance.md#on-demand-smoke-and-pending-regression).
