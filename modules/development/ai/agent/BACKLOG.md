@@ -40,19 +40,14 @@ verification. Historical receipts do not identify today's running generation.
   because the old trial lacks later repairs. Do not reset or deploy the old trial.
 - Deployment/review: primary reviewed deployment is accepted; successful
   valid-pending critical override/recovery remains a separate acceptance task.
-  Isolated next selector: `codex/critical-override-acceptance` at
-  `/home/v/.codex/worktrees/critical-override-acceptance/phoenix-os-config`,
-  rooted in accepted `7d9a8d0`, currently clean; no payload/build/request exists.
-  Its inert capacity fixture must never merge into main.
-  Next bounded strategy: use one inert Markdown fixture to exceed the existing
-  1 MiB reviewer-input gate while remaining within 4 MiB source transport, producing
-  a genuine protected capacity-failure pending request before any model invocation;
-  then exercise the exact installed CRITICAL action, actual test activation and
-  reviewed baseline recovery. Payload rendering is locally checked; Git-manifest,
-  native authentication and end-to-end acceptance remain pending. This is not an
-  accepted AI-denial or override workflow.
-  Recent shutdown commits do not complete that task. Broad percentage ranges are
-  scope estimates, not a measure of recent effort; use these concrete milestones.
+  The earlier inert capacity fixture produced a protected refusal before the
+  reviewer ran. Its pending request is stale. The later
+  [synthetic pending trial](security-review.md#synthetic-pendingoverride-composition-bounded-acceptance-passed)
+  proved exact pending consumption, root checkpoint creation and replay rejection
+  under generic native authentication, with a stubbed activation callback.
+  For production acceptance, use a fresh reviewed baseline and a newly bound
+  genuine pending request. Exercise the exact installed CRITICAL action, test
+  activation and reviewed baseline recovery in an agreed window.
 
 ## Daily-baseline release checklist
 
