@@ -1,18 +1,20 @@
 # idle
 
-Caelestia idle blanking helpers and pinned command-transition fixtures.
+Caelestia display blanking and command-transition fixtures.
 
 `../caelestia.nix` consumes these helpers; they are not a standalone module. Tests
 and supporting fixtures live in `tests/`; run commands from the repository root using
 the [test index](../../tests/README.md).
 
-`blank` activates the black-screen idle action; `blank off` restores it. Both
-use `caelestia shell idle ...`: the CLI itself adds the `ipc call` prefix.
+`blank` shows an opaque overlay on every output immediately. For one second,
+mouse and keyboard input leave it black. The next movement, click, scroll, or
+keypress restores all outputs. `blank off` restores them during the grace period
+as well. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefix.
 
-Manual activation blanks after one second of inactivity. A positive timeout is
-required for the pinned Hyprland compositor to emit resume on mouse/keyboard
-input; a zero timeout never resumes. Outputs retain their signal throughout.
-If needed, run `blank off` to restore explicitly.
+Automatic idle uses the same overlays and wakes on the normal idle-monitor input
+notification. Hyprland skips animations for these layers and redraws their
+full area on show and hide. Outputs retain their signal. The overlay clears if
+the session locks or the shell exits.
 
 Caelestia uses its upstream user service on `hyprland-session.target`. Package
 changes restart the shell, so IPC addresses the running version rather than a

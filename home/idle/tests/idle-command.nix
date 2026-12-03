@@ -11,7 +11,6 @@ let
   baselineFile = home.xdg.dataFile."caelestia/shell.json.nix-baseline".source;
   shellSource = flake.inputs.caelestia-shell.outPath;
   quickshellSource = flake.inputs.caelestia-shell.inputs.quickshell.outPath;
-  hyprlandSource = flake.inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hyprland.src;
   cliSource = flake.inputs.caelestia-shell.inputs.caelestia-cli.outPath;
 in
 assert home.programs.caelestia.systemd.enable;
@@ -26,10 +25,9 @@ pkgs.runCommand "phoenix-idle-command-check"
       pkgs.python3
       pkgs.nodejs
       pkgs.patch
-      pkgs.stdenv.cc
     ];
   }
   ''
-    python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} ${../../../patches/caelestia-idle-command.patch} ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${hyprlandSource}
+    python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} ${../../../patches/caelestia-idle-command.patch} ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${../BlankScreen.qml}
     touch "$out"
   ''

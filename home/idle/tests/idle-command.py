@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the locked idle schema, monitor API, IPC route and applied patch."""
+"""Check the locked idle schema, IPC route, overlay and wake behavior."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-shell_source, quickshell_source, cli_source, patch_file, baseline_file, shell_package, blank_command, hyprland_source = map(
+shell_source, quickshell_source, cli_source, patch_file, baseline_file, shell_package, blank_command, overlay_file = map(
     pathlib.Path, sys.argv[1:]
 )
 
@@ -32,10 +32,6 @@ assert "CONFIG_PROPERTY(QVariant, idleAction" in schema
 assert "CONFIG_PROPERTY(QVariant, returnAction" in schema
 assert "onTimeout" not in schema and "onResume" not in schema
 
-monitor_api = (quickshell_source / "src/wayland/idle_notify/monitor.hpp").read_text()
-assert "Defaults to zero, which reports idle status immediately." in monitor_api
-assert "When set to true, @@isIdle will depend on both user interaction and active idle inhibitors." in monitor_api
-
 ipc_cli = (quickshell_source / "src/launch/parsecommand.cpp").read_text()
 assert 'add_subcommand("ipc"' in ipc_cli and 'add_subcommand("call"' in ipc_cli
 caelestia_cli = (cli_source / "src/caelestia/subcommands/shell.py").read_text()
@@ -54,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="phoenix-blank-route-") as tmp:
     command.write_text(script)
     command.chmod(0o755)
     log = root / "argv.json"
-    for args, expected in (([], ["shell", "idle", "activate", "0"]), (["off"], ["shell", "idle", "restore"])):
+    for args, expected in (([], ["shell", "blank", "activate"]), (["off"], ["shell", "blank", "restore"])):
         subprocess.run([str(command), *args], env={**os.environ, "BLANK_TEST_LOG": str(log)}, check=True)
         assert json.loads(log.read_text()) == expected
     print("blank: packaged activation/restoration use the Caelestia CLI IPC route once")
@@ -71,153 +67,74 @@ with tempfile.TemporaryDirectory(prefix="phoenix-idle-patch-") as tmp:
     )
     qml = target.read_text()
 
-# Exercise the exact pinned compositor methods, rather than inventing resumed events.
-manual_timeout = float(re.search(r"id: manualIdleMonitor\s+enabled:.*?timeout: ([0-9.]+)", qml, re.S).group(1))
-compositor = (hyprland_source / "src/protocols/IdleNotify.cpp").read_text()
-methods = []
-for signature in ("void CExtIdleNotification::update(uint32_t elapsedMs)", "void CExtIdleNotification::reset()", "void CExtIdleNotification::onTimerFired()"):
-    methods.append(signature + " {" + block_after(compositor, signature) + "}")
-cpp = r"""
-#include <chrono>
-#include <optional>
-struct Resource { int idled = 0, resumed = 0; void sendIdled() { ++idled; } void sendResumed() { ++resumed; } };
-struct Timer { template<class T> void updateTimeout(T) {} };
-struct Protocol { bool isInhibited = false; };
-namespace PROTO { Protocol state; Protocol* idle = &state; }
-struct CExtIdleNotification {
-    Resource resource; Resource* m_resource = &resource;
-    Timer timer; Timer* m_timer = &timer;
-    uint32_t m_timeoutMs; bool m_obeyInhibitors = false, m_idled = false;
-    void update(uint32_t elapsedMs); void reset(); void onTimerFired();
-};
-""" + "\n".join(methods) + f"""
-int main() {{
-    CExtIdleNotification notification;
-    notification.m_timeoutMs = {int(manual_timeout * 1000)};
-    notification.onTimerFired(); // inactivity reaches the configured timeout
-    notification.update(0); // actual Hyprland input/activity path
-    return notification.resource.resumed == 1 && !notification.m_idled ? 0 : 1;
-}}
-"""
-with tempfile.TemporaryDirectory(prefix="phoenix-idle-compositor-") as tmp:
-    source = pathlib.Path(tmp) / "idle.cpp"
-    binary = pathlib.Path(tmp) / "idle"
-    source.write_text(cpp)
-    subprocess.run(["c++", "-std=c++23", str(source), "-o", str(binary)], check=True)
-    subprocess.run([str(binary)], check=True)
-
-packaged_qml = (shell_package / "share/caelestia-shell/modules/IdleMonitors.qml").read_text()
-assert 'target: "idle"' in packaged_qml
-assert "function activate(index: int)" in packaged_qml
-assert "function restore(): void" in packaged_qml
-assert "timeout: 1.0" in packaged_qml
-assert "respectInhibitors: false" in packaged_qml
-assert "root.manualIdleEntry.idleAction" in packaged_qml
-assert "Component.onDestruction: finishManualIdle()" in packaged_qml
-
-for fragment in (
-    "import Quickshell.Io",
-    'target: "idle"',
-    "function activate(index: int)",
-    "function restore(): void",
-    "timeout: 1.0",
-    "respectInhibitors: false",
-    "root.manualIdleEntry.idleAction",
-    "root.finishManualIdle();",
-    "Component.onDestruction: finishManualIdle()",
-):
-    assert fragment in qml, fragment
+packaged_modules = shell_package / "share/caelestia-shell/modules"
+assert (packaged_modules / "IdleMonitors.qml").read_text() == qml
+overlay = overlay_file.read_text()
+assert (packaged_modules / "BlankScreen.qml").read_text() == overlay
 
 baseline = json.loads(baseline_file.read_text())
 timeout = baseline["general"]["idle"]["timeouts"][0]
 assert timeout["timeout"] == 300
-assert "onTimeout" not in timeout and "onResume" not in timeout
-assert timeout["idleAction"][2] == "phoenix_idle_blank(true)"
-assert timeout["returnAction"][2] == "phoenix_idle_blank(false)"
+assert timeout["idleAction"] == "phoenix-blank"
+assert timeout["returnAction"] == "phoenix-restore"
+assert 'action === "phoenix-blank"' in qml and 'action === "phoenix-restore"' in qml
+assert "blankScreen.activate(false)" in qml and "blankScreen.restoreAutomatic()" in qml
+assert 'target: "blank"' in overlay and "root.activate(true)" in overlay
+assert "model: root.active ? Quickshell.screens : []" in overlay
+assert "WlrLayershell.layer: WlrLayer.Overlay" in overlay
+assert 'color: "black"' in overlay
+assert "interval: 1000" in block_after(overlay, "Timer")
+assert "onTriggered:" not in block_after(overlay, "Timer")
 
-finish = block_after(qml, "function finishManualIdle(): void")
-finish = finish.replace("manualIdleEntry", "root.manualIdleEntry")
-finish = finish.replace("manualIdleActionApplied", "root.manualIdleActionApplied")
-finish = finish.replace("handleIdleAction", "root.handleIdleAction")
-activate = block_after(qml, "function activate(index: int): void")
-restore = block_after(qml, "function restore(): void")
-idle_changed = block_after(qml, "onIsIdleChanged: {")
+# The same wake handler receives native input from every cover.
+for binding in ("onPositionChanged: root.wake()", "onPressed: root.wake()", "event.isAutoRepeat"):
+    assert binding in overlay
+
+functions = {
+    name: block_after(overlay, signature)
+    for name, signature in {
+        "activate": "function activate(manual: bool)",
+        "restore": "function restore()",
+        "restoreAutomatic": "function restoreAutomatic()",
+        "wake": "function wake()",
+    }.items()
+}
 node_test = f"""
 const assert = require('node:assert/strict');
-const finishBody = {json.dumps(finish)};
-const activateBody = {json.dumps(activate)};
-const restoreBody = {json.dumps(restore)};
-const idleChangedBody = {json.dumps(idle_changed)};
-const entry = {{ idleAction: ['blank-on'], returnAction: ['restore'] }};
-const GlobalConfig = {{ general: {{ idle: {{ timeouts: {{ values: [entry] }} }} }} }};
+const bodies = {json.dumps(functions)};
+const root = {{ active: false, manual: false, locked: false }};
+const grace = {{
+  running: false, starts: 0,
+  start() {{ this.running = true; this.starts++; }},
+  stop() {{ this.running = false; }},
+}};
+for (const [name, body] of Object.entries(bodies))
+  root[name] = new Function('root', 'grace', 'manual', body).bind(null, root, grace);
 
-function harness(reenter = false) {{
-  const actions = [];
-  const root = {{ manualIdleEntry: null, manualIdleActionApplied: false }};
-  root.finishManualIdle = new Function('root', `return function() {{{{${{finishBody}}}}}}`)(root);
-  root.handleIdleAction = action => {{
-    actions.push(action);
-    if (reenter && action === entry.idleAction)
-      root.finishManualIdle();
-  }};
-  root.activate = new Function('root', 'GlobalConfig', `return function(index) {{${{activateBody}}}}`)(root, GlobalConfig);
-  root.restore = new Function('root', `return function() {{{{${{restoreBody}}}}}}`)(root);
-  root.idleChanged = new Function('root', `return function(isIdle) {{${{idleChangedBody}}}}`)(root);
-  return {{ root, actions }};
-}}
+root.activate(true);
+assert.equal(root.active, true, 'manual activation blanks immediately');
+root.wake();
+assert.equal(root.active, true, 'movement during grace does not wake');
+root.activate(true);
+root.restoreAutomatic();
+assert.equal(grace.starts, 1, 'repeated activation does not extend grace');
+assert.equal(root.active, true, 'automatic resume does not cancel manual grace');
+grace.running = false;
+assert.equal(root.active, true, 'grace expiry alone does not wake');
+root.wake();
+assert.equal(root.active, false, 'next input wakes immediately');
 
-// Activation is idempotent; idle runs once, input restores once and releases.
-{{
-  const {{ root, actions }} = harness();
-  root.activate(99);
-  assert.equal(root.manualIdleEntry, null);
-  root.activate(0);
-  const selected = root.manualIdleEntry;
-  root.activate(0);
-  assert.equal(root.manualIdleEntry, selected);
-  root.idleChanged(true);
-  root.idleChanged(true);
-  assert.deepEqual(actions, [entry.idleAction]);
-  root.idleChanged(false);
-  root.idleChanged(false);
-  assert.deepEqual(actions, [entry.idleAction, entry.returnAction]);
-  assert.equal(root.manualIdleEntry, null);
-}}
-
-// Explicit restore before idle does nothing; after idle it releases once.
-{{
-  const {{ root, actions }} = harness();
-  root.activate(0);
-  root.restore();
-  assert.deepEqual(actions, []);
-  root.idleChanged(true);
-  assert.deepEqual(actions, []);
-  root.activate(0);
-  root.idleChanged(true);
-  root.restore();
-  root.restore();
-  assert.deepEqual(actions, [entry.idleAction, entry.returnAction]);
-}}
-
-// The state flips before calling an action, so a reentrant release is safe.
-{{
-  const {{ root, actions }} = harness(true);
-  root.activate(0);
-  root.idleChanged(true);
-  root.idleChanged(false);
-  assert.deepEqual(actions, [entry.idleAction, entry.returnAction]);
-  assert.equal(root.manualIdleEntry, null);
-}}
-
-// Component teardown uses the same exactly-once cleanup as explicit restore.
-{{
-  const {{ root, actions }} = harness();
-  root.activate(0);
-  root.idleChanged(true);
-  root.finishManualIdle();
-  root.finishManualIdle();
-  assert.deepEqual(actions, [entry.idleAction, entry.returnAction]);
-}}
+root.activate(true);
+root.restore();
+assert.equal(root.active, false, 'explicit restore bypasses grace');
+assert.equal(grace.running, false, 'restore clears grace');
+root.activate(false);
+assert.equal(root.active, true, 'automatic idle blanks immediately');
+root.restoreAutomatic();
+assert.equal(root.active, false, 'automatic resume restores its own blank');
+root.locked = true;
+root.activate(true);
+assert.equal(root.active, false, 'locked sessions keep the lock screen');
 """
 subprocess.run(["node", "-e", node_test], check=True)
-print("idle schema, positive-timeout compositor resume, CLI IPC, patch and manual state transitions passed")
+print("idle overlay, grace and restore fixtures passed")

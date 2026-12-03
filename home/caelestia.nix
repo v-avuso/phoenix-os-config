@@ -16,7 +16,6 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   hyprlandPackages = (import ../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland;
   desktopScale = import ../config/desktop-scale.nix;
-  idleBlackShader = pkgs.writeText "phoenix-idle-black.frag" (builtins.readFile ./idle/black.frag);
   # The CLI owns palette generation. Its custom patchPhase skips the standard
   # patch hooks, so append explicitly and use this same CLI in both launch paths.
   caelestiaCli =
@@ -41,6 +40,7 @@ let
           ../patches/caelestia-idle-command.patch
         ];
         postPatch = (old.postPatch or "") + ''
+          cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml
           substituteInPlace assets/pam.d/u2f \
             --replace-fail '@PAM_U2F_SO@' '${pkgs.pam_u2f}/lib/security/pam_u2f.so'
         '';
@@ -73,16 +73,8 @@ let
       timeouts = [
         {
           timeout = 300;
-          idleAction = [
-            "${hyprlandPackages.hyprland}/bin/hyprctl"
-            "eval"
-            "phoenix_idle_blank(true)"
-          ];
-          returnAction = [
-            "${hyprlandPackages.hyprland}/bin/hyprctl"
-            "eval"
-            "phoenix_idle_blank(false)"
-          ];
+          idleAction = "phoenix-blank";
+          returnAction = "phoenix-restore";
         }
       ];
     };
@@ -105,14 +97,14 @@ let
           echo "usage: blank [off]" >&2
           exit 2
         fi
-        exec ${caelestiaCli}/bin/caelestia shell idle activate 0
+        exec ${caelestiaCli}/bin/caelestia shell blank activate
         ;;
       off)
         if [ "$#" -ne 1 ]; then
           echo "usage: blank [off]" >&2
           exit 2
         fi
-        exec ${caelestiaCli}/bin/caelestia shell idle restore
+        exec ${caelestiaCli}/bin/caelestia shell blank restore
         ;;
       *)
         echo "usage: blank [off]" >&2
@@ -177,16 +169,17 @@ let
 
   renderLuaTable = attrs: toLua attrs;
 
-  idleBlankLua =
-    builtins.replaceStrings [ "@IDLE_BLACK_SHADER@" ] [ (builtins.toJSON (toString idleBlackShader)) ]
-      (builtins.readFile ./idle/blank.lua);
-
   hyprUser = ''
     hl.config({ input = {
       kb_variant = ${builtins.toJSON nixosConfig.services.xserver.xkb.variant},
       kb_options = ${builtins.toJSON nixosConfig.services.xserver.xkb.options},
     } })
-    ${idleBlankLua}
+    hl.layer_rule({
+      name = "phoenix-blank",
+      match = { namespace = "^phoenix-blank$" },
+      no_anim = true,
+      order = -1000,
+    })
     ${phoenixGameWindowsHyprLua}
     ${phoenixKandoHyprLua}
     ${phoenixAgentGuiHyprLua}

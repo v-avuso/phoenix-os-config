@@ -1,70 +1,26 @@
 --- a/modules/IdleMonitors.qml
 +++ b/modules/IdleMonitors.qml
-@@ -3,6 +3,7 @@
- import "lock"
- import QtQuick
- import Quickshell
-+import Quickshell.Io
- import Quickshell.Wayland
- import Quickshell.Services.UPower
- import Caelestia.Config
-@@ -22,6 +23,23 @@
-             return false;
+@@ -23,6 +23,12 @@
          return true;
      }
+ 
++    BlankScreen {
++        id: blankScreen
 +
-+    property var manualIdleEntry: null
-+    property bool manualIdleActionApplied: false
-+
-+    function finishManualIdle(): void {
-+        if (!manualIdleEntry)
-+            return;
-+
-+        const entry = manualIdleEntry;
-+        const runReturnAction = manualIdleActionApplied;
-+        manualIdleEntry = null;
-+        manualIdleActionApplied = false;
-+        if (runReturnAction)
-+            handleIdleAction(entry.returnAction);
++        locked: root.lock.lock.locked
 +    }
 +
-+    Component.onDestruction: finishManualIdle()
- 
      function handleIdleAction(action: var): void {
          if (!action)
-@@ -74,4 +92,35 @@
-             onIsIdleChanged: root.handleIdleAction(isIdle ? modelData.idleAction : modelData.returnAction)
-         }
-     }
-+
-+    IdleMonitor {
-+        id: manualIdleMonitor
-+        enabled: root.manualIdleEntry !== null
-+        timeout: 1.0
-+        respectInhibitors: false
-+        onIsIdleChanged: {
-+            if (isIdle && root.manualIdleEntry && !root.manualIdleActionApplied) {
-+                root.manualIdleActionApplied = true;
-+                root.handleIdleAction(root.manualIdleEntry.idleAction);
-+            } else if (!isIdle && root.manualIdleActionApplied) {
-+                root.finishManualIdle();
-+            }
-+        }
-+    }
-+
-+    IpcHandler {
-+        target: "idle"
-+
-+        function activate(index: int): void {
-+            if (root.manualIdleEntry !== null)
-+                return;
-+            const entry = GlobalConfig.general.idle.timeouts.values[index];
-+            if (entry !== undefined && entry !== null)
-+                root.manualIdleEntry = entry;
-+        }
-+
-+        function restore(): void {
-+            root.finishManualIdle();
-+        }
-+    }
- }
+             return;
+@@ -31,6 +37,10 @@
+             lock.lock.locked = true;
+         else if (action === "unlock")
+             lock.lock.locked = false;
++        else if (action === "phoenix-blank")
++            blankScreen.activate(false);
++        else if (action === "phoenix-restore")
++            blankScreen.restoreAutomatic();
+         else if (typeof action === "string")
+             Hypr.dispatch(Hypr.usingLua && ["dpms off", "dpms on"].includes(action) ? `hl.dsp.dpms({ action = "${action === "dpms off" ? "disable" : "enable"}" })` : action);
+         else if (!SessionManager.exec(action))

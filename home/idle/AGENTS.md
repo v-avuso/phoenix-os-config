@@ -4,9 +4,9 @@ When changing IPC wrappers, verify the complete pinned CLI argument route:
 `caelestia shell` adds `ipc call` itself. Check output or a captured route;
 an invalid IPC target can still return exit status zero.
 
-Manual idle monitors must use a positive timeout on the pinned Hyprland:
-zero-timeout notifications never emit resumed on input. Verify the compositor
-transition as well as QML cleanup; simulated resume events alone miss this.
+Keep manual activation independent of inactivity. The one-second grace gates
+wake input after the overlay appears. Verify the native Wayland transition on
+every output, including cursor hiding and wake after residual pointer motion.
 
 Caelestia IPC selects the package configuration path. After shell package
 changes, verify the running instance uses the new path; use the upstream

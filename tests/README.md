@@ -15,7 +15,6 @@ python3 -B hosts/metal/storage-migration/test_migrate.py
 python3 -B hosts/metal/tests/test_nct6687_watchdog.py
 nix eval --impure --file modules/tests/target.nix
 nix build --impure --file home/tests/discord-workspaces.nix --no-link
-nix shell --inputs-from . nixpkgs#lua --command lua home/idle/tests/idle-blank.lua home/idle/blank.lua home/idle/black.frag
 nix shell --inputs-from . nixpkgs#lua --command lua home/workspaces/tests/navigation.lua home/workspaces/navigation.lua
 nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-windows.lua home/hyprland/gaming/windows/game-windows.lua home/hyprland/gaming/windows/classification.lua
 nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-overrides.lua home/hyprland/gaming/windows/game-overrides.lua
@@ -85,12 +84,10 @@ python3 -B modules/development/ai/agent/tests/reservation-deployment.py
   firewall, and desktop-dependent PAM services with the intended U2F routes.
 - **Desktop evaluation:** asserts host-owned sessions, shared login/audio/power
   services, and absence of metal's retired KWin/reflow services.
-- **Idle fixture:** a Lua interpreter mocks compositor options to check snapshot
-  ownership, repeated callbacks, config reload and partial-write recovery. It
-  never changes the live shader, cursor, locking or DPMS.
-  The command fixture checks the exact upstream schema/IPC/idle-monitor API and
-  executes patched manual-idle transitions, including duplicate activation,
-  input resume, explicit restore and teardown.
+- **Idle fixture:** checks the packaged overlay, Caelestia IPC argument route,
+  configured idle actions, and manual wake transitions. It exercises immediate
+  activation, ignored input during grace, duplicate calls, and explicit restore.
+  Physical monitor frames, cursor visibility, and input focus need desktop testing.
 - **Session fixture:** builds pinned hypr-persist with upstream tests, exact
   containment-launch override tests and guards for the audited no-close simple
   restore path. It checks private state/unit/logout declarations without starting

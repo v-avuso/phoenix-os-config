@@ -51,11 +51,10 @@ configuration directory, while extensions remain immutable and workspace/app
 state remains app-owned. Firefox needs a carefully selected preference
 allowlist before any such change.
 
-On metal, Caelestia owns the 300-second idle timeout. A black compositor shader
-and hidden cursor blank the display without DPMS or locking. Input restores the
-saved shader/cursor; a new shader owner is preserved. Hyprland config reload
-resets this temporary state. The immutable helper/shader keep this policy within
-the existing compositor and idle owner instead of adding another daemon.
+On metal, Caelestia owns the 300-second idle timeout and the manual `blank`
+command used by Kando. Both show opaque overlays on all outputs and keep their
+display signals active. Manual blanking ignores wake input for the first second.
+See [display blanking](../home/idle/README.md) for wake and restore behavior.
 
 Hypr-persist on metal keeps private executable session state under
 `~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Simple restore
