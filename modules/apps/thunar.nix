@@ -29,9 +29,10 @@
     };
     services.tumbler.enable = true;
     # archive-plugin ships an Engrampa .tap adapter, but none for Xarchiver.
-    # Its ZIP encoder/decoder helpers must also be on the desktop PATH.
+    # Engrampa discovers the 7zz and ZIP helpers on the desktop PATH.
     environment.systemPackages = with pkgs; [
       engrampa
+      _7zz
       zip
       unzip
     ];

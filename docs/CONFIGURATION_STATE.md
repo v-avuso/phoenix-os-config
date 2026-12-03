@@ -118,6 +118,9 @@ application-scoped provider. Invalid updates retain the last good palette.
 GTK's original user provider remains loaded, so removing CSS rules can require
 one Thunar restart. The watcher needs the GTK3 config directory at startup.
 Generic plugins/GVfs/thumbnails belong to the NixOS Thunar module, not Caelestia.
+Thunar’s Create Archive action opens Engrampa and defaults to `.7z`. A password
+enables AES-256 encryption, and “Encrypt the file list” also hides filenames.
+Leave the password empty for an unencrypted archive or select ZIP explicitly.
 
 ## Protected state and extension rules
 

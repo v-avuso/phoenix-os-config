@@ -46,7 +46,7 @@ in
   }
   // lib.genAttrs archiveTypes (_: [ "engrampa.desktop" ]);
   # Engrampa's batch archive chooser otherwise defaults to tar.gz.
-  dconf.settings."org/mate/engrampa/dialogs/batch-add".default-extension = ".zip";
+  dconf.settings."org/mate/engrampa/dialogs/batch-add".default-extension = ".7z";
   # Own only UCA, not history, bookmarks, tabs or other Thunar state.
   xdg.configFile."Thunar/uca.xml".text = ''
     <?xml version="1.0" encoding="UTF-8"?>
