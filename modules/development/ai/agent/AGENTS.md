@@ -12,10 +12,10 @@
   change merely to avoid this gate. See [policy handovers](policy-transitions.md).
 
 - Keep security authority and exact execution-tool identities versioned separately.
-  Tool-path changes may continue automatically only through the existing distribution
-  source validator with an exact protected installed predecessor and root-issued
-  successor receipt. Test publication through activation recheck under pruning, and
-  reject stale security/disruption decisions after tool changes. See
+  For reviewed stable updates, prove exact tool roles with the installed recipe
+  and publisher-verified Nixpkgs. Candidate Nix and overlays cannot supply proof.
+  Require an approved predecessor and a root-issued exact successor checkpoint;
+  test publication through activation recheck and reject stale pending decisions. See
   [identity and receipt boundaries](policy-transitions.md).
 
 - Deployment security review is optional; its reusable option defaults OFF. Keep all review

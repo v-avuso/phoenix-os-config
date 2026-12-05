@@ -154,7 +154,7 @@ def successor_config(config, closure):
         raise DeploymentFailure('closure-binding', 'successor-controller-binding-invalid') from None
 
 
-def require_policy_continuity(config, closure, *, validated_update=False):
+def require_policy_continuity(config, closure, *, validated_update=False, verify_tools=None):
     if not config.get('modelReviewEnabled', True) or not config.get('securityReviewState'):
         return
     security = load_security(config)
@@ -178,7 +178,59 @@ def require_policy_continuity(config, closure, *, validated_update=False):
             try:
                 security.distributed_toolchain(config, security.toolchain_digest(successor), store_path)
             except security.ApprovalBaselineRequired:
-                raise DeploymentFailure('closure-binding', 'toolchain-transition-required') from None
+                if verify_tools is None:
+                    raise DeploymentFailure('closure-binding', 'toolchain-transition-required') from None
+                return verify_tools(successor)
+
+
+def load_routine_update(config):
+    spec = importlib.util.spec_from_file_location('routine_update', config['routineUpdateScript'])
+    update = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(update)
+    return update
+
+
+def verify_distribution_toolchain(config, files, successor, run_builder):
+    """Prove exact tool paths without evaluating any candidate configuration."""
+    update = load_routine_update(config)
+    stable_ref, locked = update.stable_toolchain_node(files)
+    recipe = store_file(Path(config['toolchainProjection']))
+    if hashlib.sha256(recipe.read_bytes()).hexdigest() != update.TOOLCHAIN_PROJECTION_HASH:
+        raise ValueError('toolchain recipe differs from the installed controller binding')
+    reference = frozen_github_reference('NixOS', 'nixpkgs', stable_ref)
+    metadata = json.loads(run_builder(['flake', 'metadata', '--json', '--no-write-lock-file', reference]))
+    if any(metadata['locked'].get(key) != locked[key] for key in ('type', 'owner', 'repo', 'rev', 'narHash')):
+        raise ValueError('stable toolchain lock differs from publisher head')
+    publisher = store_path(metadata['path'], 'source')
+    expected = json.loads(run_builder(['eval', '--offline', '--json', '--option',
+                                      'allow-import-from-derivation', 'false', '--file', str(recipe), 'tools',
+                                      '--argstr', 'nixpkgs', publisher, '--argstr', 'system', config['system'],
+                                      '--argstr', 'target', config['target']]))
+    if expected != load_security(config).toolchain_fields(successor):
+        raise ValueError('candidate tools differ from the installed recipe')
+    return locked['rev']
+
+
+def verify_reviewed_tools(config, files, baseline, old, successor, run_builder):
+    security = load_security(config)
+    runtime = str(Path('/run/current-system').resolve(strict=True))
+    predecessor = dict(source=baseline, closure=runtime)
+    try:
+        # A manually activated source alone cannot authorize a new toolchain.
+        security.approved_predecessor(config, predecessor, store_path)
+        stable_ref = load_routine_update(config).stable_toolchain_node
+        candidate_ref, _ = stable_ref(files)
+        installed_ref, _ = stable_ref(old)
+        if candidate_ref < installed_ref:
+            raise ValueError('older stable release needs administrator review')
+        revision = verify_distribution_toolchain(config, files, successor, run_builder)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        failure = DeploymentFailure('closure-binding', 'toolchain-transition-required')
+        failure.summary = 'Could not verify the exact tools from the approved stable Nixpkgs release.'
+        raise failure from None
+    print(json.dumps(dict(event='distribution-tools-verified', revision=revision,
+                          predecessor=runtime, target=config['target'])), flush=True)
+    return predecessor
 
 
 def activation_environment(config):
@@ -465,9 +517,7 @@ def process_inner(config, request, uid, pid, state):
         store_path(profile_source, 'source')
         if routine_update:
             state['stage'] = 'routine-policy'
-            update_spec = importlib.util.spec_from_file_location('routine_update', config['routineUpdateScript'])
-            update = importlib.util.module_from_spec(update_spec)
-            update_spec.loader.exec_module(update)
+            update = load_routine_update(config)
 
             def policy_run(argv, **kwargs):
                 try:
@@ -596,12 +646,22 @@ def process_inner(config, request, uid, pid, state):
                     '--indirect', '--realise', closure])
         if str((Path(closure) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != source_store:
             raise ValueError('closure does not record exact reviewed source')
-        require_policy_continuity(config, closure, validated_update=update_security is not None)
+        verify_tools = None
+        if review_required and config.get('toolchainProjection') and config.get('securityReviewState'):
+            def verify_tools(successor):
+                def run_builder(arguments):
+                    return as_user(config, config['builderUser'], [config['nix'], *arguments],
+                                   review.run, env=env, timeout=120)
+                return verify_reviewed_tools(config, request['files'], baseline, old, successor, run_builder)
+        toolchain_predecessor = require_policy_continuity(
+            config, closure, validated_update=update_security is not None, verify_tools=verify_tools)
         binding = {key: request[key] for key in ('commit', 'target', 'action', 'reason')}
         if config.get('reservations') and request['action'] != 'update':
             binding.update(reservation=request['reservation'], reservationUid=uid)
         binding.update(source=source_store, base=baseline, profile=profile,
                        profileSource=profile_source, closure=closure, nonce=secrets.token_hex(32))
+        if toolchain_predecessor is not None:
+            binding['toolchainPredecessor'] = toolchain_predecessor
         if update_predecessor is not None:
             binding['updatePredecessor'] = update_predecessor
         elif update_installed_base is not None:
@@ -623,7 +683,7 @@ def process_inner(config, request, uid, pid, state):
             work.mkdir(mode=0o700)
             reviewer = pwd.getpwnam(config['reviewerUser'])
             os.chown(work, reviewer.pw_uid, reviewer.pw_gid)
-            review_binding = {key: value for key, value in binding.items() if key not in {'reservation', 'reservationUid'}}
+            review_binding = {key: value for key, value in binding.items() if key not in {'reservation', 'reservationUid', 'toolchainPredecessor'}}
             payload = {'binding': review_binding, 'files': request['files'], 'baseline': context_old,
                        'diff': review.source_diff(context_old, request['files'],
                                 review.source_modes(Path(context_base), context_old), request['modes'])}
@@ -679,7 +739,11 @@ def process_inner(config, request, uid, pid, state):
                 raise failure from None
         if security:
             # A checkpoint represents approved source; activated baseline is separate.
-            security.approve(config, binding, branch, review.run)
+            def recheck_approval():
+                recheck_bound(config, binding)
+                if toolchain_predecessor is not None:
+                    security.approved_predecessor(config, toolchain_predecessor, store_path)
+            security.approve(config, binding, branch, review.run, before_publish=recheck_approval)
         if update_predecessor is not None:
             update_security.approve_update(config, binding, update_predecessor, branch, review.run, store_path,
                                           before_publish=lambda: recheck_bound(config, binding))
@@ -696,6 +760,11 @@ def recheck_bound(config, binding):
         raise ValueError('boot profile changed during review')
     if str((Path(binding['profile']) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != binding['profileSource']:
         raise ValueError('approved profile source changed during review')
+    if 'toolchainPredecessor' in binding:
+        predecessor = binding['toolchainPredecessor']
+        runtime = str(Path('/run/current-system').resolve(strict=True))
+        if predecessor != dict(source=binding['base'], closure=runtime):
+            raise ValueError('toolchain-predecessor-no-longer-installed')
     for field in ('updateInstalledBase', 'updatePredecessor'):
         if field not in binding:
             continue
@@ -917,6 +986,7 @@ def activate_reserved(config, nonce):
             activation_executable(binding['closure'])
             if str((Path(binding['closure']) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != binding['source']:
                 raise DeploymentFailure('activation', 'source-mismatch')
+            require_policy_continuity(config, binding['closure'])
             disruption_check(config, binding)
             # Foreground children inherit the gate; systemd owns this helper's lifetime.
             def run(argv, *, timeout, **kwargs):
@@ -1385,6 +1455,7 @@ def main():
                 raise DeploymentFailure('activation', 'profile-changed')
             if str((Path(args.directory) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != args.expected_source:
                 raise DeploymentFailure('activation', 'source-mismatch')
+            require_policy_continuity(config, args.directory)
             disruption_check(config, dict(closure=args.directory, action=args.action))
             review = load_review(config)
             activate(config, args.directory, args.action, lambda argv, **kwargs: review.run(argv, pass_fds=(guard_fd,), **kwargs))

@@ -13,6 +13,9 @@ from pathlib import Path
 
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}\Z")
 REVISION = re.compile(r"[0-9a-f]{40,64}\Z")
+# Packaged into the existing authority digest, including during handover from
+# an installed controller that predates toolchain projection.
+TOOLCHAIN_PROJECTION_HASH = "@toolchainProjectionHash@"
 ROOT_INPUTS = {"nixpkgs", "nixpkgs-unstable", "codex-desktop-linux", "codex-desktop-sandbox"}
 COMMUNITY_CHECKS = {"source-and-node", "rust", "nix", "official-linux-gate"}
 
@@ -72,6 +75,24 @@ def _node_name(lock, alias):
     if not isinstance(name, str) or name not in lock["nodes"]:
         raise PolicyError("missing approved update input")
     return name
+
+
+def stable_toolchain_node(files):
+    """Select the only publisher and release family eligible for tool projection."""
+    node = _node(_lock(files), 'nixpkgs')
+    original, locked = node.get('original'), node.get('locked')
+    publisher = dict(type='github', owner='NixOS', repo='nixpkgs')
+    if (not isinstance(original, dict) or set(original) != {*publisher, 'ref'}
+            or not isinstance(original['ref'], str)
+            or not re.fullmatch(r'nixos-[0-9]{2}\.(05|11)', original['ref'])
+            or not isinstance(locked, dict)
+            or not {*publisher, 'rev', 'narHash'} <= set(locked) <= {*publisher, 'rev', 'narHash', 'lastModified'}
+            or any(original[key] != value or locked[key] != value for key, value in publisher.items())
+            or not isinstance(locked['rev'], str) or not re.fullmatch(r'[0-9a-f]{40}', locked['rev'])
+            or not isinstance(locked['narHash'], str) or not re.fullmatch(r'sha256-[A-Za-z0-9+/]{43}=', locked['narHash'])
+            or node.get('inputs') or node.get('flake', True) is not True):
+        raise PolicyError('unsupported stable toolchain publisher')
+    return original['ref'], locked
 
 
 def _identity(node):

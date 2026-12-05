@@ -31,8 +31,8 @@ the toolchain identity, with their variable names retained in authority.
 After a candidate build, the controller reads the exact immutable systemd unit and
 its controller configuration. `policy-transition-required` rejects changed
 security authority before review, publication or activation. Changed tools alone
-require `toolchain-transition-required`, unless the exact candidate already has a
-protected receipt or the controller is processing a validated distribution update.
+require `toolchain-transition-required` unless the controller can establish
+distribution provenance or the exact candidate already has a protected receipt.
 Review-OFF systems retain their existing native operator deployment behavior.
 
 ### Distribution updates
@@ -74,6 +74,27 @@ would avoid that trust but prevent ordinary security/package upgrades; prompting
 for each path change adds friction without reviewing package behavior. The
 restricted validator and conditional exact root receipts make that existing distribution
 trust explicit without adding model calls, services or recurring approval work.
+
+### Reviewed deployments with a stable release update
+
+A normal reviewed deployment can include a stable NixOS package or release update.
+When the exact tool paths change and existing receipts cannot authorize them, the
+installed controller requires an approved checkpoint for the running predecessor.
+It matches the candidate's stable Nixpkgs lock to the official publisher's current
+release head, rejecting downgrades, other publishers and unstable branches.
+It then evaluates the installed tool recipe using only this verified Nixpkgs
+source and the fixed system and target. Candidate Nix code and overlays do not
+participate in that evaluation. Every projected role, including the target guard
+and the pinned reviewer package, must match the candidate's exact store paths.
+
+Matching paths establish where the tools came from. The installed reviewer still
+reviews the full local diff, and only its approval publishes an exact checkpoint
+for the mixed source and closure. Activation rechecks that checkpoint, toolchain
+and source/profile bindings. A release-head mismatch or a custom tool build
+requires the existing administrator transition. A denied or interrupted mixed
+review still requires the separate authenticated recovery flow if the toolchain
+has no exact approval. Changes to the approval policy or recipe itself require
+an explicit handover.
 
 ## Human decision, then a bound transition
 

@@ -125,11 +125,15 @@ def policy_digest(config):
     return digest.hexdigest()
 
 
+def toolchain_fields(config):
+    return dict({key: config.get(key) for key in TOOL_KEYS},
+                activationEnvironmentTools=config.get('activationEnvironmentTools', {}))
+
+
 def toolchain_digest(config):
     if identity_version(config) != 2:
         raise ValueError('toolchain-identity-version-required')
-    value = {key: config.get(key) for key in TOOL_KEYS}
-    value['activationEnvironmentTools'] = config.get('activationEnvironmentTools', {})
+    value = toolchain_fields(config)
     return hashlib.sha256(b'phoenix-execution-v2\0' + json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
@@ -259,7 +263,7 @@ def closure_config(closure):
         raise ValueError('transition-controller-binding-invalid')
     for key in ('policy', 'reviewScript', 'securityReviewScript', 'controller',
                 'authorizationLibrary', 'deploymentTransportPolicy', 'sourceManifestLibrary', 'authorizationPolicy',
-                'routineUpdateScript', 'disruptionScript', 'commandLibrary', 'commandReviewPolicy', 'commandExec',
+                'routineUpdateScript', 'disruptionScript', 'commandLibrary', 'commandReviewPolicy', 'commandExec', 'toolchainProjection',
                 *TOOL_KEYS):
         if config.get(key):
             immutable_file(config[key])
