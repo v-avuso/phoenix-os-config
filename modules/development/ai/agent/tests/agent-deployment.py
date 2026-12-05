@@ -1151,7 +1151,15 @@ class DeploymentTests(unittest.TestCase):
     def test_v2_controller_worker_adapter_and_checkpoints(self):
         self.test_controller_worker_adapter_and_checkpoints_as_one_disposable_workflow(identity_version=2)
 
-    def test_controller_worker_adapter_and_checkpoints_as_one_disposable_workflow(self, identity_version=1):
+    def test_mixed_stable_toolchain_uses_normal_bound_review(self):
+        for case in ('approved', 'denied', 'wrong-tool', 'wrong-head',
+                     'unapproved-branch', 'wrong-recipe', 'policy-change', 'no-predecessor', 'profile-changed'):
+            with self.subTest(case=case):
+                self.test_controller_worker_adapter_and_checkpoints_as_one_disposable_workflow(
+                    identity_version=2, mixed_toolchain=case)
+
+    def test_controller_worker_adapter_and_checkpoints_as_one_disposable_workflow(
+            self, identity_version=1, mixed_toolchain=None):
         """Exercise production integration; OS/store/model/activation are explicit stubs."""
         self.live_stage = "fixture-setup"
         self.fixture_lock_paths = []
@@ -1162,6 +1170,16 @@ class DeploymentTests(unittest.TestCase):
             baseline.mkdir()
             initial = {'flake.nix': '{}\n', 'flake.lock': '{}\n', 'context.nix': 'needed context\n',
                        'context-alias.nix': 'context.nix'}
+            if mixed_toolchain:
+                before, _, after, _ = self.routine_sources()
+                initial['flake.lock'] = before['flake.lock']
+                candidate_lock = json.loads(after['flake.lock'])
+                stable = candidate_lock['nodes']['stable']
+                stable['original']['ref'] = ('experimental' if mixed_toolchain == 'unapproved-branch'
+                                             else 'nixos-26.11')
+                if mixed_toolchain == 'wrong-head':
+                    stable['locked']['rev'] = 'e' * 40
+                published = dict(stable['locked'], rev='d' * 40)
             deploy.source_manifest.materialize(baseline, initial,
                 {name: ('120000' if name == 'context-alias.nix' else '100644') for name in initial})
             profile = root / 'profile'
@@ -1186,6 +1204,35 @@ class DeploymentTests(unittest.TestCase):
                 authorizationPolicy=deploy.authorization.default_policy(True, 1000, 1000))
             config['securityIdentityVersion'] = identity_version
             frozen_sources, closures, prompts = {}, {}, []
+            profile_changed = False
+            publisher_path = '/nix/store/' + 'f' * 32 + '-source'
+            projection_calls = []
+            if mixed_toolchain:
+                projection = root / 'installed-toolchain-projection.nix'
+                projection.write_text('fixture projection recipe')
+                routine_policy = root / 'installed-routine-update.py'
+                routine_policy.write_text((owner / 'routine-update.py').read_text().replace(
+                    '@toolchainProjectionHash@', hashlib.sha256(projection.read_bytes()).hexdigest()))
+                if mixed_toolchain == 'wrong-recipe':
+                    projection.write_text('different fixture recipe')
+                config.update({key: '/installed/tools/' + key for key in security.TOOL_KEYS})
+                config.update(nix='nix', nixStore='nix-store', systemdRun='systemd-run', bwrap='bwrap',
+                              routineUpdateScript=str(routine_policy),
+                              toolchainProjection=str(projection),
+                              system='x86_64-linux', activationEnvironmentTools={'LOCALE_ARCHIVE': '/installed/locale'})
+                projected = {key: '/published/tools/' + key for key in security.TOOL_KEYS}
+                projected['activationEnvironmentTools'] = {'LOCALE_ARCHIVE': '/published/locale'}
+                successor = dict(config, **projected)
+                if mixed_toolchain == 'wrong-tool':
+                    successor['python'] = '/candidate/override/python'
+                if mixed_toolchain == 'policy-change':
+                    successor['effort'] = 'changed'
+            else:
+                successor = config
+
+            def closure_config(path):
+                return successor if str(path) in {str(value) for value in closures.values()} else config
+
             decision = 'context'
             live = getattr(self, 'live_review', None)
             real_run = review.run
@@ -1195,12 +1242,15 @@ class DeploymentTests(unittest.TestCase):
                 decision = 'live'
 
             def command(argv, **kwargs):
+                nonlocal profile_changed
                 if argv[0] == 'nix-store':
                     Path(argv[argv.index('--add-root') + 1]).symlink_to(argv[-1])
                     return b''
                 self.assertEqual(argv[0], config['bwrap'])
                 prompt = kwargs['data'].decode()
                 prompts.append(prompt)
+                if mixed_toolchain == 'profile-changed':
+                    profile_changed = True
                 self.assertNotIn('upstreamBatches', prompt)
                 self.assertNotIn('unrequested secret content', prompt)
                 if live and decision == 'live':
@@ -1215,6 +1265,11 @@ class DeploymentTests(unittest.TestCase):
                 # Bubblewrap work mount is immediately before its /work destination.
                 work = Path(argv[argv.index('/work') - 1])
                 schema = json.loads((work / 'schema.json').read_text())
+                if mixed_toolchain:
+                    self.assertNotIn('toolchainPredecessor', payload['binding'])
+                    for key, value in payload['binding'].items():
+                        self.assertEqual(schema['properties'][key]['type'], 'string')
+                        self.assertIsInstance(value, str)
                 if 'context' in schema['properties']:
                     verdict['context'] = []
                     if decision == 'context':
@@ -1233,6 +1288,19 @@ class DeploymentTests(unittest.TestCase):
                         shutil.copytree(argv[3], frozen, symlinks=True)
                         frozen_sources[key] = frozen
                     return str(frozen_sources[key]).encode()
+                if mixed_toolchain and argv[:3] == ['nix', 'flake', 'metadata']:
+                    self.assertEqual(user, 'builder')
+                    self.assertEqual(argv[3:], ['--json', '--no-write-lock-file', 'github:NixOS/nixpkgs/nixos-26.11'])
+                    projection_calls.append('publisher')
+                    return json.dumps(dict(locked=published, path=publisher_path)).encode()
+                if mixed_toolchain and argv[:2] == ['nix', 'eval'] and '--file' in argv:
+                    self.assertEqual(user, 'builder')
+                    self.assertEqual(argv[2:], ['--offline', '--json', '--option', 'allow-import-from-derivation', 'false',
+                                                   '--file', config['toolchainProjection'], 'tools',
+                                                   '--argstr', 'nixpkgs', publisher_path, '--argstr', 'system',
+                                                   config['system'], '--argstr', 'target', config['target']])
+                    projection_calls.append('roles')
+                    return json.dumps(projected).encode()
                 if argv[:2] == ['nix', 'eval']:
                     self.assertIn('--offline', argv)
                     self.assertIn('allow-import-from-derivation', argv)
@@ -1264,7 +1332,7 @@ class DeploymentTests(unittest.TestCase):
                 if path == Path('/run/current-system'):
                     return profile
                 if path == Path('/nix/var/nix/profiles/system'):
-                    return profile
+                    return root / 'different-profile' if profile_changed else profile
                 return original_resolve(path, *args, **kwargs)
 
             request = dict(self.request(), files=dict(initial, **{'flake.nix': '{ changed = true; }\n' + '# unchanged approved context\n' * 12,
@@ -1275,19 +1343,82 @@ class DeploymentTests(unittest.TestCase):
                 request['files']['flake.nix'] = '# Isolated acceptance comment; no behavior change.\n{}\n'
             request['modes'] = {name: ('120000' if name in {'context-alias.nix', 'new-alias.nix'} else '100644')
                                 for name in request['files']}
+            if mixed_toolchain:
+                request.update(action='boot', expectedBase=str(baseline), expectedProfile=str(profile))
+                request['files']['flake.lock'] = json.dumps(candidate_lock)
+                decision = 'deny' if mixed_toolchain == 'denied' else 'approve'
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
-            with mock.patch.object(deploy, 'load_review', return_value=review), mock.patch.object(deploy, 'load_security', return_value=security), \
-                 mock.patch.object(deploy, 'successor_config', return_value=config), \
-                 mock.patch.object(security, 'closure_config', return_value=config), \
+            checks = contextlib.ExitStack()
+            checks.enter_context(mock.patch.object(deploy, 'load_review', return_value=review))
+            checks.enter_context(mock.patch.object(deploy, 'load_security', return_value=security))
+            if mixed_toolchain:
+                checks.enter_context(mock.patch.object(deploy, 'verify_runtime_target'))
+            def activate_check(entry_config, binding, *_args):
+                if mixed_toolchain:
+                    deploy.recheck_bound(entry_config, binding)
+                    deploy.require_policy_continuity(entry_config, binding['closure'])
+                return {'ok': True}
+
+            with checks, \
+                 mock.patch.object(deploy, 'successor_config', side_effect=lambda _config, closure: closure_config(closure)), \
+                 mock.patch.object(security, 'closure_config', side_effect=closure_config), \
                  mock.patch.object(review, 'run', side_effect=command), mock.patch.object(deploy, 'as_user', side_effect=user_command), \
-                 mock.patch.object(deploy, 'store_path'), mock.patch.object(deploy, 'activation_executable'), mock.patch.object(deploy, 'store_file', side_effect=lambda path: path), \
+                 mock.patch.object(deploy, 'store_path', side_effect=lambda path, _kind: path), mock.patch.object(deploy, 'activation_executable'), mock.patch.object(deploy, 'store_file', side_effect=lambda path: path), \
                  mock.patch.object(deploy.pwd, 'getpwnam', return_value=account), mock.patch.object(Path, 'resolve', resolve), \
                  mock.patch.object(Path, 'open', owned_open), \
                  mock.patch.object(security, 'state_directory', return_value=state), \
                  mock.patch.object(security, 'read_record', side_effect=lambda path: json.loads(path.read_text())), \
                  mock.patch.object(deploy, 'activation_guard', return_value=contextlib.nullcontext(42)), \
                  mock.patch.object(deploy.os, 'geteuid', return_value=0), \
-                 mock.patch.object(deploy, 'activate_bound', return_value={'ok': True}) as activation, contextlib.redirect_stdout(io.StringIO()) as journal:
+                 mock.patch.object(deploy, 'activate_bound', side_effect=activate_check) as activation, contextlib.redirect_stdout(io.StringIO()) as journal:
+                if mixed_toolchain:
+                    if mixed_toolchain == 'no-predecessor':
+                        unrelated_source = root / 'reviewed-elsewhere'
+                        unrelated_source.mkdir()
+                        unrelated_closure = root / 'reviewed-elsewhere-closure'
+                        marker = unrelated_closure / 'etc/phoenix-agent'
+                        marker.mkdir(parents=True)
+                        (marker / 'activated-source').symlink_to(unrelated_source)
+                        security.approve(config, dict(source=str(unrelated_source),
+                            closure=str(unrelated_closure), target='metal'), 'other-branch', review.run)
+                    else:
+                        deploy.trust_active(config, 1000, 22)
+                    before_reviews = set(state.glob('*.approved.json'))
+                    if mixed_toolchain == 'approved':
+                        # Exact continuity must survive pruning after publication.
+                        with mock.patch.object(security, 'RETENTION', 1):
+                            self.assertTrue(deploy.process(config, request, 1000, 22)['ok'])
+                        self.assertTrue(all(not path.exists() for path in before_reviews))
+                        activation.assert_called_once()
+                        self.assertEqual(activation.call_args.args[1]['action'], 'boot')
+                        [record_path] = set(state.glob('*.approved.json')) - before_reviews
+                        receipt = json.loads(record_path.read_text())
+                        self.assertEqual(receipt['toolchain'], security.toolchain_digest(successor))
+                        self.assertEqual(receipt['closure'], activation.call_args.args[1]['closure'])
+                        self.assertEqual(receipt['source'], activation.call_args.args[1]['source'])
+                        self.assertTrue(deploy.process(config, request, 1000, 22)['ok'])
+                        self.assertEqual(activation.call_count, 2)
+                    else:
+                        with self.assertRaises((deploy.DeploymentFailure, deploy.DeploymentDenied)) as failure:
+                            deploy.process(config, request, 1000, 22)
+                        activation.assert_not_called()
+                        self.assertEqual(set(state.glob('*.approved.json')), before_reviews)
+                        if mixed_toolchain == 'denied':
+                            self.assertIsInstance(failure.exception, deploy.DeploymentDenied)
+                        elif mixed_toolchain != 'profile-changed':
+                            code = ('policy-transition-required' if mixed_toolchain == 'policy-change'
+                                    else 'toolchain-transition-required')
+                            self.assertEqual(failure.exception.code, code)
+                    if mixed_toolchain in {'approved', 'denied', 'profile-changed'}:
+                        self.assertEqual(len(prompts), 1)
+                        self.assertIn('+{ changed = true; }', prompts[0])
+                    else:
+                        self.assertEqual(prompts, [])
+                    self.assertEqual(projection_calls, {
+                        'wrong-head': ['publisher'], 'no-predecessor': [], 'unapproved-branch': [],
+                        'wrong-recipe': [], 'policy-change': [],
+                    }.get(mixed_toolchain, ['publisher', 'roles']))
+                    return
                 self.live_stage = 'seed-checkpoint'
                 seeded = deploy.trust_active(config, 1000, 22)
                 self.assertEqual(seeded['source'], str(baseline))

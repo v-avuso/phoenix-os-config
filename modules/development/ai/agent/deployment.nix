@@ -166,6 +166,30 @@ let
     ${pkgs.coreutils}/bin/install -d -m 700 "$CODEX_HOME"
     exec ${pkgs.util-linux}/bin/flock "$CODEX_HOME/migration.lock" ${reviewLoginCommand} "$@"
   '';
+  deploymentTools = import ./deployment-tools.nix {
+    inherit pkgs;
+    targetGuard = config.system.build.phoenixTarget;
+    reviewer = if cfg.securityReview.enable then reviewerCodexPackage else null;
+  };
+  # Installed recipe, evaluated with only publisher Nixpkgs and fixed host fields.
+  # These individual source references are immutable and covered by the recipe bytes.
+  toolchainProjectionText = ''
+    { nixpkgs, system, target }:
+    let
+      pkgs = import (builtins.toPath nixpkgs) { inherit system; config = {}; overlays = []; };
+    in {
+      tools = import ${./deployment-tools.nix} {
+        inherit pkgs;
+        targetGuard = import ${../../../../commands/target.nix} {
+          inherit pkgs;
+          defaultTarget = target;
+          script = builtins.readFile ${../../../../commands/phoenix-target};
+        };
+        reviewer = pkgs.callPackage ${./reviewer-codex.nix} {};
+      };
+    }
+  '';
+  toolchainProjection = pkgs.writeText "phoenix-deployment-toolchain.nix" toolchainProjectionText;
   deploymentConfig = pkgs.writeText "phoenix-deployment.json" (
     builtins.toJSON ({
       inherit authorizationPolicy;
@@ -185,7 +209,6 @@ let
       disruptionScript = toString (pkgs.writeText "phoenix-disruption.py" (builtins.readFile ./disruption.py));
       disruptionState = "/var/lib/phoenix-deploy/disruption";
       disruptionInfo = "/run/phoenix-deploy";
-      systemctl = "${pkgs.systemd}/bin/systemctl";
       disruptionGuard = {
         enable = cfg.disruptionGuard.enable;
         systemUnits = [ "display-manager.service" "systemd-logind.service" "systemd-user-sessions.service" "user@${toString config.users.users.${user.name}.uid}.service" ];
@@ -194,7 +217,6 @@ let
       clientUid = if config.phoenix.agent.identity.enable then config.phoenix.agent.identity.uid else config.users.users.${user.name}.uid;
       operatorUid = config.users.users.${user.name}.uid;
       target = installedTarget;
-      targetGuard = "${config.system.build.phoenixTarget}/bin/phoenix-target";
       reviewerUser = "phoenix-deploy-review";
       builderUser = "phoenix-deploy-build";
       reviewHome = "/var/lib/phoenix-deploy-review";
@@ -206,17 +228,10 @@ let
       reviewScript = toString reviewScript;
       securityReviewScript = toString (pkgs.writeText "phoenix-security-review.py" (builtins.readFile ./security-review.py));
       securityReviewState = "/var/lib/phoenix-deploy/security-review";
-      routineUpdateScript = toString (pkgs.writeText "phoenix-routine-update.py" (builtins.readFile ./routine-update.py));
+      routineUpdateScript = toString (pkgs.replaceVars ./routine-update.py {
+        toolchainProjectionHash = builtins.hashString "sha256" toolchainProjectionText;
+      });
       system = pkgs.stdenv.hostPlatform.system;
-      python = "${pkgs.python3}/bin/python3";
-      setpriv = "${pkgs.util-linux}/bin/setpriv";
-      nix = "${pkgs.nix}/bin/nix";
-      nixStore = "${pkgs.nix}/bin/nix-store";
-      nixEnv = "${pkgs.nix}/bin/nix-env";
-      systemdRun = "${pkgs.systemd}/bin/systemd-run";
-      codex = if cfg.securityReview.enable then "${reviewerCodexPackage}/bin/codex" else null;
-      bwrap = "${pkgs.bubblewrap}/bin/bwrap";
-      caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       policy = "${./review-policy.md}";
       inherit (cfg.securityReview) adapter model effort;
       activationLock = "/var/lib/phoenix-deploy/activation.lock";
@@ -225,10 +240,7 @@ let
         PATH = "/run/current-system/sw/bin:/run/current-system/sw/sbin";
         HOME = "/root";
       };
-      activationEnvironmentTools = {
-        LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
-      };
-    } // lib.optionalAttrs config.phoenix.agent.reservations.enable { reservations = phoenixReservationSettings; })
+    } // deploymentTools // lib.optionalAttrs cfg.securityReview.enable { toolchainProjection = toString toolchainProjection; } // lib.optionalAttrs config.phoenix.agent.reservations.enable { reservations = phoenixReservationSettings; })
   );
   bootstrap = pkgs.writeShellScriptBin "phoenix-deploy-bootstrap" ''
     exec /run/wrappers/bin/pkexec --disable-internal-agent ${pkgs.python3}/bin/python3 -I ${controllerScript} ${deploymentConfig} bootstrap
