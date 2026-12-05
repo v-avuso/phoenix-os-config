@@ -70,7 +70,7 @@ automatic reconnect after suspend or reboot.
 
 `default.nix` uses NixOS's native `boot.kernelPatches` to apply the
 [October 16 submission](https://lists.openwall.net/linux-kernel/2026/10/16/1632)
-verbatim to the held Linux 7.3. Both metal storage targets import this module.
+verbatim to the held Linux 7.3.7. Both metal storage targets import this module.
 The patch replenishes reaped receive descriptors even when no complete packet
 was collected, and frees incomplete queued buffers before returning.
 

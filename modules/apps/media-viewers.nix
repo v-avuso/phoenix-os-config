@@ -119,28 +119,30 @@ in
     };
     programs.swayimg = {
       enable = true;
-      settings = {
-        info.show = "no";
-        # Opening one image in Thunar also enables adjacent-image navigation.
-        list.all = "yes";
-        "keys.viewer" = {
-          Left = "prev_file";
-          Right = "next_file";
-          Up = "fullscreen";
-          Down = "step_down 10";
-          ScrollUp = "zoom +10 mouse";
-          ScrollDown = "zoom -10 mouse";
-          "Ctrl+ScrollUp" = "step_up 5";
-          "Ctrl+ScrollDown" = "step_down 5";
-          "Alt+ScrollUp" = "step_left 5";
-          "Alt+ScrollDown" = "step_right 5";
-          "Shift+ScrollUp" = "prev_file";
-          "Shift+ScrollDown" = "next_file";
-          F11 = "fullscreen";
-          f = "fullscreen";
-          MouseLeft = "drag";
-          BackSpace = "zoom optimal; position center";
-        };
+      # Preserve the existing INI controls until their Lua port is validated.
+      package = (builtins.getFlake "github:NixOS/nixpkgs/8c5f4a7eea85fbc561588082cbc4da65305f3cda").legacyPackages.${pkgs.stdenv.hostPlatform.system}.swayimg;
+    };
+    xdg.configFile."swayimg/config".source = (pkgs.formats.ini { }).generate "swayimg-config" {
+      info.show = "no";
+      # Opening one image in Thunar also enables adjacent-image navigation.
+      list.all = "yes";
+      "keys.viewer" = {
+        Left = "prev_file";
+        Right = "next_file";
+        Up = "fullscreen";
+        Down = "step_down 10";
+        ScrollUp = "zoom +10 mouse";
+        ScrollDown = "zoom -10 mouse";
+        "Ctrl+ScrollUp" = "step_up 5";
+        "Ctrl+ScrollDown" = "step_down 5";
+        "Alt+ScrollUp" = "step_left 5";
+        "Alt+ScrollDown" = "step_right 5";
+        "Shift+ScrollUp" = "prev_file";
+        "Shift+ScrollDown" = "next_file";
+        F11 = "fullscreen";
+        f = "fullscreen";
+        MouseLeft = "drag";
+        BackSpace = "zoom optimal; position center";
       };
     };
     # Remains available through Open With for conversion/editing.

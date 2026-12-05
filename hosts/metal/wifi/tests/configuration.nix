@@ -9,7 +9,7 @@ let
       flags = kernel.configfile.moduleStructuredConfig.settings;
       service = c.systemd.services.phoenix-wifi-diagnostics.serviceConfig;
     in
-    assert kernel.version == "7.3";
+    assert kernel.version == "7.3.7";
     assert c.programs.hyprland.package.version == "0.56.2";
     assert c.hardware.nvidia.package.version == "595.99.02";
     assert c.networking.networkmanager.wifi.powersave == false;

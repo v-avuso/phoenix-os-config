@@ -25,8 +25,8 @@ in
   # Experimental backport; do not silently carry it onto a different driver.
   assertions = [
     {
-      assertion = config.boot.kernelPackages.kernel.version == "7.3";
-      message = "Reassess the WCN7850 RX-buffer backport before changing kernel 7.3.";
+      assertion = config.boot.kernelPackages.kernel.version == "7.3.7";
+      message = "Reassess the WCN7850 RX-buffer backport before changing kernel 7.3.7.";
     }
   ];
 
