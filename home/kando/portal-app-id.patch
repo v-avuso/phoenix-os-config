@@ -1,0 +1,26 @@
+--- a/src/main/backends/linux/portals/desktop-portal.ts
++++ b/src/main/backends/linux/portals/desktop-portal.ts
+@@ -10,6 +10,7 @@
+ 
+ import DBus from 'dbus-final';
+ import { EventEmitter } from 'events';
++import { desktopName } from '../../../../../package.json';
+ 
+ /**
+  * The type information of DBus.MessageBus does not expose the name of the bus, even if
+@@ -42,6 +43,15 @@
+       'org.freedesktop.portal.Desktop',
+       '/org/freedesktop/portal/desktop'
+     );
++
++    // Register the identity on this connection before sending portal requests.
++    try {
++      const registry = this.portals.getInterface('org.freedesktop.host.portal.Registry');
++      await registry.Register(desktopName, {});
++    } catch (error) {
++      // Older portals and already identified app connections can reject registration.
++      console.debug('Could not register Kando with the desktop portal:', error);
++    }
+   }
+ 
+   /**

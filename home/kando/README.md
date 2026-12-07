@@ -8,6 +8,8 @@ managed settings while preserving unrelated application state.
 - `default.nix` owns settings/menu baselines, package wrapping, the portal hold patch,
   settings reconciliation and the user service. It composes the concrete desktop adapter.
 - `shortcut-hold.patch` feeds portal deactivation into Kando's existing input flow.
+- `portal-app-id.patch` backports [upstream portal registration](https://github.com/kando-menu/kando/pull/1416)
+  for the pinned Kando release. It registers each portal connection separately.
 - `tests/` owns schemas, selection, package and persistence checks.
 - [Hyprland integration](hyprland/README.md) owns compositor commands, bindings,
   window rules, session target, game bypass and their tests.
@@ -28,6 +30,8 @@ restarting Kando; caches and unrelated application state are not reconciled.
 The service uses `--close-menu` to start in the background with a tray icon;
 launching its desktop entry opens the editor. Declarative JSON changes retain their
 managed service restart semantics. Blank screen uses Caelestia's idle command.
+The desktop entry is installed as `menu.kando.Kando.desktop` to match Kando's
+Wayland app ID and let the desktop portal resolve its shortcut requests.
 
 ## Checks and rollback
 

@@ -37,11 +37,13 @@ pkgs.runCommand "phoenix-kando-check"
       cp -r ${pkgs.kando.src} source
       chmod -R u+w source
       patch -d source -p1 < ${../shortcut-hold.patch}
+      patch -d source -p1 < ${../portal-app-id.patch}
       node ${./selection.mjs} ${fixture} \
         ${pkgs.kando.src}/src/common/settings-schemata/general-settings-v1.ts \
         ${pkgs.kando.src}/src/common/settings-schemata/menu-settings-v1.ts \
         ${pkgs.kando.src}/src/main/menu-window.ts "$PWD/zod/package/index.js" "$PWD/source" ${pkgs.typescript}/lib/node_modules/typescript/lib/typescript.js
-      python3 - ${wrapped}/share/applications/kando.desktop ${wrapped}/bin/kando <<'PY'
+      test ! -e ${wrapped}/share/applications/kando.desktop
+      python3 - ${wrapped}/share/applications/menu.kando.Kando.desktop ${wrapped}/bin/kando <<'PY'
     import pathlib, sys
     entry = pathlib.Path(sys.argv[1]).read_text()
     assert f'Exec={sys.argv[2]} %U' in entry

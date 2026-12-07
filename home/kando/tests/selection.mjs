@@ -3,6 +3,7 @@
 // Args: rendered home/kando/tests/fixture.nix JSON, general schema TS, menu schema TS,
 //       menu-window.ts, and the upstream-lockfile integrity-checked zod module.
 import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const [fixture, general, menus, window, zod, patched, typescript] = process.argv.slice(2);
@@ -91,6 +92,31 @@ function compile(code, deps = {}) {
   return module.exports;
 }
 const read = path => fs.readFileSync(`${patched}/${path}`, 'utf8');
+
+const registrations = [];
+let connections = 0;
+const {desktopName} = JSON.parse(read('package.json'));
+const {DesktopPortal} = compile(read('src/main/backends/linux/portals/desktop-portal.ts'), {
+  events: {EventEmitter},
+  '../../../../../package.json': {desktopName},
+  'dbus-final': {default: {sessionBus() {
+    const connection = ++connections;
+    return {async getProxyObject(service, path) {
+      assert.equal(service, 'org.freedesktop.portal.Desktop');
+      assert.equal(path, '/org/freedesktop/portal/desktop');
+      return {getInterface(name) {
+        assert.equal(name, 'org.freedesktop.host.portal.Registry');
+        return {async Register(id, options) {
+          await Promise.resolve();
+          registrations.push([connection, id, options]);
+        }};
+      }};
+    }};
+  }}},
+});
+await Promise.all([new DesktopPortal().init(), new DesktopPortal().init()]);
+assert.deepEqual(registrations, [[1, 'menu.kando.Kando', {}], [2, 'menu.kando.Kando', {}]]);
+
 // Upstream startup opens settings only when handleCommandLine returns false.
 const startupAppSource = read('src/main/app.ts');
 const startupStart = startupAppSource.indexOf('  public handleCommandLine(');
@@ -108,7 +134,6 @@ const math = compile(read('src/common/math/index.ts'), {'.': {}});
 const common = {SelectionSource: {eGesture: 0, eClick: 1}};
 const input = compile(read('src/menu-renderer/input-methods/input-method.ts'),
   {'../../common': common});
-const {EventEmitter} = await import('node:events');
 const {GestureDetector} = compile(read('src/menu-renderer/input-methods/gesture-detector.ts'), {
   events: {EventEmitter}, '../../common/math': math, '../../common': common,
 });

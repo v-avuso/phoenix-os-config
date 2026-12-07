@@ -126,7 +126,7 @@ let
   # menu or requires another privileged device owner. Remove when upstream
   # supports portal hold/release; re-review at the version assertion below.
   heldKando = pkgs.kando.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./shortcut-hold.patch ];
+    patches = (old.patches or [ ]) ++ [ ./shortcut-hold.patch ./portal-app-id.patch ];
   });
   wrapped = pkgs.symlinkJoin {
     name = "kando-phoenix-${pkgs.kando.version}";
@@ -140,9 +140,10 @@ let
         --prefix PATH : ${lib.makeBinPath [ pkgs.systemd ]} \
         --add-flags --ozone-platform=wayland
       rm "$out/share/applications/kando.desktop"
-      cp ${heldKando}/share/applications/kando.desktop "$out/share/applications/kando.desktop"
-      chmod u+w "$out/share/applications/kando.desktop"
-      substituteInPlace "$out/share/applications/kando.desktop" \
+      # The portal resolves Kando's app ID against the desktop entry basename.
+      desktopEntry="$out/share/applications/menu.kando.Kando.desktop"
+      install -m644 ${heldKando}/share/applications/kando.desktop "$desktopEntry"
+      substituteInPlace "$desktopEntry" \
         --replace-fail 'Exec=kando %U' "Exec=$out/bin/kando %U"
     '';
   };
