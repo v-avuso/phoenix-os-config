@@ -335,5 +335,9 @@
     };
   };
 
-  security.polkit.enable = true;
+  security.polkit = {
+    enable = true;
+    # Phoenix uses the native wrapper for operator-authenticated approvals.
+    enablePkexecWrapper = true;
+  };
 }
