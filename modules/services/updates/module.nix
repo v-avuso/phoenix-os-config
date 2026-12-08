@@ -9,13 +9,13 @@ let
   ordinaryHolds = lib.filterAttrs (name: _: !(builtins.elem name [ "firefox" "codex-cli" "codex-desktop" ])) policy.holds;
   heldPkgs = hold: import (builtins.getFlake "github:NixOS/nixpkgs/${hold.pin}") {
     inherit system;
-    config = pkgs.config;
+    config = lib.filterAttrs (name: value: name != "rewriteURL" || value != null) pkgs.config;
   };
   firefoxHold = policy.holds.firefox or null;
   heldFirefox = if firefoxHold == null then null else
     (import (builtins.getFlake "github:NixOS/nixpkgs/${firefoxHold.pin}") {
       inherit system;
-      config = pkgs.config;
+      config = lib.filterAttrs (name: value: name != "rewriteURL" || value != null) pkgs.config;
     }).firefox;
   fixes = policy.patches or {};
   applyFix = name: package: if !(builtins.hasAttr name fixes) then package else

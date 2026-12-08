@@ -24,8 +24,8 @@
       "resumeAtVersion": null
     },
     "linux_latest": {
-      "pin": "08d3a97586f6b6343b3b5e799980773629432610",
-      "reason": "Retain generation 24's working kernel 7.3 and its NVIDIA module package set while investigating failed boots after the kernel 7.3.1/compositor refresh. Kernel causality is not established; restore the accepted pair before further isolated trials.",
+      "pin": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+      "reason": "Keep Linux 7.3.7 fixed for the checked WCN7850 RX-buffer backport and the cold-login trial with the accepted graphics versions.",
       "resumeAtVersion": null
     },
     "kando": {

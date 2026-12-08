@@ -403,6 +403,7 @@ in
   };
 
   home.pointerCursor = {
+    enable = true;
     name = "Sweet-cursors";
     package = pkgs.sweet-nova;
     size = 24;

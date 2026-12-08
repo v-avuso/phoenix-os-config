@@ -92,8 +92,8 @@ in
   hardware.graphics.enable = true;
 
   hardware.nvidia = {
-    # NVIDIA 595.99.02 production from the locked nixpkgs-unstable input.
-    # Build its kernel module through the selected 7.2.7 kernel package set.
+    # Preserve the known-good NVIDIA 595.99.02 driver and firmware for this boot trial.
+    # Build its kernel module against the trial kernel.
     package = config.boot.kernelPackages.nvidiaPackages.mkDriver {
       version = "595.99.02";
       sha256_64bit = "sha256-6HR3lYv3YwcFSTJL1a1slI66btIQ5EAFs+/4SUD24ew=";

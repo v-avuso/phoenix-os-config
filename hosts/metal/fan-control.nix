@@ -137,21 +137,23 @@ let
       fan6 = "phoenix-case-maximum-v1";
     };
   };
-  # nixos-26.05 still packages 4.3.0 and nixpkgs-unstable has moved to 5.x.
-  # Reuse the locked nixpkgs build recipes and pin only CoolerControl's 4.3.1
-  # source/dependency hashes, keeping the rest of the system inputs unchanged.
+  # Keep the accepted 4.3.1 daemon and UI while NixOS packages 5.x.
+  # Reuse the 26.05 build recipes with the existing CoolerControl 4.3.1
+  # source and dependency hashes.
   coolerControl431Overlay =
-    final: prev:
+    _final: _prev:
     let
+      # The 5.x recipes expect different dependency hashes and GUI assets.
+      compatPkgs = (builtins.getFlake "github:NixOS/nixpkgs/8c5f4a7eea85fbc561588082cbc4da65305f3cda").legacyPackages.${pkgs.stdenv.hostPlatform.system};
       version = "4.3.1";
-      src = final.fetchFromGitLab {
+      src = compatPkgs.fetchFromGitLab {
         owner = "coolercontrol";
         repo = "coolercontrol";
         tag = version;
         hash = "sha256-nFlaiQtc4r3FBmdhErUAucG3SQ1GWQX9ClnZXGVWjbc=";
       };
-      packageRoot = prev.path + "/pkgs/applications/system/coolercontrol";
-      meta = prev.coolercontrol.coolercontrold.meta // {
+      packageRoot = compatPkgs.path + "/pkgs/applications/system/coolercontrol";
+      meta = compatPkgs.coolercontrol.coolercontrold.meta // {
         description = "Monitor and control your cooling devices";
       };
       # These hashes are consumed while the Nixpkgs build functions are
@@ -169,17 +171,17 @@ let
           (builtins.readFile (packageRoot + "/coolercontrold.nix"))
       );
       packages = rec {
-        coolercontrol-ui-data = (final.callPackage uiPackage { }) {
+        coolercontrol-ui-data = (compatPkgs.callPackage uiPackage { }) {
           inherit version src meta;
         };
         coolercontrold =
-          (final.callPackage daemonPackage {
+          (compatPkgs.callPackage daemonPackage {
             coolercontrol = packages;
           })
             {
               inherit version src meta;
             };
-        coolercontrol-gui = (final.callPackage (packageRoot + "/coolercontrol-gui.nix") { }) {
+        coolercontrol-gui = (compatPkgs.callPackage (packageRoot + "/coolercontrol-gui.nix") { }) {
           inherit version src meta;
         };
       };

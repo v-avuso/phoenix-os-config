@@ -123,11 +123,11 @@
     "-a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time-change"
   ];
 
-  services.journald.extraConfig = ''
-    SystemMaxUse=1G
-    RuntimeMaxUse=512M
-    MaxRetentionSec=30day
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "1G";
+    RuntimeMaxUse = "512M";
+    MaxRetentionSec = "30day";
+  };
 
   # ---------------------------------------------------------------------------
   # Antivirus / file ingress scanning

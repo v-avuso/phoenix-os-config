@@ -7,7 +7,7 @@ let
     if !(policy.holds ? ${name}) then fallback else
     import (builtins.getFlake "github:NixOS/nixpkgs/${policy.holds.${name}.pin}") {
       inherit system;
-      config = pkgs.config or { };
+      config = builtins.removeAttrs (pkgs.config or { }) [ "rewriteURL" ];
     };
 in {
   hyprland = held "hyprland" inputs.nixpkgs-unstable.legacyPackages.${system};
