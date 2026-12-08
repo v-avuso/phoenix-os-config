@@ -85,6 +85,27 @@
         "type": "github"
       }
     },
+    "claude-desktop": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796612027,
+        "narHash": "sha256-lwJetRLlWJ4HuvtGuBZGr3CcxLSspjtlnUdgSw5PklA=",
+        "owner": "danielbodart",
+        "repo": "claude-desktop",
+        "rev": "8734f83ba3d64be61b74bda0fe00d1df883d8f72",
+        "type": "github"
+      },
+      "original": {
+        "owner": "danielbodart",
+        "repo": "claude-desktop",
+        "rev": "8734f83ba3d64be61b74bda0fe00d1df883d8f72",
+        "type": "github"
+      }
+    },
     "codex-desktop-linux": {
       "inputs": {
         "flake-utils": "flake-utils",
@@ -621,6 +642,7 @@
         "arkenfox-nixos": "arkenfox-nixos",
         "caelestia-dots": "caelestia-dots",
         "caelestia-shell": "caelestia-shell",
+        "claude-desktop": "claude-desktop",
         "codex-desktop-linux": "codex-desktop-linux",
         "codex-desktop-sandbox": "codex-desktop-sandbox",
         "firefox-addons": "firefox-addons",

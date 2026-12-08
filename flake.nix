@@ -54,6 +54,12 @@
     # being selected from the unstable Nixpkgs package set.
     codex-desktop-linux.url = "github:ilysenko/codex-desktop-linux";
 
+    claude-desktop = {
+      url = "github:danielbodart/claude-desktop/8734f83ba3d64be61b74bda0fe00d1df883d8f72";
+      # The vendor Electron loads Phoenix's Mesa driver from the host.
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # Independently locked Native/Sandbox sources retain their runtime contracts.
     # Advance stable payloads only after upstream checks and Phoenix review.
     codex-desktop-sandbox = {

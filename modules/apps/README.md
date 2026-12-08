@@ -1,5 +1,24 @@
 # Desktop apps
 
+## Claude Desktop
+
+The Phoenix metal hosts package Anthropic's official x86-64 Linux beta using
+the [danielbodart flake](https://github.com/danielbodart/claude-desktop).
+Update the reviewed revision and lock together after checking the new package
+against Anthropic's signed apt index. Phoenix uses its existing Nix cache policy.
+
+Launch **Claude** in Hyprland and sign in with a Claude account or organization
+SSO. The `claude://` callback returns to the app. If prompted, unlock the GNOME
+login keyring to persist sign-in. Code and Cowork require an eligible plan.
+Choose a project folder for local Code. The launcher inherits the user's Git
+and shell tools and supplies the downloaded Linux Code binary with an ELF
+interpreter in a private mount namespace. Chromium retains its own sandbox.
+
+Cowork uses the package's headless QEMU, OVMF, and Anthropic's bundled
+virtiofsd. Log out and back in once to pick up `kvm` membership. Keep about
+25 GB free for the workspace. The Linux beta omits Computer Use and dictation.
+See [Anthropic's Linux requirements](https://code.claude.com/docs/en/desktop-linux).
+
 ## Gaming
 
 The [games module](games/README.md) enables Steam and owns game-specific
