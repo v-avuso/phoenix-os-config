@@ -8,7 +8,9 @@ Update the reviewed revision and lock together after checking the new package
 against Anthropic's signed apt index. Phoenix uses its existing Nix cache policy.
 
 Launch **Claude** in Hyprland and sign in with a Claude account or organization
-SSO. The `claude://` callback returns to the app. If prompted, unlock the GNOME
+SSO. Google sign-in opens the existing Firefox install using its absolute
+package path, since Claude restricts its launch PATH. The `claude://` callback
+returns to the app. If prompted, unlock the GNOME
 login keyring to persist sign-in. Code and Cowork require an eligible plan.
 Choose a project folder for local Code. The launcher inherits the user's Git
 and shell tools and supplies the downloaded Linux Code binary with an ELF

@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -12,6 +13,7 @@ let
     withGnomeSearchProvider = false;
   };
   desktopFile = "com.anthropic.Claude.desktop";
+  firefox = config.home-manager.users.${user.name}.programs.firefox.finalPackage;
   launcher = pkgs.writeShellScript "claude-desktop-launch" ''
     # Desktop Code downloads its own generic Linux executable. Supply its ELF
     # interpreter privately while retaining the native session and user PATH.
@@ -21,6 +23,8 @@ let
       exit 1
     fi
     export NIXOS_OZONE_WL=1
+    # Claude narrows PATH before xdg-open runs. Firefox lives in Home Manager.
+    export BROWSER=${lib.getExe firefox}
     exec ${lib.getExe pkgs.bubblewrap} \
       --bind / / --dev-bind /dev /dev \
       --ro-bind ${runtimePkgs.stdenv.cc.bintools.dynamicLinker} "$interpreter" \
@@ -52,7 +56,8 @@ in
     };
   };
 
-  home-manager.users.${user.name}.xdg.mimeApps.defaultApplications."x-scheme-handler/claude" = [
-    desktopFile
-  ];
+  home-manager.users.${user.name}.xdg.mimeApps = {
+    defaultApplications."x-scheme-handler/claude" = [ desktopFile ];
+    associations.added."x-scheme-handler/claude" = [ desktopFile ];
+  };
 }
