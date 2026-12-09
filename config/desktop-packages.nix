@@ -9,7 +9,13 @@ let
       inherit system;
       config = builtins.removeAttrs (pkgs.config or { }) [ "rewriteURL" ];
     };
-in {
   hyprland = held "hyprland" inputs.nixpkgs-unstable.legacyPackages.${system};
+in {
+  hyprland = hyprland.extend (_final: previous: {
+    # Apply the resume fix within the compositor and plugin package set.
+    aquamarine = previous.aquamarine.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./update-patches/aquamarine-dead-framebuffer.patch ];
+    });
+  });
   kernel = held "linux_latest" pkgs;
 }

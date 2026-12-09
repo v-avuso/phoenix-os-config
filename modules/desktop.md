@@ -17,6 +17,12 @@ NVIDIA GSP fault. The trigger remains unconfirmed. Keep the known-good boot entr
 and use boot-only staging until a cold login succeeds with all three outputs.
 Evaluate Wi-Fi under normal use before treating the kernel change as a remedy.
 
+The held desktop package set applies [Aquamarine PR #498](https://github.com/hyprwm/aquamarine/pull/498)
+locally to reject expired framebuffers during monitor restore after suspend.
+The guard addresses the compositor crash. Display mode recovery still needs
+physical testing. Recheck the patch when changing the Hyprland package set and
+remove it once the selected Aquamarine source includes equivalent guards.
+
 ## Live activation checks
 
 `desktop.nix` registers `phoenixDesktop` in NixOS's native `system.preSwitchChecks`.
