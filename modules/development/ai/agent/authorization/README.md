@@ -16,6 +16,45 @@ privileged command interface.
   authentication. Its experimental implementation stays off until isolated native
   GUI acceptance; presentation never supplies execution authority.
 
+## Local agent sessions
+
+Phoenix admits native callers by the configured kernel UID on its Unix sockets.
+With protected identity off, local shells under the desktop user's UID share
+the same bounded broker access if their harness permits the command and socket
+connection. This includes Claude Desktop's **Code → Local** sessions in principle.
+The [desktop launcher](../../../../apps/claude-desktop.nix) retains the native UID.
+PID is recorded for audit. Phoenix has no application, PID or executable-hash
+allowlist. Cowork and remote sessions require their own supported integration.
+
+Repository guidance is shared through `AGENTS.md`. The root `CLAUDE.md` imports
+it using [Claude Code's cross-version instruction mechanism](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools).
+Consult nested `AGENTS.md` files when your harness does not load them automatically.
+To check a new harness, start a local session in this repository, verify the
+guidance loaded, and run these through the session's shell tool:
+
+```sh
+command -v phoenix-authorize
+phoenix-authorize --task broker-check --reason 'Verify local broker connectivity' -- phoenix-admin service-status NetworkManager.service
+```
+
+In Claude Code, `/context all` shows loaded instruction files. A successful
+diagnostic verifies shell permission, path, diagnostic socket access and the
+automatic grant. For an authorized deployment, use the same gate with
+`phoenix-test --worktree /absolute/registered-worktree` after evaluation/build.
+This uses the deployment socket and its installed review or authentication policy.
+Harness prompts may still apply to automatic diagnostics. If a harness blocks a
+call, report whether the problem is tool permission, PATH, socket connectivity or
+broker denial. Keep any harness approval scoped to the requested operation and
+retain the supported broker and authentication routes.
+
+If future policy needs to distinguish harnesses from other same-user processes,
+use a separately controlled OS identity and authorize its broker operations
+explicitly. The [protected OpenShell identity](../identity.md) is an existing
+example with a single configured client UID. Enabling it redirects broker execution
+to that UID, so it requires a separate integration plan for native clients.
+A checksum of a launcher can verify its bytes, while any eligible same-user
+process can still launch it.
+
 ## Native Codex command sandbox
 
 In Native Codex workspace-write, invoke the exact authorized `phoenix-authorize`
@@ -146,8 +185,13 @@ the production registry stays OFF and empty. No retained credentials were copied
 ## Future protected policy maintenance
 
 Adaptive protected allowlist publication remains unimplemented. Persistent policy
-and rationale remain Nix/version-tracked; only independently reviewed protected
-publication may widen them. Root approval cache is not a growing rule registry.
+and rationale remain versioned in Nix. Propose additions as a local diff with the
+exact operation, allowed arguments and rationale. The generated authority lives
+in the installed closure and is bound by the deployment review fingerprint.
+A change to diagnostic policy, caller identity or the exact-command registry that
+changes this fingerprint goes through the [operator-authorized policy handover](../policy-transitions.md).
+This supplies protected publication and an approval record for the exact policy,
+source and closure. Root approval cache is not a growing rule registry.
 Keep future controls explicit opt-in with dependency assertions and bounded trials.
 [Sudo approval plugins](https://www.sudo.ws/docs/man/sudo_plugin.man/) run after
 policy acceptance; [agent-sudo](https://github.com/Z7Lab/agent-sudo) checks the program
@@ -205,6 +249,12 @@ enabled means the existing security review engine. Its old `modelReview.enable`
 option remains an alias. Ordinary deployment has no automatic setting. Routine
 `deployment.update` is fixed automatic and still requires the existing deterministic
 validator; it uses neither AI nor Polkit. Default experimental controls stay off.
+Unknown privileged commands fail closed. Only an installed exact-command entry
+with `mode = "review"` can request command review. Deployment review applies to
+the frozen candidate before activation, including eligible changes outside a
+Git commit. On `review/model-denied`, report the advisory rationale and any
+safer option or material tradeoff. An override requires a separate operator
+decision and the supported exact-state authentication flow.
 
 ## Command interface
 

@@ -16,6 +16,10 @@ Choose a project folder for local Code. The launcher inherits the user's Git
 and shell tools and supplies the downloaded Linux Code binary with an ELF
 interpreter in a private mount namespace. Chromium retains its own sandbox.
 
+The repository's `CLAUDE.md` imports `AGENTS.md` for local Code sessions.
+For deployment and automatic diagnostics from Code, see
+[local agent sessions](../development/ai/agent/authorization/README.md#local-agent-sessions).
+
 Cowork uses the package's headless QEMU, OVMF, and Anthropic's bundled
 virtiofsd. Log out and back in once to pick up `kvm` membership. Keep about
 25 GB free for the workspace. The Linux beta omits Computer Use and dictation.

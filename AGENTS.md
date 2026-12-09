@@ -11,6 +11,8 @@
   import and minimal configuration; single-file modules may remain flat.
   See [module boundaries](docs/ARCHITECTURE.md) for repository layout.
 - Keep agent policy and adapters under `modules/development/ai/agent`.
+- Read applicable nested `AGENTS.md` files before editing their subtrees when
+  your harness does not load them automatically.
 - For WoW add-on work, explicitly read `modules/apps/games/wow/AGENTS.md`;
   root-started sessions must load its scoped guidance before edits.
 - For media pipeline work, explicitly read `modules/apps/media/AGENTS.md`;
@@ -120,16 +122,26 @@
   `modules/development/ai/agent/AGENTS.md` and the
   [authorization usage](modules/development/ai/agent/authorization/README.md);
   root-started chats do not automatically load subtree guidance.
+- For native harnesses, use `phoenix-authorize` (also installed as `ai-broker`)
+  from an admitted local session, including Claude Desktop's local Code mode.
+  Use the harness's supported command approval flow if needed. If PATH, socket
+  access or caller admission fails, report the failed layer and follow the
+  authorization usage guide.
 - Native Codex workspace-write blocks host broker sockets and can hide the root
   UUID. Submit the exact authorized broker command (and host target diagnostics)
   through `exec_command` with `sandbox_permissions="require_escalated"` and a
   concrete justification. This is command-sandbox approval, not root authority;
   preserve broker review/authentication. See the authorization usage for diagnosis.
-- Agents deploy through `ai-broker --task TASK --reason PURPOSE -- phoenix-test
+- Agents deploy through `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-test
   --worktree /absolute/selected-worktree`; use `phoenix-switch` in that mapping
   for authorized persistent deployment. Build/evaluate as the user first. The
-  installed controller freezes source, reviews and binds activation; switch owns
-  the system-profile update, while test leaves the boot profile unchanged.
+  installed controller freezes source and gates activation on the installed policy.
+  Git commits record proposed changes. The independent security review runs on the
+  broker deployment path before activation when enabled. On `model-denied`, stop
+  and report the review rationale and a safer change or the tradeoff needing an
+  operator decision. Reassess the candidate before retrying and wait for explicit
+  operator authorization before using the exact-state override. Switch updates
+  the system profile and test leaves the boot profile unchanged.
 - Human `phoenix-test`/`phoenix-switch`/`phoenix-boot` retain terminal
   `nixos-rebuild --sudo` authentication and progress. The pinned rebuild hardcodes
   sudo; `NIX_SUDO=pkexec` is unsupported, not an agent deployment workaround.
