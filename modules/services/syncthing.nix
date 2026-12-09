@@ -1,7 +1,8 @@
-{ user, ... }:
+{ config, lib, user, ... }:
 
 let
   syncRoot = "${user.homeDirectory}/sync";
+  phoneBackup = config.services.phoenixBackup.phone;
   syncFolders = [
     "scans"
     "music"
@@ -87,7 +88,22 @@ in
             "V-Smartphone"
             "V-Tablet"
           ];
-          ignorePatterns = [ ];
+          ignorePatterns = lib.optional (config.phoenix.target == "metal-4tb") "/_backups";
+          versioning = lib.mkIf (config.phoenix.target == "metal-4tb") {
+            type = "simple";
+            params = { keep = "3"; cleanoutDays = "0"; };
+          };
+        };
+      } // lib.optionalAttrs phoneBackup.enable {
+        personal-recovery = {
+          id = "phoenix-personal-recovery";
+          label = "Phoenix personal recovery";
+          path = phoneBackup.syncPath;
+          type = "sendonly";
+          devices = [ "V-Smartphone" ];
+          ignorePerms = true;
+          # A periodic scan also discovers the bind mount after a restart.
+          rescanIntervalS = 120;
         };
       };
 

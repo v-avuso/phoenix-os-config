@@ -123,6 +123,8 @@ until their documented acceptance checks pass.
 
 - [Automatic updates](docs/UPDATES.md): six-hour checks, source selection,
   conditional holds, safe Git integration and next-boot staging.
+- [Rustic backups](modules/services/backup/README.md): local snapshots, retention,
+  integrity checks, and recovery.
 - [Fan control](docs/FAN_CONTROL.md): safety ownership, hardware discovery,
   reconciliation, and fallback checks.
 - [YubiKey PAM](docs/YUBIKEY_PAM.md): enrollment, local authentication, and

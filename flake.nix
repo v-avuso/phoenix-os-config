@@ -104,6 +104,7 @@
       # Keep a stable attribute for version checks; the actual package recipe
       # and its companion/bubblewrap/ripgrep layout come from Nixpkgs.
       packages.${system}.codex-cli = inputs.nixpkgs-unstable.legacyPackages.${system}.codex;
+      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = metal-4tb; };
       nixosConfigurations = {
         inherit metal metal-4tb vm;
 

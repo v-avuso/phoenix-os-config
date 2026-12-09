@@ -2,6 +2,7 @@
 {
   imports = [
     ../common.nix
+    ./backup.nix
     ./hardware-configuration.nix
   ];
 
