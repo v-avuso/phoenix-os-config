@@ -172,6 +172,10 @@ let
   };
 
   commonSettings = {
+    # Save downloads to the system Downloads directory without a location prompt.
+    "browser.download.folderList" = lib.mkForce 1;
+    "browser.download.useDownloadDir" = lib.mkForce true;
+    "browser.download.always_ask_before_handling_new_types" = lib.mkForce false;
     "middlemouse.paste" = false;
     "browser.tabs.opentabfor.middleclick" = true;
     "sidebar.revamp" = true;
@@ -255,6 +259,10 @@ in
     configPath = ".mozilla/firefox";
 
     policies = {
+      Handlers.mimeTypes."application/rss+xml" = {
+        action = "saveToDisk";
+        ask = false;
+      };
       OfferToSaveLogins = false;
       AutofillAddressEnabled = false;
       AutofillCreditCardEnabled = false;

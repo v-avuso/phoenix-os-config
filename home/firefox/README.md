@@ -6,6 +6,10 @@ Keep the hardened and compatibility profiles reproducible and retain the clean
 profile as an extension-free fallback. Aloud adds local reading and MP3 export
 through the existing profile extension packages.
 
+All three profiles save downloads to the system Downloads folder without a
+location prompt and save unfamiliar file types by default. RSS downloads use
+the managed Save File action.
+
 ## Aloud
 
 In Aloud **Settings → Voice**, download **Phonon** once per profile. A fresh
