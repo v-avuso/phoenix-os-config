@@ -13,8 +13,10 @@ as well. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefi
 
 Automatic idle uses the same overlays and wakes on the normal idle-monitor input
 notification. Hyprland skips animations for these layers and redraws their
-full area on show and hide. Outputs retain their signal. The overlay clears if
-the session locks or the shell exits.
+full area on show and hide. Hyprland suppresses the cursor while a blanking layer
+is mapped and restores its previous visibility when the last layer closes.
+Outputs retain their signal. The overlay clears if the session locks or the
+shell exits.
 
 Caelestia uses its upstream user service on `hyprland-session.target`. Package
 changes restart the shell, so IPC addresses the running version rather than a

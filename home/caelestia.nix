@@ -180,6 +180,7 @@ let
       no_anim = true,
       order = -1000,
     })
+    ${builtins.readFile ./idle/blank-cursor.lua}
     ${phoenixGameWindowsHyprLua}
     ${phoenixKandoHyprLua}
     ${phoenixAgentGuiHyprLua}

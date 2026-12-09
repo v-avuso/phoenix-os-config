@@ -25,9 +25,11 @@ pkgs.runCommand "phoenix-idle-command-check"
       pkgs.python3
       pkgs.nodejs
       pkgs.patch
+      pkgs.lua
     ];
   }
   ''
     python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} ${../../../patches/caelestia-idle-command.patch} ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${../BlankScreen.qml}
+    lua ${./blank-cursor.lua} ${../blank-cursor.lua}
     touch "$out"
   ''
