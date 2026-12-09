@@ -6,9 +6,11 @@ Keep local fixes only while the selected dependency needs them.
 
 - When adding a patch, record the failure it addresses, its upstream reference
   when available, where it is applied, and the evidence required to remove it.
-- When changing a patched dependency or its package-set pin, check the exact
-  candidate source for the fix. Use the [update policy](../../docs/UPDATES.md#central-exceptions)
-  expiry mechanism where supported and only with a verified release threshold.
+- Prefer unattended expiry through the
+  [update policy](../../docs/UPDATES.md#central-exceptions). Set a version
+  threshold only after verifying the fix in the exact source the updater will
+  select. For patches with no verified fixed release, record the upstream
+  tracking link and the missing condition here.
 - When the candidate contains the fix, remove the patch from the build in the
   same change and run the affected workflow checks. Remove unused patch files
   once their provenance is recorded in Git.
@@ -20,9 +22,12 @@ Keep local fixes only while the selected dependency needs them.
   [The held desktop package set](../desktop-packages.nix) applies the patch
   because Aquamarine 0.15.1 can dereference an expired scanout framebuffer
   after a DisplayPort mode-setting failure on resume.
-- Remove it when the exact Aquamarine source selected by the desktop package set
-  contains equivalent protection for expired framebuffers during connector
-  restoration and plane setup. Verify the unpatched candidate builds with
-  Hyprland and HyprExpo, then boot it with a fallback available and check
-  that all three monitors return to the existing lock screen across repeated
-  suspend/resume cycles.
+- **Patch expiry:** [Aquamarine 0.16.0](https://github.com/hyprwm/aquamarine/blob/v0.16.0/src/backend/drm/impl/Atomic.cpp)
+  still lacks the guards. Once a fixed release is verified, wire expiry to the
+  Aquamarine version in the selected Hyprland package set. The current updater's
+  ordinary package expiry checks stable Nixpkgs and cannot retire this overlay.
+- **Hyprland hold:** The hold selects a known-working compositor and plugin
+  package set after no-signal logins. Its release needs a successful cold login
+  on all three displays. A patch retirement candidate also needs successful
+  Hyprland and HyprExpo builds and repeated suspend-to-lock-screen recovery
+  with a fallback boot entry available.
