@@ -29,7 +29,9 @@ pkgs.runCommand "phoenix-idle-command-check"
     ];
   }
   ''
-    python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} ${../../../patches/caelestia-idle-command.patch} ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${../BlankScreen.qml}
+    python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} \
+      ${../../../config/update-patches/caelestia-shell/caelestia-idle-command.patch} \
+      ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${../BlankScreen.qml}
     lua ${./blank-cursor.lua} ${../blank-cursor.lua}
     touch "$out"
   ''

@@ -3,5 +3,5 @@
 { portal }:
 assert builtins.elem portal.version [ "1.4.1" "1.5.0" ];
 portal.overrideAttrs (old: {
-  patches = (old.patches or [ ]) ++ [ ./portal-app-id.patch ];
+  patches = (old.patches or [ ]) ++ [ ../../config/update-patches/xdg-desktop-portal-hyprland/portal-app-id.patch ];
 })

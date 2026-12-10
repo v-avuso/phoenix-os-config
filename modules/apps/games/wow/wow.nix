@@ -153,8 +153,8 @@ let
       hash = "sha256-NJDx1eUj+0Vq61lmR0y8R+H6sV8ajUFIpBrWzw2vATA=";
     };
     patches = (old.patches or [ ]) ++ [
-      ./instawow-bounded-ranges.patch
-      ./instawow-warn-only.patch
+      ../../../../config/update-patches/instawow/instawow-bounded-ranges.patch
+      ../../../../config/update-patches/instawow/instawow-warn-only.patch
     ];
     nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.python3.pkgs.versioningit ];
     # GitHub archives omit Git metadata; versioningit supports an explicit fallback.

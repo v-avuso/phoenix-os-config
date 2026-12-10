@@ -27,7 +27,7 @@ let
           export SETUPTOOLS_SCM_PRETEND_VERSION
         '';
         patchPhase = old.patchPhase + ''
-          patch -p1 < ${../patches/caelestia-gtk-thunar.patch}
+          patch -p1 < ${../config/update-patches/caelestia-cli/caelestia-gtk-thunar.patch}
         '';
       });
   caelestiaShell =
@@ -36,8 +36,8 @@ let
     }).overrideAttrs
       (old: {
         patches = (old.patches or [ ]) ++ [
-          ../patches/caelestia-u2f-lock.patch
-          ../patches/caelestia-idle-command.patch
+          ../config/update-patches/caelestia-shell/caelestia-u2f-lock.patch
+          ../config/update-patches/caelestia-shell/caelestia-idle-command.patch
         ];
         postPatch = (old.postPatch or "") + ''
           cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml

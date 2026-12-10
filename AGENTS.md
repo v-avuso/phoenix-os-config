@@ -2,31 +2,29 @@
 
 ## Repository map and ownership
 
-- Nix files describe current configuration; README provides orientation and
-  docs/VISION.md describes future direction. Preserve cooling, authentication,
-  and recovery constraints documented in operational guides.
+- Nix files describe current configuration. The [README](README.md) provides
+  orientation and the [vision](docs/VISION.md) describes future direction.
+  Preserve cooling, authentication, and recovery constraints in the operational guides.
 - Keep reusable component sources separate from NixOS/Home Manager wiring;
   deployment should reference those sources rather than maintain copies.
   Multi-file Nix modules use a named directory with `default.nix`, enabled by an
   import and minimal configuration; single-file modules may remain flat.
   See [module boundaries](docs/ARCHITECTURE.md) for repository layout.
-- Keep agent policy and adapters under `modules/development/ai/agent`.
+- Keep agent policy and adapters under [agent containment](modules/development/ai/agent/README.md).
+- Keep local dependency patch files under `config/update-patches/`. Record why
+  each patch exists, where it applies, and the evidence required to retire it
+  in the [patch catalog](config/update-patches/README.md).
 - Read applicable nested `AGENTS.md` files before editing their subtrees when
-  your harness does not load them automatically.
-- For WoW add-on work, explicitly read `modules/apps/games/wow/AGENTS.md`;
-  root-started sessions must load its scoped guidance before edits.
-- For media pipeline work, explicitly read `modules/apps/media/AGENTS.md`;
-  root-started sessions must not assume subtree guidance was loaded.
-- For Typst publishing work, read [Typst guidance](modules/apps/documents/typst/AGENTS.md)
-  and its linked component guidance before editing designs or adapters.
-- Follow docs/CONFIGURATION_STATE.md for application ownership.
-  Registered Caelestia/VSCodium experiments survive boot; explicit switch/test
-  reasserts baselines. Promote reviewed settings to Nix beforehand.
-- Keep fan-policy reconciliation specialized and preserve hardware safety.
+  your harness does not load them automatically. For [WoW add-ons](modules/apps/games/wow/AGENTS.md),
+  the [media pipeline](modules/apps/media/AGENTS.md), and
+  [Typst publishing](modules/apps/documents/typst/AGENTS.md), read the linked
+  guidance explicitly before editing, including any component guidance it names.
+- Follow the [configuration state guide](docs/CONFIGURATION_STATE.md) for application ownership.
+  Registered Caelestia/VSCodium experiments survive boot. Explicit `switch` and
+  `test` reassert baselines. Promote reviewed settings to Nix beforehand.
+- Keep [fan-policy reconciliation](docs/FAN_CONTROL.md) specialized and preserve hardware safety.
 - Update current operation in README/recovery/state guides and future direction
   in VISION; component READMEs/design docs own local architecture and rationale.
-- Agents may run inside OpenShell; use named broker diagnostics for
-  containment issues.
 
 ## Local review and integration
 
@@ -49,23 +47,9 @@
 - For changed locked dependencies supplying modules or containment code,
   inspect the exact upstream implementation/diff and provide bounded source
   evidence.
-- Do not silently update flake.lock.
-- When inspecting an offline NixOS root, resolve absolute `/etc` and Nix-store
-  symlinks within that root; host traversal can read the running installation
-  instead of the target being inspected. Cold Btrfs migration mounts use
-  `ro,rescue=nologreplay`; test emitted options and native mount validation
-  together so spelling changes preserve the no-write boundary.
-  Cold SQLite WAL checks use disposable writable DB/WAL copies: `mode=ro` can
-  still require SHM creation. Retain the underlying error; do not infer missing
-  or corrupt state from a read-only access failure.
-- Before closing a storage migration, exercise reviewed deployment as well as
-  human switching. Complete home omits service-owned reviewer login under
-  `/var/lib/phoenix-deploy-review`; restore it selectively through the installed
-  importer. Keep login continuity separate from root approval authority: old
-  checkpoints require matching target/policy/closure, never blanket adoption.
-- Hardware identity checks must compare native fields with only documented
-  padding removed; `lsblk --raw` can hex-escape NVMe serial padding. Exercise
-  native/fallback representations rather than only mocked, trimmed output.
+- Do not silently update `flake.lock`.
+- Before inspecting an offline NixOS root or working on an SSD migration, read
+  the [storage migration guidance](hosts/metal/storage-migration/AGENTS.md).
 - Git flakes omit untracked files: the coordinator stages only owned new
   files before combined checks.
 - Never use `path:.` on this checkout: it copies ignored private task notes
@@ -90,7 +74,7 @@
 - Check flake evaluation with:
   `nix flake check --no-build --no-write-lock-file .`
 - For mutable settings, command, desktop, or security changes, run the
-  appropriate focused fixtures from tests/README.md.
+  appropriate focused fixtures from the [test index](tests/README.md).
 - Run fast fixtures first; use disposable nixpkgs `runNixOSTest` VMs for real systemd,
   root UID, socket, activation and rollback semantics; see [VM fixtures](modules/development/ai/agent/tests/activation-runtime.nix)
   and [acceptance limits](modules/development/ai/agent/security-review.md). Prefer isolated trials to disruptive host experiments;
@@ -119,9 +103,9 @@
   working boot fallback and scoped graphics holds until recoverable cold-login
   acceptance; do not recommend logout as evidence that an untested upgrade works.
 - Before privileged broker operations, explicitly read
-  `modules/development/ai/agent/AGENTS.md` and the
-  [authorization usage](modules/development/ai/agent/authorization/README.md);
-  root-started chats do not automatically load subtree guidance.
+  the [agent guidance](modules/development/ai/agent/AGENTS.md) and
+  [authorization usage](modules/development/ai/agent/authorization/README.md).
+  Use the broker's named diagnostics for OpenShell containment issues.
 - For native harnesses, use `phoenix-authorize` (also installed as `ai-broker`)
   from an admitted local session, including Claude Desktop's local Code mode.
   Use the harness's supported command approval flow if needed. If PATH, socket
@@ -131,7 +115,8 @@
   UUID. Submit the exact authorized broker command (and host target diagnostics)
   through `exec_command` with `sandbox_permissions="require_escalated"` and a
   concrete justification. This is command-sandbox approval, not root authority;
-  preserve broker review/authentication. See the authorization usage for diagnosis.
+  preserve broker review/authentication. See the
+  [native Codex diagnostics](modules/development/ai/agent/authorization/README.md#native-codex-command-sandbox).
 - Agents deploy through `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-test
   --worktree /absolute/selected-worktree`; use `phoenix-switch` in that mapping
   for authorized persistent deployment. Build/evaluate as the user first. The

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='psysonic-output-') as tmp:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, target)
     subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i',
-                    str(repo / 'patches/psysonic-safe-output.patch')], cwd=tree, check=True)
+                    str(repo / 'config/update-patches/psysonic/psysonic-safe-output.patch')], cwd=tree, check=True)
     dev = (tree / paths[0]).read_text()
     predicate = re.search(r'pub\(crate\) fn is_silent_alsa_pcm\(.*?\n\}', dev, re.S).group()
     fixture = tree / 'device.rs'

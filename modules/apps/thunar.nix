@@ -10,7 +10,7 @@
     nixpkgs.overlays = [
       (_final: prev: {
         thunar-unwrapped = prev.thunar-unwrapped.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ../../patches/thunar-live-user-css.patch ];
+          patches = (old.patches or [ ]) ++ [ ../../config/update-patches/thunar/thunar-live-user-css.patch ];
         });
       })
     ];

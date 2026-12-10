@@ -1,5 +1,8 @@
 # Home/session integration
 
+- Packaging fixtures for held desktop apps should obtain the source and version
+  from the evaluated host package set. Raw flake inputs omit package holds and
+  can select a different source or fail to find the installed wrapper.
 - Caelestia volume steps have two owners: shell `services.audioIncrement`
   controls pointer scrolling; Hyprland `volumeStep` controls media keys/knobs.
   Check both paths when changing volume increments.

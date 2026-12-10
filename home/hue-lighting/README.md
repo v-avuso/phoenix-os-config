@@ -98,8 +98,8 @@ unverified; do not infer them from a successful build or handshake.
 - `sources.py` supplies the native remember-checkbox default; `portal-picker.py`
   always executes the original native picker, preserving other applications' args.
 - `default.nix` supplies the login-owned panel service, launcher, desktop entry and custom-picker
-  wiring. `portal.nix` and `portal-app-id.patch` forward app identity to that hook
-  in the pinned Hyprland portal; the metal host selects this package.
+  wiring. The metal host selects the portal from `portal.nix`, which applies the
+  [caller identity patch](../../config/update-patches/README.md#hyprland-screencopy-portal).
 
 Lumux's Entertainment path mixes top/bottom zones into lamp outputs. Lumen's
 normal settings sample wider strips. Huenicorn's native rectangles passed the

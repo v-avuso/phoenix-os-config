@@ -33,7 +33,7 @@ assert pkgs.lib.hasInfix "<submenu>Convert to…</submenu>" home.xdg.configFile.
 assert pkgs.lib.hasInfix "<submenu>Archive</submenu>" home.xdg.configFile."Thunar/uca.xml".text;
 assert pkgs.lib.hasInfix "<name>Create ZIP</name>" home.xdg.configFile."Thunar/uca.xml".text;
 assert pkgs.lib.any (
-  p: toString p == "${flake.outPath}/patches/thunar-live-user-css.patch"
+  p: toString p == "${flake.outPath}/config/update-patches/thunar/thunar-live-user-css.patch"
 ) pkgs.thunar-unwrapped.patches;
 assert !(vm.programs.thunar.enable);
 import ./thunar.nix {

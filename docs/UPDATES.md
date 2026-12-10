@@ -33,7 +33,7 @@
   26.1027.51404 bootstrap-chunk layout. System, browser and CLI updates continue.
   Remove the exact paired hold only after both desktop packages build and their
   scoped adapter/consent checks pass; there is no automatic expiry.
-- **Location:** `config/updates.json` groups `holds` and `patches`; JSON `_comments` explain usage. Temporary bug-fix patch files belong in `config/update-patches/`. Feature patches belong beside their application module.
+- **Location:** `config/updates.json` groups `holds` and updater-managed `patches`. Policy entries reference direct child files under `config/update-patches/`. The [patch catalog](../config/update-patches/README.md) also covers fixes wired in owning modules.
 - **Identifiers:** Simple top-level Nixpkgs attributes, e.g. `kando`; `codex-cli` maps to `codex`. Firefox/Codex CLI observe `packageSources`; other entries observe stable `nixpkgs`; ordinary entries cannot expire against an unrelated unstable version. Community desktop has its separate two-input hold adapter; arbitrary desktop patch recipes are not supported.
 - **Holds:** `pin` is a full immutable Nixpkgs revision, `reason` explains the regression, `resumeAtVersion` is the first acceptable stable numeric version. Null/omitted means indefinite; never invent a future version. A hold pins the named package, not the entire channel. Kando retains its existing 2.3.0 adapter requirement.
 
@@ -60,7 +60,7 @@
 }
 ```
 
-- **Expiry:** The updater removes entries only when a verified numeric upstream version meets the threshold and the candidate passes checks/build/staging. Unknown/prerelease versions retain exceptions. A patch stays while its package has an unreleased hold. Patch files may remain for provenance after removal; the updater does not delete source files.
+- **Expiry:** The updater removes entries only when a verified numeric upstream version meets the threshold and the candidate passes checks/build/staging. Unknown or prerelease versions retain exceptions. A patch stays while its package has an unreleased hold. The updater leaves source files in place. Remove retired files and catalog entries in a normal follow-up change.
 - **Limits:** A version threshold records an expected fix, not proof that the bug is fixed. Review indefinite entries when upstream resolves them. Old held revisions may lack later vulnerability flags.
 - **Desktop holds:** `pin = { "native": "<revision>", "sandbox": "<revision>" }`; deliberately update both corresponding lock pins when adding a downgrade. Evaluation rejects mismatches. Do not hand-edit NAR hashes; use Nix input overrides with `--output-lock-file flake.lock`.
 

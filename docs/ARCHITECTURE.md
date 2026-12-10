@@ -18,10 +18,11 @@ owners. Shared integration fixtures live at the nearest common owner, such as
 `modules/tests/`; the root [test index](../tests/README.md) contains commands and
 verification limits. Root documentation covers cross-module operation.
 
-Examples: [Kando](../home/kando/README.md) keeps its patch and selection fixtures
-with its Home Manager module; the [mouse adapter](../modules/input/mouse-side-button-debounce/README.md)
-keeps device handling and its synthetic tests together. They remain separate
-because user menu integration and system input access have different owners.
+Checked-in dependency diffs live in the [patch catalog](../config/update-patches/README.md).
+Component modules own their application order, version selection and fixtures.
+[Kando](../home/kando/README.md) owns package integration and menu selection
+fixtures. The [mouse adapter](../modules/input/mouse-side-button-debounce/README.md)
+owns system input handling and its synthetic tests.
 
 Hyprland-specific gaming behavior belongs under
 [`home/hyprland/gaming/windows/`](../home/hyprland/gaming/windows/README.md).

@@ -8,7 +8,11 @@ let
     url = "https://github.com/NVIDIA/OpenShell/archive/refs/tags/v0.1.2.tar.gz";
     sha256 = "0ea7e81c5980680d4e65ad292a77ed3fc992a3cf5414bb99669f5c57d9ceb551";
   };
-  patches = [ ./supervisor.patch ./runtime-classification.patch ./log-drain.patch ];
+  patches = [
+    ../../../../../config/update-patches/openshell/supervisor.patch
+    ../../../../../config/update-patches/openshell/runtime-classification.patch
+    ../../../../../config/update-patches/openshell/log-drain.patch
+  ];
   # One shared, fixed Cargo.lock import; no release compilation to obtain it.
   vendor = pkgs.rustPlatform.fetchCargoVendor {
     name = "openshell-0.1.2-cargo-deps";

@@ -126,7 +126,10 @@ let
   # menu or requires another privileged device owner. Remove when upstream
   # supports portal hold/release; re-review at the version assertion below.
   heldKando = pkgs.kando.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./shortcut-hold.patch ./portal-app-id.patch ];
+    patches = (old.patches or [ ]) ++ [
+      ../../config/update-patches/kando/shortcut-hold.patch
+      ../../config/update-patches/kando/portal-app-id.patch
+    ];
   });
   wrapped = pkgs.symlinkJoin {
     name = "kando-phoenix-${pkgs.kando.version}";

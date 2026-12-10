@@ -5,11 +5,10 @@
 Provide contextual menus with reliable holds, isolated launched applications and
 managed settings while preserving unrelated application state.
 
-- `default.nix` owns settings/menu baselines, package wrapping, the portal hold patch,
+- `default.nix` owns settings/menu baselines, package wrapping, patch application,
   settings reconciliation and the user service. It composes the concrete desktop adapter.
-- `shortcut-hold.patch` feeds portal deactivation into Kando's existing input flow.
-- `portal-app-id.patch` backports [upstream portal registration](https://github.com/kando-menu/kando/pull/1416)
-  for the pinned Kando release. It registers each portal connection separately.
+- The [Kando patches](../../config/update-patches/README.md#kando) feed portal
+  deactivation into Kando's input flow and register each portal connection.
 - `tests/` owns schemas, selection, package and persistence checks.
 - [Hyprland integration](hyprland/README.md) owns compositor commands, bindings,
   window rules, session target, game bypass and their tests.

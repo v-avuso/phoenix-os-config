@@ -30,7 +30,7 @@ let
   # reject that pseudo-output before negotiation and recover startup to default.
   # Remove this patch when upstream handles both cases (pin bd6c320, 1.55.0).
   psysonic = inputs.psysonic.packages.${system}.psysonic.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../../patches/psysonic-safe-output.patch ];
+    patches = (old.patches or [ ]) ++ [ ../../config/update-patches/psysonic/psysonic-safe-output.patch ];
   });
 in
 {

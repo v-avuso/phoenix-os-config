@@ -1,5 +1,11 @@
 # Agent containment and deployment
 
+Keep containment, deployment, and recovery usable with independently scoped
+authority. See the [module README](README.md) for active integrations and
+[authorization guidance](authorization/AGENTS.md) for the broker adapter.
+
+## Review authority and checkpoints
+
 - Changes to the security-review fingerprint require an explicit handover authorized
   by the security administrator (the operator), not by the reviewer. Prepare the
   implementation, checks and a report explaining why the change is warranted,
@@ -7,17 +13,15 @@
   Put **Authorization: security-policy handover** in Open tasks and wait for the
   operator to read and authorize it. Implementation permission is not handover
   permission: do not start authentication, deploy, or seed trust before that
-  separate authorization. Present the report for local operator review; local
-  merge permission is not permission to activate a policy handover. Do not avoid a warranted architectural
-  change merely to avoid this gate. See [policy handovers](policy-transitions.md).
-
+  separate authorization. Present the report for local operator review. Activation
+  needs separate authorization even when local merge is authorized. Pursue warranted
+  architecture changes through the [policy handover procedure](policy-transitions.md).
 - Keep security authority and exact execution-tool identities versioned separately.
   For reviewed stable updates, prove exact tool roles with the installed recipe
   and publisher-verified Nixpkgs. Candidate Nix and overlays cannot supply proof.
   Require an approved predecessor and a root-issued exact successor checkpoint;
   test publication through activation recheck and reject stale pending decisions. See
   [identity and receipt boundaries](policy-transitions.md).
-
 - Deployment security review is optional; its reusable option defaults OFF. Keep all review
   authority, prompts, cache and override UI behind `securityReview.enable`.
   Authenticated deployment, immutable source/closure binding and rollback are
@@ -39,15 +43,10 @@
   Routine publisher updates may use the installed source without approving it;
   publish successor approval only from an approved exact predecessor. Do not seed
   trust merely to unblock updates: that would clear the accumulated review diff.
-- For strictly read-only Nix audits, inspect known GC-root links directly.
-  Nix 2.34.9 `nix-store --query --roots` can remove stale registration links while
-  enumerating roots; a query is not necessarily free of metadata writes.
-- Before declaring final integration/updater readiness, synchronize intended tracked
-  content with the activated/staged approved source: new documentation commits also
-  change that boundary. Report the final binding in the journal/operator handoff;
-  do not start a new tracked receipt edit merely to refresh its own source hash.
-  Routine runner/controller checks must select the same exact installed source;
-  exercise different active and next-boot configurations, since test leaves boot unchanged.
+- Explicit active-baseline trust must validate immutable provenance selected from
+  the actual running closure; reproducing a store flake can require IFD or lose
+  Git metadata. Keep provenance as identity evidence, with fresh operator trust
+  supplying approval; missing old-generation provenance must fail closed.
 - When changing the review boundary, exercise controller → worker → adapter →
   checkpoint together in `tests/agent-deployment.py`, not only mocked worker
   envelopes. Keep fixture ownership/store/build/model/activation stubs explicit;
@@ -61,62 +60,12 @@
   submission when changing client advisories; native/review-OFF fixtures can miss
   absent host-only metadata. Optional estimates must not block root submission or
   replace the protected controller's defining review and binding checks.
-- Keep operator authentication/migration ownership separate from broker caller UID.
-  When changing agent identity, test distinct UIDs: operator-owned retained auth
-  and critical override must remain operator authority; pending requests retain
-  their original configured client owner. Prove mapped launch paths before
-  restricting broker callers. Use explicit pipes/DEVNULL for noninteractive
-  guest probes and test PTY behavior separately, so inherited driver terminals do
-  not confound admission tests. Emit bounded nonsecret synthetic failure state
-  before assertions in VM build logs; failed-build artifacts may be inaccessible.
-- Disruption guarding is default off and protects concrete immutable active unit
-  artifacts only. Query/layout uncertainty requires a fresh exact operator exception;
-  never describe it as proof against arbitrary activation shell effects. Read
-  `disruption.md` for its boundary; keep security approval independent and repeat
-  inspection inside the actual helper under its existing activation guard.
-- Protected identity remains off until distinct-UID launcher → OpenShell → broker,
-  retained model auth, GUI/TTY and workspace/history acceptance pass in isolation.
-  Its first mode requires the existing active history handoff; never copy whole
-  profiles or adopt operator Podman storage to repair identity access. Re-audit
-  globally enabled user services/sockets when changing protected-manager composition;
-  its children must retain the same home masking and storage environment.
-- Retained gateway cutover requires an explicit offline/quiescent boundary;
-  descriptor-relative relocation/chown cannot revoke open FDs or historical copies.
-  Cross-filesystem cutover uses only the pinned DB/KEK layout through fixed cp,
-  protected staging, exact streaming verification and atomic publication; retain
-  original source and never generalize this to profile/container reconciliation.
-- Nix may package Python entry points as individual store files. Pass helper paths
-  explicitly in immutable config and test an isolated entry point; do not assume
-  sibling files exist in its store directory. For checkpoint fingerprints, package
-  embedded helpers and policy files individually. Use path interpolation in
-  generated JSON and launcher scripts to retain their Nix store references
-  across unrelated source edits. Test relocation and actual file changes;
-  retain helper-byte hashing rather than normalizing away changed authority.
-- Pass generated gateway configuration directly by immutable store path. OpenShell
-  0.1.2 preflight rejects symlinks (including NixOS `/etc` links); preserve that
-  strict check rather than copying configuration or skipping preflight.
-- OpenShell 0.1.2 nonterminal gRPC exec buffers stdin until EOF. Give probes
-  requiring no input explicit DEVNULL/`</dev/null`; otherwise a blocked probe
-  does not establish readiness or authentication failure. Fully redirect all
-  descriptors of background capture groups so they cannot retain driver pipes.
-- Preserve retained authentication. Diagnose readiness and typed failure stages
-  before asking for sign-in; compare the recorded instance to the installed
-  launcher revision before attributing an old startup failure to current auth.
-  Never log tokens, account responses or raw auth stderr.
-- For missing desktop projects, compare typed native/local metadata with declared
-  workspace eligibility and the import marker before changing access. Import only
-  newly seen eligible metadata under the GUI lifetime lock; preserve sandbox-owned
-  edits/removals and let the pinned desktop own its app-server migration.
-- Probe readiness through `inspect_layout` on actual supported paths before a cold window; it reads bounded config and layout only, not writer quiescence or database integrity.
-  Keep non-symlink history rules; allow exact upstream coordination files as auxiliary inputs, never copied database payloads.
-- When sharing desktop metadata, mount its directory for atomic replacements and
-  hold one host GUI lifetime lock across both reviewed entry points before exposing
-  it. History's shared lifecycle lock permits concurrent clients and cannot protect
-  whole-map GUI writers. Keep native fallback independent; test private worker
-  parent mounts and exact CLI history read/resume without treating them as live GUI
-  or model-turn acceptance.
-- New containment/shutdown behavior stays opt-in until active workload cleanup,
-  final log delivery and real GUI/model workflows pass isolated acceptance.
+- For model-denied deployments, disclose a bounded, control-filtered advisory
+  summary to the requesting client before override guidance. Keep arbitrary native
+  stderr and other failure payloads private; test denial through the socket client
+  as well as the formatter so transport does not silently erase the explanation.
+  Retained-explanation reads must remain caller-bound, advisory and mutation-free;
+  never journal their summaries or require a deployment replay to inspect a denial.
 
 ## Workspace access and deployment coordination
 
@@ -146,24 +95,25 @@
   registered worktree of the configured repository. No checkout is created.
   Dirty tracked content is included; ordinary Git-flake builds omit untracked
   files until staged. Never use `path:.` to work around this.
-- For authenticated immutable deployment, use
+- The authenticated immutable deployment client takes
   `phoenix-deploy-review --worktree /absolute/path --target metal --action test --reason "authorized task purpose"`
   (or `--branch NAME`). Its existing snapshot includes permitted Git-visible dirty/new
   content. Human `phoenix-test`/`phoenix-switch`/`phoenix-boot` retain terminal
   `nixos-rebuild --sudo`, selectors and rebuild-option forwarding, with no required
-  reason. Agents must use `ai-broker --task TASK --reason "authorized task purpose" -- phoenix-test ...`;
-  its fixed mapping calls the authenticated immutable client directly, accepts only
-  bounded selectors/reservations, and never falls back to human sudo. Reasons are
+  reason. Agents must use `phoenix-authorize --task TASK --reason "authorized task purpose" -- phoenix-test ...`
+  (`ai-broker` is its compatible alias). The fixed mapping calls the authenticated
+  immutable client directly, accepts only bounded selectors/reservations, and
+  never falls back to human sudo. Reasons are
   context, not identity or privilege. Broker review/reservations do not constrain
   native administrator sudo; shared-UID instructions are not identity enforcement.
 - OpenShell's explicit broker uses the sandbox deployment client and existing
   deployment socket. Sources must be in configured mounted workspaces; repository
   defaults include the narrow `~/.codex/worktrees` root, not the full profile.
-  Explicit operator workspace lists replace those defaults; verify the selected
-  list before assuming managed-root access. Disabled
-  AI requires native host Polkit; sandbox clients reject with host guidance. Do not
-  mount authentication or bypass containment to repair this. Identity/reservation
-  live acceptance remains separate.
+  Explicit operator workspace lists replace those defaults. Verify the selected
+  list before assuming managed-root access. With security review disabled, use
+  native host Polkit. The sandbox client rejects the request with host guidance.
+  Keep authentication outside containment. Identity/reservation live acceptance
+  remains separate.
 - Agents use `ai-broker --reason "authorized diagnostic purpose" -- phoenix-admin OPERATION ...`;
   the legacy `phoenix-admin --reason ...` interface remains compatible and requires
   a bounded nonempty reason without control characters. The broker verifies it
@@ -171,10 +121,28 @@
   Root authorization audits retain validated nonsecret reason metadata. Never include
   secrets in reasons.
 
-### Testing reservations (implemented; live acceptance pending)
+## Activation guards and rollback
 
-- The opt-in implementation is documented in `reservations.md`; keep it disabled
-  until isolated live VM/Polkit/systemd acceptance passes.
+- Once an authorized Polkit request has started, let its native dialog collect
+  authentication and await the result. Do not add redundant availability or
+  confirmation questions; surface expiry or failure when it occurs.
+  For cancellation acceptance, establish explicit readiness and identify the
+  particular critical dialog before issuing it; do not interleave approval dialogs
+  with different cancel instructions that depend only on chat labels.
+- [Disruption guarding](disruption.md) is default off. Its protection applies to
+  concrete immutable artifacts of active units. Query/layout uncertainty requires
+  a fresh exact operator exception. Keep security approval independent and repeat
+  inspection inside the actual helper under its existing activation guard.
+- Check the selected clock before guarding a systemd rollback timer. For the
+  non-waking timer used here, compare `NextElapseUSecMonotonic` with
+  `time.monotonic_ns()`, not `/proc/uptime` (which includes suspend). Verify the
+  clock and armed deadline before a privileged trial.
+
+### Testing reservations
+
+- Keep [testing reservations](reservations.md) opt-in. The isolated systemd and
+  broker recorder trials cover service lifetime and peer admission. Complete real
+  Polkit and activation acceptance in isolation before enabling it on the host.
 - Put mutation/rollback gate ownership inside the actual transient activation helper;
   a controller flock or FD passed to systemd-run cannot bind the service lifetime.
   Exercise controller death and operation-child timeout before claiming exclusion.
@@ -196,6 +164,24 @@
   stale requests, human recovery and edits after snapshot creation. Keep experimental
   controls disabled on the daily-driver system until their actual workflow is verified.
 
+## Packaging and routine updates
+
+- Nix may package Python entry points as individual store files. Pass helper paths
+  explicitly in immutable config and test an isolated entry point; do not assume
+  sibling files exist in its store directory. For checkpoint fingerprints, package
+  embedded helpers and policy files individually. Use path interpolation in
+  generated JSON and launcher scripts to retain their Nix store references
+  across unrelated source edits. Test relocation and actual file changes;
+  retain helper-byte hashing rather than normalizing away changed authority.
+- For strictly read-only Nix audits, inspect known GC-root links directly.
+  Nix 2.34.9 `nix-store --query --roots` can remove stale registration links while
+  enumerating roots; a query is not necessarily free of metadata writes.
+- Before declaring final integration/updater readiness, synchronize intended tracked
+  content with the activated/staged approved source: new documentation commits also
+  change that boundary. Report the final binding in the journal/operator handoff;
+  do not start a new tracked receipt edit merely to refresh its own source hash.
+  Routine runner/controller checks must select the same exact installed source;
+  exercise different active and next-boot configurations, since test leaves boot unchanged.
 - Keep source/JSON transport capacity in `transport.json` separate from AI context
   and cost budgets. Package its immutable path explicitly for standalone Python
   entry points; verify updater, client and controller agree before deployment.
@@ -205,30 +191,80 @@
   static generic errors otherwise erase the evidence needed to repair updates.
   Policy failures must retain a bounded typed reason and check/input identity through
   the socket, controller journal and updater result; do not relay arbitrary exception text.
-- For bundled GUI adapters, prefer upstream semantic events and unique action keys
-  over generated minifier names. Check old and updated bundles and preserve handler
-  bodies to avoid unnecessary failures from harmless build-symbol changes. Keep
-  unrecognized permission/reconciliation logic fail-closed rather than guessing.
-  Verify current-thread argument bindings too: generated locals can change roles
-  even when a resolver's body is unchanged.
 
+## OpenShell identity and lifecycle
+
+- Keep operator authentication/migration ownership separate from broker caller UID.
+  When changing agent identity, test distinct UIDs: operator-owned retained auth
+  and critical override must remain operator authority; pending requests retain
+  their original configured client owner. Prove mapped launch paths before
+  restricting broker callers. Use explicit pipes/DEVNULL for noninteractive
+  guest probes and test PTY behavior separately, so inherited driver terminals do
+  not confound admission tests. Emit bounded nonsecret synthetic failure state
+  before assertions in VM build logs; failed-build artifacts may be inaccessible.
 - When service and contained client identities differ, derive narrowly named
   operation roles and the service user from one declarative account owner; do not
   derive policy by inspecting a service whose ExecStart packages that policy. Test
   combined NixOS evaluation and kernel-peer admission
   through the actual controller/validator. Socket group membership or metadata
   admission must not widen diagnostic or ordinary deployment execution rights.
-
-- Explicit active-baseline trust must validate immutable provenance selected from
-  the actual running closure; reproducing a store flake can require IFD or lose
-  Git metadata. Keep provenance as identity evidence, with fresh operator trust
-  supplying approval; missing old-generation provenance must fail closed.
-
 - For exact OpenShell binary admission, authorize the kernel executable after
   package wrappers exec, not the public launcher. Keep provider and network policy
   identities centralized and verify `/proc/<pid>/exe` against the packaged launcher
   at build time; never repair wrapper mismatches with broader path globs.
+- Keep [protected identity](identity.md) off until isolated acceptance covers the
+  distinct-UID launcher → OpenShell → broker route, retained model auth, GUI/TTY,
+  and workspace/history.
+  Its first mode requires the existing active history handoff; never copy whole
+  profiles or adopt operator Podman storage to repair identity access. Re-audit
+  globally enabled user services/sockets when changing protected-manager composition;
+  its children must retain the same home masking and storage environment.
+- Retained gateway cutover requires an explicit offline/quiescent boundary;
+  descriptor-relative relocation/chown cannot revoke open FDs or historical copies.
+  Cross-filesystem cutover uses only the pinned DB/KEK layout through fixed cp,
+  protected staging, exact streaming verification and atomic publication; retain
+  original source and never generalize this to profile/container reconciliation.
+- Pass generated gateway configuration directly by immutable store path. OpenShell
+  0.1.2 preflight rejects symlinks (including NixOS `/etc` links); preserve that
+  strict check rather than copying configuration or skipping preflight.
+- OpenShell 0.1.2 nonterminal gRPC exec buffers stdin until EOF. Give probes
+  requiring no input explicit DEVNULL/`</dev/null`; otherwise a blocked probe
+  does not establish readiness or authentication failure. Fully redirect all
+  descriptors of background capture groups so they cannot retain driver pipes.
+- Preserve retained authentication. Diagnose readiness and typed failure stages
+  before asking for sign-in; compare the recorded instance to the installed
+  launcher revision before attributing an old startup failure to current auth.
+  Never log tokens, account responses or raw auth stderr.
+- Sandbox revision replacement must hold the setup lock and a separate exclusive
+  instance-use lock before stopping an old instance; retain shared use locks for
+  supported CLI/app-server transport lifetimes. History/GUI locks have different
+  ownership and must not block Native fallback. Test real competing processes,
+  not only setup calls. First adoption requires explicit operator quiescence:
+  older launchers and manual OpenShell clients do not participate in this lock.
 
+## Shared history and desktop adapters
+
+- For missing desktop projects, compare typed native/local metadata with declared
+  workspace eligibility and the import marker before changing access. Import only
+  newly seen eligible metadata under the GUI lifetime lock; preserve sandbox-owned
+  edits/removals and let the pinned desktop own its app-server migration.
+- Before a cold [history handoff](history-layout.md), run `inspect_layout` on actual
+  supported paths for bounded config and layout checks. Check writer quiescence
+  and database integrity separately. Keep the non-symlink history rules. Only
+  allow exact upstream coordination files as auxiliary inputs and keep copied
+  database payloads out of those inputs.
+- When sharing desktop metadata, mount its directory for atomic replacements and
+  hold one host GUI lifetime lock across both reviewed entry points before exposing
+  it. History's shared lifecycle lock permits concurrent clients and cannot protect
+  whole-map GUI writers. Keep native fallback independent; test private worker
+  parent mounts and exact CLI history read/resume without treating them as live GUI
+  or model-turn acceptance.
+- For bundled GUI adapters, prefer upstream semantic events and unique action keys
+  over generated minifier names. Check old and updated bundles and preserve handler
+  bodies to avoid unnecessary failures from harmless build-symbol changes. Keep
+  unrecognized permission/reconciliation logic fail-closed rather than guessing.
+  Verify current-thread argument bindings too: generated locals can change roles
+  even when a resolver's body is unchanged.
 - When isolating shared desktop preferences, trace the actual persisted-atom
   setters as well as picker reads/defaults. Permission selection and preferred-mode
   keys can be separate shared writers; guard pinned owners and resumed-thread
@@ -242,34 +278,18 @@
   the reviewed reconciliation expressions instead of adding release-specific names;
   retain literal operators/properties and mutation/ambiguity rejection checks.
 
-- Sandbox revision replacement must hold the setup lock and a separate exclusive
-  instance-use lock before stopping an old instance; retain shared use locks for
-  supported CLI/app-server transport lifetimes. History/GUI locks have different
-  ownership and must not block Native fallback. Test real competing processes,
-  not only setup calls. First adoption requires explicit operator quiescence:
-  older launchers and manual OpenShell clients do not participate in this lock.
+## Shutdown and isolated verification
 
-- Once an authorized Polkit request has started, let its native dialog collect
-  authentication and await the result. Do not add redundant availability or
-  confirmation questions; surface expiry or failure when it occurs.
-  For cancellation acceptance, establish explicit readiness and identify the
-  particular critical dialog before issuing it; do not interleave approval dialogs
-  with different cancel instructions that depend only on chat labels.
-
-- Check the selected clock before guarding a systemd rollback timer. For the
-  non-waking timer used here, compare `NextElapseUSecMonotonic` with
-  `time.monotonic_ns()`, not `/proc/uptime` (which includes suspend). Verify the
-  clock and armed deadline before a privileged trial.
-
-- Before expanding shutdown repairs, check the pinned contracts in
-  `shutdown-acceptance.md`: administrative exit-report skipping prevents hangs,
-  and the gateway log tail is memory-only. Validate supported delivery semantics
+- New containment/shutdown behavior stays opt-in until active workload cleanup,
+  final log delivery and real GUI/model workflows pass isolated acceptance.
+- Before expanding shutdown repairs, check the [pinned contracts](shutdown-acceptance.md).
+  Administrative exit-report skipping prevents hangs, and the gateway log tail
+  is memory-only. Validate supported delivery semantics
   before treating a negative probe or post-restart absence as a new defect. Trace
   parsed CLI defaults through the entrypoint into helpers: pinned 0.1.2 keeps
   sandboxes by default; ephemeral cleanup requires `--no-keep`. Operational
   lifecycle bindings must use the effective installed config after shared-history
   policy/mount selection, not the raw base inputs, or restoration can reject its own instance.
-
 - Validate the generated NixOS test script under the selected options before a VM;
   parsing Nix and Python sources separately misses interpolation/quoting failures.
   Before temporary host activation, validate exact CLI input limits and selective
@@ -280,10 +300,3 @@
 - For shutdown log markers, check each sink’s filter first: console WARN can omit
   INFO accepted by push. Prove ordinary delivery with actual RPC acknowledgement
   and a live gateway receipt, not console INFO, tail EOF or a post-restart memory tail.
-
-- For model-denied deployments, disclose a bounded, control-filtered advisory
-  summary to the requesting client before override guidance. Keep arbitrary native
-  stderr and other failure payloads private; test denial through the socket client
-  as well as the formatter so transport does not silently erase the explanation.
-  Retained-explanation reads must remain caller-bound, advisory and mutation-free;
-  never journal their summaries or require a deployment replay to inspect a denial.

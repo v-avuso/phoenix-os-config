@@ -11,7 +11,8 @@ accepted-tail RPC acknowledgement. Existing validation receipts remain in
 `packages.nix` exports fixed supervisor/runtime candidates from OpenShell 0.1.2
 commit `6648bd0c290efbc41ba131ee9831ee45cd431f94`, source archive SHA256
 `0ea7e81c5980680d4e65ad292a77ed3fc992a3cf5414bb99669f5c57d9ceb551`.
-The three adjacent patches are unchanged validated inputs. Cargo.lock is unchanged
+The [three OpenShell patches](../../../../../config/update-patches/README.md#openshell-shutdown-candidates)
+are validated inputs. Cargo.lock is unchanged
 (SHA256 `ea10e2922eece4077a2c1be17cac83214aa5f79f39fd6c5cc830e1a2cf9d459a`);
 766 registry dependencies and no Git dependencies share one Nixpkgs vendor import.
 The shared vendor hash is

@@ -277,7 +277,7 @@
           # local patch that retries authenticator action timeouts indefinitely,
           # distinguishes fingerprint errors, and allows three UV attempts.
           polkitPamU2f = pkgs.pam_u2f.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./patches/pam-u2f-polkit-retries.patch ];
+            patches = (old.patches or [ ]) ++ [ ../../config/update-patches/pam-u2f/pam-u2f-polkit-retries.patch ];
           });
           u2fModule = "${polkitPamU2f}/lib/security/pam_u2f.so";
           u2fFallbackMessage = pkgs.writeText "polkit-u2f-fallback-message"

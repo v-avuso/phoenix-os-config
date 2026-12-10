@@ -268,7 +268,8 @@ Each profile has an independent 300-second network budget per invocation,
 including the 60-second retry when time permits. Local lock waits and safe
 file or database writes can extend runtime beyond the network budget.
 
-The pinned `instawow-bounded-ranges.patch` keeps native concurrency and update
+The [bounded range patch](../../../../config/update-patches/instawow/instawow-bounded-ranges.patch)
+keeps native concurrency and update
 semantics. GitHub's assets API returned 501 for suffix ranges (`bytes=-25000`),
 which upstream treats as a tiny-file signal and replaces with a full ZIP download.
 A 519 MB ChattyLittleNPC ZIP reproduced this even with its current version installed.

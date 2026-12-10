@@ -7,7 +7,7 @@
     "holds": "Add an exact immutable pin, a reason and optional first allowed stable resumeAtVersion. Omitting/null threshold means indefinite; no date or Git revision automatically releases a hold. Kando preserves its existing 2.3.0 adapter requirement.",
     "ordinaryHolds": "Nixpkgs package attribute (e.g. kando), or codex-cli for codex: pin is a full Nixpkgs revision, reason required, resumeAtVersion is the first acceptable numeric stable version. Default source nixpkgs; Firefox/Codex CLI use packageSources. Null means indefinite.",
     "desktopHolds": "Community pin={native:<revision>,sandbox:<revision>}; deliberately update both matching flake.lock pins when adding a downgrade. Evaluation rejects mismatches, so a hold cannot be silently overwritten.",
-    "patches": "Temporary bug fixes: package attribute -> reason, patchFiles [config/update-patches/name.patch], optional removeAtVersion (first version without patch), optional source. Null/omitted threshold keeps the patch. Feature patches stay next to their application module. See docs/UPDATES.md for examples."
+    "patches": "Temporary bug fixes: package attribute -> reason, patchFiles [config/update-patches/name.patch], optional removeAtVersion (first version without patch), optional source. Null/omitted threshold keeps the patch. See config/update-patches/README.md for the full patch catalog and docs/UPDATES.md for policy examples."
   },
   "packageSources": {
     "firefox": "nixpkgs-unstable",

@@ -22,11 +22,11 @@ pkgs.runCommand "phoenix-thunar-integration-fixtures"
     chmod 700 "$XDG_RUNTIME_DIR"
     cp -r ${caelestiaCliSource} cli
     chmod -R u+w cli
-    patch -p1 -d cli < ${../../../patches/caelestia-gtk-thunar.patch}
+    patch -p1 -d cli < ${../../../config/update-patches/caelestia-cli/caelestia-gtk-thunar.patch}
     python ${./thunar-theme.py} cli "$TMPDIR/rendered"
     cp -r ${pkgs.thunar-unwrapped.src} thunar-source
     chmod -R u+w thunar-source
-    patch -p1 -d thunar-source < ${../../../patches/thunar-live-user-css.patch}
+    patch -p1 -d thunar-source < ${../../../config/update-patches/thunar/thunar-live-user-css.patch}
     gcc -Wall -Wextra -Werror -Wno-deprecated-declarations \
       ${./thunar-css-refresh.c} -I thunar-source/thunar \
       $(pkg-config --cflags --libs gtk+-3.0 gio-2.0) -lm -o check-css

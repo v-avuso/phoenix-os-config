@@ -34,7 +34,7 @@ in
   boot.kernelPatches = [
     {
       name = "ath12k-wifi7-replenish-rx-buffers";
-      patch = ./replenish-rx-buffers.patch;
+      patch = ../../../config/update-patches/linux/replenish-rx-buffers.patch;
       structuredExtraConfig = with lib.kernel; {
         ATH12K_DEBUG = yes;
         ATH12K_DEBUGFS = yes;

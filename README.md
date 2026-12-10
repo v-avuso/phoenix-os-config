@@ -40,7 +40,7 @@ for one workstation, not a general-purpose distribution.
 | `modules/` | Shared system services and policies |
 | `home/` | User packages, desktop integration, and application settings |
 | `commands/`, `home/commands.nix` | Packaged executables and user PATH registration |
-| `patches/` | Targeted compatibility fixes; keep their removal conditions nearby |
+| [`config/update-patches/`](config/update-patches/README.md) | Dependency diffs and their retirement conditions |
 
 [Hue edge lighting](home/hue-lighting/README.md) provides a login-started control
 panel with an on-demand sync toggle and linked glow control for the selected source.
@@ -121,8 +121,10 @@ until their documented acceptance checks pass.
 
 ## Operational guides
 
-- [Automatic updates](docs/UPDATES.md): six-hour checks, source selection,
+- [Automatic updates](docs/UPDATES.md): scheduled checks, source selection,
   conditional holds, safe Git integration and next-boot staging.
+- [Dependency patches](config/update-patches/README.md) records each local diff,
+  why it exists and what would allow its removal.
 - [Rustic backups](modules/services/backup/README.md): local snapshots, retention,
   integrity checks, and recovery.
 - [Fan control](docs/FAN_CONTROL.md): safety ownership, hardware discovery,
