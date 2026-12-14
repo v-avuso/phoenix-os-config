@@ -69,7 +69,10 @@ authority. See the [module README](README.md) for active integrations and
      the changed files; approval activates that exact candidate with no
      further review and records an operator-vouched checkpoint. A dismissal
      consumes the nonce; do not retry without a new explicit approval.
-  This replaces route B. Claude Desktop shells run with `no_new_privs`, so
+  This replaces route B. The controller passes polkit a `unix-process`
+  subject (the operator's user manager): polkitd 128 crashes on
+  `unix-session` subjects; probe new CheckAuthorization shapes without
+  interaction (flags 0) as the user before a root call. Claude Desktop shells run with `no_new_privs`, so
   sudo/pkexec human-route commands still fail there; for states without a
   nonce give the operator one native command line and verify from system state.
 - Review the frozen repository diff for security, not code quality or distributor

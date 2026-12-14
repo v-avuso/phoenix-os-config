@@ -1575,6 +1575,7 @@ class DeploymentTests(unittest.TestCase):
                 config['baseline'] = str(root)  # The activated baseline moves while the dialog is open.
             return case != 'wrong-tool'
         with mock.patch.object(deploy, 'operator_session', return_value='7'), \
+             mock.patch.object(deploy, 'operator_subject', return_value=('42', '9', 1000)), \
              mock.patch.object(deploy, 'polkit_authorize', side_effect=dialog) as prompt:
             if case in {'wrong-tool', 'unapproved-branch'}:
                 with self.assertRaises(deploy.DeploymentFailure) as refused:
@@ -1633,6 +1634,26 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn('(unprintable path)', text)
         self.assertNotIn('\n', text)
 
+    def test_operator_subject_is_the_operator_owned_user_manager(self):
+        config = dict(operatorUid=1000, clientUid=1000, systemctl='/nix/store/x-systemd/bin/systemctl')
+        with tempfile.TemporaryDirectory() as directory:
+            proc = Path(directory)
+            (proc / '3806').mkdir()
+            (proc / '3806' / 'stat').write_text('3806 (systemd (x)) S ' + ' '.join(str(n) for n in range(4, 22)) + ' 3183 rest')
+            real_path = deploy.Path
+            def fake_path(*parts):
+                return proc.joinpath(*parts[1:]) if parts and parts[0] == '/proc' else real_path(*parts)
+            for owner, code in ((1000, None), (0, 'operator-session-unavailable')):
+                with mock.patch.object(deploy.subprocess, 'run', return_value=mock.Mock(stdout=b'3806\n')) as run, \
+                     mock.patch.object(deploy, 'Path', side_effect=fake_path), \
+                     mock.patch.object(deploy.os, 'stat', return_value=mock.Mock(st_uid=owner)):
+                    if code is None:
+                        self.assertEqual(deploy.operator_subject(config), ('3806', '3183', 1000))
+                        self.assertEqual(run.call_args.args[0][:3], [config['systemctl'], 'show', 'user@1000.service'])
+                    else:
+                        with self.assertRaises(deploy.DeploymentFailure):
+                            deploy.operator_subject(config)
+
     def test_operator_session_requires_local_active_unlocked_graphical_session(self):
         config = dict(operatorUid=1000, clientUid=1000, systemctl='/nix/store/x-systemd/bin/systemctl')
         good = dict(User='1000', Active='yes', Remote='no', LockedHint='no', Type='wayland', Class='user')
@@ -1661,11 +1682,12 @@ class DeploymentTests(unittest.TestCase):
         for stdout, expected in ((b'{"type":"(bba{ss})","data":[[true,false,{}]]}', True),
                                  (b'{"type":"(bba{ss})","data":[[false,false,{"polkit.dismissed":"true"}]]}', False)):
             with mock.patch.object(deploy.subprocess, 'run', return_value=mock.Mock(returncode=0, stdout=stdout)) as run:
-                self.assertIs(deploy.polkit_authorize(config, '3', details, nonce), expected)
+                self.assertIs(deploy.polkit_authorize(config, ('42', '9', 1000), details, nonce), expected)
             argv = run.call_args.args[0]
             self.assertEqual(argv[0], '/nix/store/x-systemd/bin/busctl')
             self.assertEqual(argv[argv.index('CheckAuthorization') + 1:],
-                ['(sa{sv})sa{ss}us', 'unix-session', '1', 'session-id', 's', '3', deploy.VOUCH_ACTION,
+                ['(sa{sv})sa{ss}us', 'unix-process', '3', 'pid', 'u', '42', 'start-time', 't', '9',
+                 'uid', 'i', '1000', deploy.VOUCH_ACTION,
                  '2', 'code', 'model-denied', 'task', 'fixture', '1', 'phoenix-vouch-' + 'c' * 32])
         for effect in (mock.Mock(returncode=1, stdout=b''), deploy.subprocess.TimeoutExpired('busctl', 1)):
             calls = []
@@ -1678,7 +1700,7 @@ class DeploymentTests(unittest.TestCase):
                 return mock.Mock(returncode=0)
             with mock.patch.object(deploy.subprocess, 'run', side_effect=run):
                 with self.assertRaises(deploy.DeploymentFailure) as failure:
-                    deploy.polkit_authorize(config, '3', details, nonce)
+                    deploy.polkit_authorize(config, ('42', '9', 1000), details, nonce)
             self.assertEqual(failure.exception.code, 'operator-approval-unavailable')
             self.assertIn('CancelCheckAuthorization', calls[-1])
 

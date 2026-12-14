@@ -423,7 +423,10 @@ The root controller, holding the deployment lock, loads the protected pending
 record, rechecks source/closure/base/profile and installed policy, and requires
 the operator's local, active, unlocked graphical logind session. It then asks
 polkitd (`org.phoenix.security-review.vouch`, fresh `auth_admin`, no exec path)
-to authenticate the operator in that session. The CRITICAL dialog names the
+to authenticate the operator in that session. The polkit subject is the
+operator's `user@UID.service` manager process (pid, start time, owner), which
+polkit maps to that display session; polkitd 128 aborts on `unix-session`
+subjects in its rules backend, so never pass one. The CRITICAL dialog names the
 denial code, action, target, source and closure fingerprints, whether review
 policy changes, the changed file paths against the approved review base (at
 most six, then a count), and the bounded task label; never reviewer or caller

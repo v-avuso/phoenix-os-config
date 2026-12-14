@@ -1160,7 +1160,34 @@ def operator_session(config):
     return session
 
 
-def polkit_authorize(config, session, details, nonce):
+def operator_subject(config):
+    """Pin the operator's systemd user manager as the polkit unix-process subject.
+
+    polkitd 128's JavaScript rules backend asserts on unix-session subjects
+    (push_subject: g_assert_not_reached), crashing polkitd. A process subject
+    owned by the operator and outside any session resolves, through polkit's
+    owner-display-session fallback, to the same graphical session checked by
+    operator_session. The manager is not agent-controlled; pid, start time
+    and owner bind it against PID reuse.
+    """
+    uid = operator_uid(config)
+    try:
+        pid = subprocess.run([config['systemctl'], 'show', 'user@%d.service' % uid, '--property=MainPID', '--value'],
+                             capture_output=True, timeout=10, check=True,
+                             env={'PATH': '/nonexistent'}).stdout.decode().strip()
+        if not re.fullmatch(r'[1-9][0-9]{0,9}', pid):
+            raise ValueError('no user manager')
+        stat_text = Path('/proc', pid, 'stat').read_text()
+        start = stat_text.rsplit(')', 1)[1].split()[19]
+        owner = os.stat(Path('/proc', pid)).st_uid
+    except (ValueError, OSError, IndexError, subprocess.SubprocessError):
+        raise DeploymentFailure('override', 'operator-session-unavailable') from None
+    if owner != uid or not re.fullmatch(r'[0-9]{1,20}', start):
+        raise DeploymentFailure('override', 'operator-session-unavailable')
+    return pid, start, uid
+
+
+def polkit_authorize(config, subject, details, nonce):
     """Ask polkitd, as root, to authenticate the operator in their own session.
 
     The caller never executes pkexec: the agent may run with no_new_privs and
@@ -1173,7 +1200,8 @@ def polkit_authorize(config, session, details, nonce):
     cancel = 'phoenix-vouch-' + nonce[:32]
     flat = [item for pair in details for item in pair]
     argv = [busctl, '--system', '--json=short', '--timeout=' + str(VOUCH_TIMEOUT), 'call', *authority,
-            'CheckAuthorization', '(sa{sv})sa{ss}us', 'unix-session', '1', 'session-id', 's', session,
+            'CheckAuthorization', '(sa{sv})sa{ss}us', 'unix-process', '3', 'pid', 'u', subject[0],
+            'start-time', 't', subject[1], 'uid', 'i', str(subject[2]),
             VOUCH_ACTION, str(len(details)), *flat, '1', cancel]
     try:
         completed = subprocess.run(argv, capture_output=True, timeout=VOUCH_TIMEOUT + 15, check=False,
@@ -1282,7 +1310,7 @@ def security_vouch(config, request, uid, pid):
             session = operator_session(config)
             print(json.dumps(dict(event='vouch-requested', uid=uid, pid=pid, source=binding['source'],
                                   closure=binding['closure'], code=code, session=session)), flush=True)
-            approved = polkit_authorize(config, session, details, nonce)
+            approved = polkit_authorize(config, operator_subject(config), details, nonce)
             if not approved:
                 # One prompt per frozen candidate: a dismissal cannot be replayed into another popup.
                 security.consume_pending(config, nonce)
