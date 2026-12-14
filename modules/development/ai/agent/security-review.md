@@ -212,6 +212,10 @@ instead (`phoenix-switch` then `phoenix-review-trust-active`), then signed in wi
 Policy and adapter switch (61becf0, 2026-12-14): the installed reviewer denied
 the route-A handover (new Codex source, policy loosening; both operator-requested).
 The operator vouched via route B; trust-active completed on closure `2w341mfb`.
+Operator vouch (99e575a, then d5f740c with 814eae2, 2026-12-14): installed via
+route B because the controller it replaces lacked the vouch path; the first
+live vouch aborted polkitd on a `unix-session` subject (fixed in d5f740c).
+Trust-active completed on closure `k6m85zjs`.
 
 Every deployment freezes permitted Git-visible tracked/new/deleted content and
 file modes before building. That complete snapshot is source transport, not the

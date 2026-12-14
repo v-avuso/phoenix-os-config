@@ -1128,6 +1128,7 @@ def trust_active(config, uid, pid):
 
 TRANSITION_CODES = frozenset({'policy-transition-required', 'toolchain-transition-required'})
 VOUCH_ACTION = 'org.phoenix.security-review.vouch'
+# Long enough to read the dialog; the deployment lock is held meanwhile.
 VOUCH_TIMEOUT = 240
 VOUCH_REQUEST_FIELDS = {'nonce', 'task', 'reason', 'reservation'}
 
