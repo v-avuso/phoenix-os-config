@@ -23,7 +23,7 @@ let
     adminClient = phoenixAdminPackage;
     commandClient = phoenixCommandClient;
     deploymentCommands = pkgs.lib.optionalAttrs (phoenixDeployReviewPackage != null)
-      (pkgs.lib.genAttrs [ "phoenix-test" "phoenix-switch" "phoenix-boot" ]
+      (pkgs.lib.genAttrs [ "phoenix-test" "phoenix-switch" "phoenix-boot" "phoenix-security-override" ]
         (name: "${phoenixDeployReviewPackage}/bin/phoenix-deploy-review"));
   };
   tools = pkgs.buildEnv {

@@ -145,7 +145,15 @@ class ReviewTests(unittest.TestCase):
         self.assertTrue(stderr.getvalue().startswith('Reviewer explanation (advisory): The change weakens authentication.'))
         self.assertLess(stderr.getvalue().index('Reviewer explanation'), stderr.getvalue().index('--security-override'))
         self.assertIn('--security-override ' + 'a' * 64, stderr.getvalue())
+        self.assertIn('-- phoenix-security-override ' + 'a' * 64, stderr.getvalue())
         self.assertNotIn('PRIVATE', stderr.getvalue())
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaisesRegex(ValueError, 'policy-transition-required'):
+            review.deployment_failure(dict(stage='closure-binding', code='policy-transition-required',
+                pendingNonce='b' * 64, pendingKind='transition', summary='installed=x successor=y'))
+        self.assertIn('transition needs operator approval', stderr.getvalue())
+        self.assertIn('-- phoenix-security-override ' + 'b' * 64, stderr.getvalue())
+        self.assertNotIn('--security-override ' + 'b' * 64, stderr.getvalue().replace('-- phoenix-security-override', ''))
 
     def test_denial_summary_is_bounded_and_controls_are_removed(self):
         for summary in [None, {}, [], 42, '', '\x1b\n\r\u202e', 'reason\x1b\n\r\u202e' + 'x' * 2000]:

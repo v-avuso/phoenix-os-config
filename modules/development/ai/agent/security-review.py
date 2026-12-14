@@ -313,6 +313,15 @@ def validate_transition(config, record, verify_source):
             return
     elif 'identityVersion' in record or record.get('origin') == 'distributor-update':
         raise ValueError('approval-identity-version-invalid')
+    if record.get('origin') == 'operator-vouched':
+        proof = record.get('vouch')
+        if (not isinstance(proof, dict) or set(proof) != VOUCH_FIELDS or proof.get('version') != 1
+                or type(proof.get('operatorUid')) is not int or proof['operatorUid'] != config['operatorUid']
+                or 'transition' in record):
+            raise ValueError('vouch-receipt-invalid')
+        return
+    if 'vouch' in record:
+        raise ValueError('vouch-origin-invalid')
     if record.get('origin') != 'administrator-reviewed-transition':
         if 'transition' in record:
             raise ValueError('transition-origin-invalid')
@@ -372,6 +381,57 @@ def approve_transition(config, binding, branch, run, *, predecessor_policy, pred
     validate_transition(config, record, verify_source)
     identifier = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
     retain(config, 'approved', identifier, record, run)
+
+
+VOUCH_FIELDS = frozenset({'version', 'operatorUid', 'installedPolicy', 'installedToolchain', 'code', 'action'})
+
+
+def vouch(config, binding, run, *, uid, code, before_publish=None):
+    """Publish one operator-vouched checkpoint for an exact denied candidate.
+
+    Fresh native operator authentication, not review, supplies this approval.
+    The record carries the successor's own policy/toolchain identity, so the
+    installed controller never selects it as review context across a policy
+    change; the successor accepts it like a trusted active runtime. The
+    installed identity is kept so activation can bind the exact transition.
+    """
+    if os.geteuid() != 0 or uid != config['operatorUid'] or not config.get('modelReviewEnabled'):
+        raise ValueError('vouch-native-operator-required')
+    version2 = identity_version(config) == 2
+    successor = closure_config(binding['closure']) if version2 else config
+    record = {key: binding[key] for key in ('source', 'closure', 'target')}
+    record.update(record_identity(successor), policy=policy_digest(successor),
+                  branch=branch_key('operator-vouched'), origin='operator-vouched',
+                  vouch=dict(version=1, operatorUid=uid, installedPolicy=policy_digest(config),
+                             installedToolchain=toolchain_digest(config) if version2 else None,
+                             code=code, action=binding['action']))
+    if version2:
+        bound_config(record, lambda _path, _kind: None)
+    elif record['policy'] != policy_digest(config):
+        raise ValueError('vouch-transition-requires-identity-v2')
+    identifier = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+    retain(config, 'approved', identifier, record, run, before_publish)
+    return identifier
+
+
+def vouched(config, closure, identifier, verify_source):
+    """Return the exact operator-vouched record for activation continuity, or fail."""
+    if not isinstance(identifier, str) or not re.fullmatch('[a-f0-9]{64}', identifier):
+        raise ValueError('vouch-identity-invalid')
+    record = read_record(state_directory(config) / (identifier + '.approved.json'))
+    proof = record.get('vouch')
+    if (record.get('origin') != 'operator-vouched' or not isinstance(proof, dict) or set(proof) != VOUCH_FIELDS
+            or record.get('closure') != closure or record.get('target') != config['target']
+            or proof.get('installedPolicy') != policy_digest(config)
+            or proof.get('operatorUid') != config['operatorUid']):
+        raise ValueError('vouch-binding-invalid')
+    if identity_version(config) == 2:
+        if proof.get('installedToolchain') != toolchain_digest(config):
+            raise ValueError('vouch-toolchain-binding-invalid')
+        bound_config(record, verify_source)
+    elif record.get('policy') != policy_digest(config):
+        raise ValueError('vouch-policy-binding-invalid')
+    return record
 
 
 def state_directory(config):

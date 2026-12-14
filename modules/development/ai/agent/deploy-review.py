@@ -629,7 +629,7 @@ def warn_deployment_diff(config, files, modes):
 
 
 FAILURE_STAGES = frozenset("request freeze baseline routine-policy build closure-binding review verdict baseline-recheck activation authentication source-transport protocol reservation disruption override".split())
-FAILURE_CODES = frozenset("policy-transition-required successor-controller-binding-invalid source-capacity-exceeded wire-capacity-exceeded review-adapter-unsupported review-cli-incompatible-suspected review-model-unavailable-suspected review-rate-limit-suspected review-transport-failed-suspected invalid-or-denied rejected-or-failed timeout invalid-json io-failed operator-authentication-required rollback-incomplete unsafe-execution-guard mutation-still-running missing-binding baseline-changed profile-changed source-mismatch spool-recovery-required invalid-capability routine-resource-busy model-denied reviewer-invocation-failed review-invocation-failed review-authentication-failed review-authentication-missing review-startup-failed review-timeout review-output-limit review-context-oversized context-compacted context-request-invalid context-request-oversized schema-invalid binding-mismatch worker-envelope-invalid security-policy-changed security-approval-required approved-checkpoint-required approval-state-changed inspection-required pending-capacity pending-binding-invalid pending-caller-invalid pending-state-changed".split())
+FAILURE_CODES = frozenset("policy-transition-required successor-controller-binding-invalid source-capacity-exceeded wire-capacity-exceeded review-adapter-unsupported review-cli-incompatible-suspected review-model-unavailable-suspected review-rate-limit-suspected review-transport-failed-suspected invalid-or-denied rejected-or-failed timeout invalid-json io-failed operator-authentication-required rollback-incomplete unsafe-execution-guard mutation-still-running missing-binding baseline-changed profile-changed source-mismatch spool-recovery-required invalid-capability routine-resource-busy model-denied reviewer-invocation-failed review-invocation-failed review-authentication-failed review-authentication-missing review-startup-failed review-timeout review-output-limit review-context-oversized context-compacted context-request-invalid context-request-oversized schema-invalid binding-mismatch worker-envelope-invalid security-policy-changed security-approval-required approved-checkpoint-required approval-state-changed inspection-required pending-capacity pending-binding-invalid pending-caller-invalid pending-state-changed toolchain-transition-required vouch-unavailable vouch-failed vouch-binding-invalid operator-declined operator-session-unavailable operator-session-locked operator-approval-unavailable".split())
 
 
 def reviewer_explanation(summary):
@@ -658,7 +658,7 @@ def deployment_failure(result, config=None):
             display[key] = value
     for key, allowed in {"pendingAction": {"test", "switch", "boot", "update"},
                          "pendingTarget": {"metal", "metal-4tb", "vm"},
-                         "pendingKind": {"security", "disruption"},
+                         "pendingKind": {"security", "disruption", "transition"},
                          "proofLimit": {"unit-artifacts-only"}}.items():
         value = result.get(key)
         if isinstance(value, str) and value in allowed:
@@ -667,7 +667,7 @@ def deployment_failure(result, config=None):
     if (isinstance(findings, list) and len(findings) <= 64 and all(
             isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9_.:@-]{1,256}", item) for item in findings)):
         display["findings"] = findings
-    if code == 'policy-transition-required':
+    if code in {'policy-transition-required', 'toolchain-transition-required'}:
         summary = result.get('summary', '')
         if isinstance(summary, str):
             summary = ''.join(c for c in summary[:1000] if not unicodedata.category(c).startswith('C'))
@@ -684,11 +684,20 @@ def deployment_failure(result, config=None):
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass  # Missing desktop/session must not obscure the denial.
     if "pendingNonce" in display:
-        prefix = ("WARNING: Protected unit inspection requires approval: " if display.get("pendingKind") == "disruption"
-                  else "CRITICAL: Security review failed for this exact pending deployment: ")
+        prefix = {"disruption": "WARNING: Protected unit inspection requires approval: ",
+                  "transition": "CRITICAL: Security authority transition needs operator approval: "}.get(
+                      display.get("pendingKind"), "CRITICAL: Security review failed for this exact pending deployment: ")
         print(prefix + json.dumps(display, ensure_ascii=True), file=sys.stderr)
-        option = "--disruption-override " if display.get("pendingKind") == "disruption" else "--security-override "
-        print("For an explicit authenticated exact-state override: phoenix-deploy-review " + option + display["pendingNonce"], file=sys.stderr)
+        if display.get("pendingKind") == "disruption":
+            print("For an explicit authenticated exact-state override: phoenix-deploy-review --disruption-override "
+                  + display["pendingNonce"], file=sys.stderr)
+        else:
+            # One desktop Polkit approval, raised by the root controller; works from no_new_privs agents.
+            print("To ask the operator to vouch for and activate this exact candidate: phoenix-authorize --task TASK "
+                  "--reason PURPOSE -- phoenix-security-override " + display["pendingNonce"], file=sys.stderr)
+            if display.get("pendingKind") != "transition":
+                print("From a native operator terminal: phoenix-deploy-review --security-override "
+                      + display["pendingNonce"], file=sys.stderr)
     if code == 'model-denied':
         raise ValueError("Deployment rejected by security reviewer at " + stage + " (" + code + ").")
     if code == 'review-context-oversized':
@@ -713,6 +722,8 @@ def main():
     parser.add_argument("--action", choices=(["test", "switch", "boot"] if config.get("clientOnly") else ["review", "build", "test", "switch", "boot"]), default=("test" if config.get("clientOnly") else "review"))
     parser.add_argument("--security-override", metavar="PENDING_NONCE", help="authenticate an explicit exact-state review override")
     parser.add_argument("--disruption-override", metavar="PENDING_NONCE", help="authenticate one exact protected unit exception")
+    parser.add_argument("--security-vouch", metavar="PENDING_NONCE",
+                        help="ask the operator's desktop session to vouch for and activate one exact denied candidate")
     parser.add_argument("--review-explanation", nargs='?', const='latest', metavar='PENDING_NONCE',
                         help="read a retained denial explanation without deploying (default: latest)")
     args = parser.parse_args()
@@ -781,6 +792,34 @@ def main():
                                data=json.dumps(reservation).encode() if reservation is not None else None, timeout=2400))
         if result.get('ok') is not True:
             raise ValueError('authenticated disruption exception failed')
+        print(json.dumps(result, indent=2))
+        return
+    if args.security_vouch:
+        if (args.security_override or args.disruption_override or args.branch or args.worktree or args.base
+                or not re.fullmatch(r"[a-f0-9]{64}", args.security_vouch) or not config.get("modelReviewEnabled")):
+            parser.error("security vouch unavailable or invalid pending nonce")
+        try:
+            authorization.text(args.reason, 300, 'nonsecret reason')
+        except ValueError as error:
+            parser.error(str(error))
+        request = dict(nonce=args.security_vouch, task=args.task, reason=args.reason.strip())
+        if reservation is not None:
+            request["reservation"] = reservation
+        print("CRITICAL: Requesting operator approval in the desktop session for this exact denied candidate. "
+              "Approval activates it and records an operator-vouched checkpoint.", file=sys.stderr, flush=True)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(2700)
+            connection.connect(config["deploymentSocket"])
+            connection.sendall(json.dumps({"securityVouch": request}).encode() + b"\n")
+            response = bytearray()
+            while not response.endswith(b"\n"):
+                block = connection.recv(65536)
+                if not block or len(response) > 65536:
+                    raise ValueError("deployment controller response lost or oversized")
+                response.extend(block)
+        result = json.loads(response)
+        if result.get("ok") is not True:
+            deployment_failure(result, config)
         print(json.dumps(result, indent=2))
         return
     if args.security_override:

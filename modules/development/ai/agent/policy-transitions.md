@@ -160,6 +160,12 @@ than silently widening this handover. The first installation of this mechanism
 itself requires the administrator-approved helper, because older controllers lack
 its gate and the current host has already lost same-policy checkpoint continuity.
 
+An operator who accepts a denied handover can instead vouch for the exact
+transition candidate from an agent session (`phoenix-security-override`, see
+[security review](security-review.md#operator-vouch-from-an-agent-session)).
+That publishes an `operator-vouched` successor checkpoint, not an
+`administrator-reviewed-transition` receipt.
+
 ## Validation and limits
 
 `tests/toolchain-policy.py` covers versioned identity stability, helper binding,

@@ -18,7 +18,7 @@ let
     commandClient = nixosConfig.system.build.phoenixCommandClient or null;
     adminClient = nixosConfig.system.build.phoenixAdminClient or null;
     deploymentCommands = pkgs.lib.optionalAttrs (deploymentHelper != null)
-      (pkgs.lib.genAttrs [ "phoenix-test" "phoenix-switch" "phoenix-boot" ]
+      (pkgs.lib.genAttrs [ "phoenix-test" "phoenix-switch" "phoenix-boot" "phoenix-security-override" ]
         (name: "${deploymentHelper}/bin/phoenix-deploy-review"));
   };
 in {

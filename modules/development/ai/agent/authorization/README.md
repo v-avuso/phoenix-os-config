@@ -282,8 +282,10 @@ to `ai-broker` and is bounded to 100 characters. This first adapter accepts
 structured argv after `--`, rather than an illustrative quoted full-command
 string. It never invokes a shell or selects executables from PATH. The closed
 mapping contains only `phoenix-test`, `phoenix-switch`, `phoenix-boot` deployment
-operations bound to the installed immutable client, plus the installed
-`phoenix-admin` client. Activation accepts one `--branch` or absolute
+operations bound to the installed immutable client, `phoenix-security-override
+PENDING_NONCE` (review ON only; asks the operator's desktop session to vouch, see
+[security review](../security-review.md#operator-vouch-from-an-agent-session)),
+plus the installed `phoenix-admin` client. Activation accepts one `--branch` or absolute
 `--worktree`, plus optional absolute `--reservation-file`; diagnostic arguments
 are the existing typed named operations, optionally preceded by an absolute
 `--reservation-file`. Inner reason/task overrides, arbitrary

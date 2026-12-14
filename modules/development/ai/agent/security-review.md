@@ -285,9 +285,10 @@ administrator-approved, independently reviewed exact handover. Normal deployment
 routine update and critical override cannot authorize that handover.
 
 There are deliberate human authorities: `phoenix-review-trust-active` seeds an
-exact runtime checkpoint without model review, and a critical override approves
-an exact pending decision. These must not be described as independent review.
-The current approved-record schema does not label those origins separately;
+exact runtime checkpoint without model review, a critical override approves
+an exact pending decision, and an operator vouch approves and activates one.
+These must not be described as independent review. Vouched records carry
+`origin: operator-vouched`; the older two do not label their origin, so
 correlate the controller/authorization journal with the exact binding. A root
 administrator remains able to replace the implementation/state. This boundary
 does not claim protection against a malicious administrator.
@@ -405,6 +406,42 @@ and attempts activation. Approval survives a later activation failure. A normal
 human rebuild outside this route does not publish this security checkpoint.
 Exact same-policy source/closure reuse skips review; changed policy or combined/new
 source still needs review. Pending requests may become stale and require resubmission.
+
+### Operator vouch from an agent session
+
+Agents in no_new_privs shells (Claude Desktop) cannot run pkexec. After a
+`model-denied` or review-error result, or a `policy-transition-required` /
+`toolchain-transition-required` result (which now also retains an exact pending
+candidate, `pendingKind: transition`), the agent runs:
+
+```sh
+phoenix-authorize --task TASK --reason PURPOSE -- phoenix-security-override PENDING_NONCE
+```
+
+The broker forwards only the nonce, task and reason to the deployment socket.
+The root controller, holding the deployment lock, loads the protected pending
+record, rechecks source/closure/base/profile and installed policy, and requires
+the operator's local, active, unlocked graphical logind session. It then asks
+polkitd (`org.phoenix.security-review.vouch`, fresh `auth_admin`, no exec path)
+to authenticate the operator in that session. The CRITICAL dialog names the
+denial code, action, target, source and closure fingerprints, whether review
+policy changes, and the bounded task label; never reviewer or caller prose.
+
+Dismissal, failure or a 240-second timeout denies and consumes the pending
+candidate, so one candidate raises at most one dialog. Approval rechecks every
+binding and the successor's policy/toolchain identity, publishes a root-owned
+`origin: operator-vouched` checkpoint under the **successor's** identity (with
+the installed policy/toolchain, operator UID, denial code and action in its
+`vouch` proof), consumes the pending record and activates. Activation helpers
+accept a policy/toolchain transition only through that exact record id, closure
+and still-installed identity. The successor accepts the record like
+`phoenix-review-trust-active`; the installed controller never selects it as
+review context across a transition. This is operator vouching, not review, and
+replaces manual route B for any candidate that produced a pending nonce. Route B
+remains for states without one (for example reviewer login changes).
+`tests/agent-deployment.py` covers denial, policy and toolchain transitions,
+dismissal, state change during the dialog, replay and continuity binding with
+stubbed logind/polkit; live dialog expansion and session lookup need host acceptance.
 
 
 The trust helper emits bounded stage/code diagnostics, including

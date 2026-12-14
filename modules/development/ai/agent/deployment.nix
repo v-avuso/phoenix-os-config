@@ -403,6 +403,21 @@ in
             </action>
           </policyconfig>
         '';
+        # No exec.path: the root controller checks this for the operator's own
+        # graphical session, so no_new_privs agents never run pkexec. Fresh
+        # auth_admin each time; dismissal consumes the pending candidate.
+        "polkit-1/actions/org.phoenix.security-review-vouch.policy".text = ''
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+          <policyconfig>
+            <action id="org.phoenix.security-review.vouch">
+              <description>Vouch for and activate a rejected Phoenix deployment</description>
+              <message>CRITICAL SECURITY OVERRIDE requested by an agent. The security gate rejected this exact candidate ($(code)). Authenticating activates it now ($(action) on $(target)) and records it as operator-vouched instead of reviewed. Review policy: $(policy). Source $(source), system $(closure), agent task $(task). Cancel unless you asked for this.</message>
+              <icon_name>dialog-warning</icon_name>
+              <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+            </action>
+          </policyconfig>
+        '';
       })
     ];
     users.groups.phoenix-deploy-review = { };

@@ -6,13 +6,14 @@ import os
 from pathlib import Path
 import sys
 
-COMMANDS = {"phoenix-test", "phoenix-switch", "phoenix-boot", "phoenix-admin", "phoenix-command"}
+COMMANDS = {"phoenix-test", "phoenix-switch", "phoenix-boot", "phoenix-admin", "phoenix-command",
+            "phoenix-security-override"}
 
 def prepare(config, argv):
     spec = importlib.util.spec_from_file_location("phoenix_authorization", config["library"])
     authorization = importlib.util.module_from_spec(spec); spec.loader.exec_module(authorization)
     parser = argparse.ArgumentParser(prog="phoenix-authorize", allow_abbrev=False,
-        description="Use phoenix-authorize (alias: ai-broker) --reason PURPOSE [--task TASK] -- phoenix-test|switch|boot|admin|command ...; reasons are context, not authority")
+        description="Use phoenix-authorize (alias: ai-broker) --reason PURPOSE [--task TASK] -- phoenix-test|switch|boot|admin|command|security-override ...; reasons are context, not authority")
     parser.add_argument("--reason", required=True, action="append")
     parser.add_argument("--task", action="append")
     if argv == ["--help"]:
@@ -45,6 +46,20 @@ def prepare(config, argv):
         if len(identifier) != 1 or not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", identifier[0]):
             raise ValueError("select one installed operation identifier")
         forwarded = args
+    elif name == "phoenix-security-override":
+        import re
+        # The root controller raises the operator's desktop Polkit dialog; this
+        # client only forwards the protected pending nonce and context.
+        reservation = []
+        if args[:1] == ["--reservation-file"]:
+            if len(args) < 3 or not Path(args[1]).is_absolute():
+                raise ValueError("invalid override reservation path")
+            reservation, args = args[:2], args[2:]
+        if len(args) != 1 or not re.fullmatch(r"[a-f0-9]{64}", args[0]):
+            raise ValueError("select one pending nonce")
+        if not installed["securityReviewEnabled"]:
+            raise ValueError("security review is disabled")
+        forwarded = [*reservation, "--security-vouch", args[0]]
     elif name == "phoenix-admin":
         # Options belong to this adapter; the client receives canonical semantic args.
         reservation = []
@@ -73,7 +88,7 @@ def prepare(config, argv):
         request = authorization.named("deployment." + name.removeprefix("phoenix-"),
                                       {"target":installed["target"]}, task, reason)
         authorization.validate(request, installed)
-    context = ["--authorization-context"] if name != "phoenix-command" and config.get("explanationEnabled", False) else []
+    context = ["--authorization-context"] if name not in {"phoenix-command", "phoenix-security-override"} and config.get("explanationEnabled", False) else []
     return [executable, *deployment, "--task", task, "--reason", reason, *context, *forwarded]
 
 def main():

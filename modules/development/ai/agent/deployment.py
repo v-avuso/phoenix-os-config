@@ -154,10 +154,18 @@ def successor_config(config, closure):
         raise DeploymentFailure('closure-binding', 'successor-controller-binding-invalid') from None
 
 
-def require_policy_continuity(config, closure, *, validated_update=False, verify_tools=None):
+def require_policy_continuity(config, closure, *, validated_update=False, verify_tools=None, vouch=None):
     if not config.get('modelReviewEnabled', True) or not config.get('securityReviewState'):
         return
     security = load_security(config)
+    if vouch is not None:
+        # Only a root-published operator vouch for this exact closure and the
+        # still-installed authority/toolchain replaces the transition gate.
+        try:
+            security.vouched(config, closure, vouch, store_path)
+        except (ValueError, OSError, KeyError):
+            raise DeploymentFailure('closure-binding', 'vouch-binding-invalid') from None
+        return
     before = security.policy_digest(config)
     successor = successor_config(config, closure)
     after = security.policy_digest(successor)
@@ -653,13 +661,27 @@ def process_inner(config, request, uid, pid, state):
                     return as_user(config, config['builderUser'], [config['nix'], *arguments],
                                    review.run, env=env, timeout=120)
                 return verify_reviewed_tools(config, request['files'], baseline, old, successor, run_builder)
-        toolchain_predecessor = require_policy_continuity(
-            config, closure, validated_update=update_security is not None, verify_tools=verify_tools)
         binding = {key: request[key] for key in ('commit', 'target', 'action', 'reason')}
         if config.get('reservations') and request['action'] != 'update':
             binding.update(reservation=request['reservation'], reservationUid=uid)
         binding.update(source=source_store, base=baseline, profile=profile,
                        profileSource=profile_source, closure=closure, nonce=secrets.token_hex(32))
+        try:
+            toolchain_predecessor = require_policy_continuity(
+                config, closure, validated_update=update_security is not None, verify_tools=verify_tools)
+        except DeploymentFailure as failure:
+            # Retain the exact rejected candidate so only the operator can vouch for it.
+            if (failure.code in TRANSITION_CODES and review_required and config.get('securityReviewState')
+                    and request['action'] in {'test', 'switch', 'boot'}):
+                try:
+                    failure.pending_nonce = load_security(config).pending(
+                        config, {key: value for key, value in binding.items() if key != 'reservation'}, uid,
+                        request.get('branch', 'detached-' + request['commit']), failure.code,
+                        getattr(failure, 'summary', '') or 'Security authority transition required.', review.run)
+                    failure.pending_metadata = dict(pending_metadata(binding), pendingKind='transition')
+                except (ValueError, OSError, KeyError):
+                    failure.pending_nonce = None  # The transition failure itself stays authoritative.
+            raise
         if toolchain_predecessor is not None:
             binding['toolchainPredecessor'] = toolchain_predecessor
         if update_predecessor is not None:
@@ -954,7 +976,8 @@ def activate_bound(config, binding, temporary, review, state, uid, pid):
                     '--unit=phoenix-deploy-activation-' + binding['nonce'],
                     config['python'], '-I', config['controller'], config['configPath'],
                     'activate', closure, binding['action'], '--expected-base', baseline,
-                    '--expected-source', source_store, '--expected-profile', profile], timeout=2200)
+                    '--expected-source', source_store, '--expected-profile', profile,
+                    *(['--vouch', binding['operatorVouch']] if binding.get('operatorVouch') else [])], timeout=2200)
 
     return dict(ok=True, source=source_store, closure=closure, action=binding['action'])
 
@@ -986,7 +1009,7 @@ def activate_reserved(config, nonce):
             activation_executable(binding['closure'])
             if str((Path(binding['closure']) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != binding['source']:
                 raise DeploymentFailure('activation', 'source-mismatch')
-            require_policy_continuity(config, binding['closure'])
+            require_policy_continuity(config, binding['closure'], vouch=binding.get('operatorVouch'))
             disruption_check(config, binding)
             # Foreground children inherit the gate; systemd owns this helper's lifetime.
             def run(argv, *, timeout, **kwargs):
@@ -1101,6 +1124,175 @@ def trust_active(config, uid, pid):
     except Exception:
         authorization.audit('failed', identifier, uid, pid, named, 'human', category='baseline-verification-failed')
         raise DeploymentFailure('baseline', 'baseline-verification-failed') from None
+
+
+TRANSITION_CODES = frozenset({'policy-transition-required', 'toolchain-transition-required'})
+VOUCH_ACTION = 'org.phoenix.security-review.vouch'
+VOUCH_TIMEOUT = 240
+VOUCH_REQUEST_FIELDS = {'nonce', 'task', 'reason', 'reservation'}
+
+
+def system_tool(config, name):
+    # loginctl/busctl ship in the same immutable systemd package as systemctl.
+    return str(Path(config['systemctl']).with_name(name))
+
+
+def operator_session(config):
+    """Return the operator's local, active, unlocked graphical logind session."""
+    uid = operator_uid(config)
+    def show(*argv):
+        output = subprocess.run([system_tool(config, 'loginctl'), *argv], capture_output=True, timeout=10,
+                                check=True, env={'PATH': '/nonexistent'}).stdout.decode()
+        return dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+    try:
+        session = show('show-user', str(uid), '--property=Display').get('Display', '')
+        if not re.fullmatch(r'[A-Za-z0-9]{1,32}', session):
+            raise ValueError('no display session')
+        props = show('show-session', session, '--property=User', '--property=Active', '--property=Remote',
+                     '--property=LockedHint', '--property=Type', '--property=Class')
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise DeploymentFailure('override', 'operator-session-unavailable') from None
+    if (props.get('User') != str(uid) or props.get('Active') != 'yes' or props.get('Remote') != 'no'
+            or props.get('Class') != 'user' or props.get('Type') not in {'wayland', 'x11'}):
+        raise DeploymentFailure('override', 'operator-session-unavailable')
+    if props.get('LockedHint') != 'no':
+        raise DeploymentFailure('override', 'operator-session-locked')
+    return session
+
+
+def polkit_authorize(config, session, details, nonce):
+    """Ask polkitd, as root, to authenticate the operator in their own session.
+
+    The caller never executes pkexec: the agent may run with no_new_privs and
+    supplies only the protected nonce. auth_admin (never _keep) makes every
+    vouch a fresh authentication; dismissal, failure and timeout all deny.
+    """
+    busctl = system_tool(config, 'busctl')
+    authority = ['org.freedesktop.PolicyKit1', '/org/freedesktop/PolicyKit1/Authority',
+                 'org.freedesktop.PolicyKit1.Authority']
+    cancel = 'phoenix-vouch-' + nonce[:32]
+    flat = [item for pair in details for item in pair]
+    argv = [busctl, '--system', '--json=short', '--timeout=' + str(VOUCH_TIMEOUT), 'call', *authority,
+            'CheckAuthorization', '(sa{sv})sa{ss}us', 'unix-session', '1', 'session-id', 's', session,
+            VOUCH_ACTION, str(len(details)), *flat, '1', cancel]
+    try:
+        completed = subprocess.run(argv, capture_output=True, timeout=VOUCH_TIMEOUT + 15, check=False,
+                                   env={'PATH': '/nonexistent'})
+    except (OSError, subprocess.SubprocessError):
+        completed = None
+    if completed is None or completed.returncode != 0:
+        # Close any dialog still waiting; it must not approve after we stopped listening.
+        try:
+            subprocess.run([busctl, '--system', 'call', *authority, 'CancelCheckAuthorization', 's', cancel],
+                           capture_output=True, timeout=10, check=False, env={'PATH': '/nonexistent'})
+        except (OSError, subprocess.SubprocessError):
+            pass
+        raise DeploymentFailure('override', 'operator-approval-unavailable')
+    try:
+        value = json.loads(completed.stdout)['data'][0]
+        authorized = value[0]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise DeploymentFailure('override', 'operator-approval-unavailable') from None
+    return authorized is True
+
+
+def vouch_details(config, binding, code, task, installed_policy, successor_policy):
+    """Fixed-format dialog fields; only validated identifiers, never caller prose."""
+    closure_name = Path(binding['closure']).name
+    return [
+        ('code', code),
+        ('action', binding['action']),
+        ('target', binding['target']),
+        ('source', Path(binding['source']).name.split('-', 1)[0]),
+        ('closure', closure_name.split('-', 1)[0][:12] + '-' + closure_name.split('-', 1)[-1][:60]),
+        ('policy', 'unchanged' if installed_policy == successor_policy else
+                   'CHANGES ' + installed_policy[:12] + ' -> ' + successor_policy[:12]),
+        ('task', task),
+    ]
+
+
+def security_vouch(config, request, uid, pid):
+    """One graphical operator authentication activates and vouches for a denied candidate.
+
+    Agents reach this only through the socket with a protected pending nonce.
+    The root controller validates the exact pending source/closure/policy, asks
+    polkitd to authenticate the operator in their active local session, rechecks
+    every binding, publishes an operator-vouched checkpoint and activates it.
+    """
+    installed = authorization.policy(config)
+    if (os.geteuid() != 0 or not config.get('modelReviewEnabled', False) or not config.get('securityReviewState')
+            or not installed['securityReviewEnabled']):
+        raise DeploymentFailure('override', 'vouch-unavailable')
+    if uid not in {installed['clientUid'], installed['operatorUid']}:
+        raise ValueError('caller may not request a vouch')
+    if (not isinstance(request, dict) or not {'nonce', 'task', 'reason'} <= set(request) <= VOUCH_REQUEST_FIELDS
+            or not isinstance(request['nonce'], str) or not re.fullmatch('[a-f0-9]{64}', request['nonce'])):
+        raise ValueError('invalid vouch request')
+    reason = authorization.text(request['reason'], 300, 'nonsecret reason')
+    task = authorization.text(request['task'], 100, 'task')
+    if not re.fullmatch(r'[A-Za-z0-9._:/+-]{1,64}', task):
+        raise ValueError('invalid task')
+    nonce = request['nonce']
+    named = authorization.named('security-review.vouch', {'target': config['target']}, task, reason)
+    identifier = secrets.token_hex(16)
+    authorization.audit('requested', identifier, uid, pid, named, 'human')
+    try:
+        with (Path(config['work']).parent / 'deployment.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            security, review = load_security(config), load_review(config)
+            try:
+                binding = security.load_pending(config, nonce, config['clientUid'], store_path)
+            except (ValueError, OSError, KeyError):
+                raise DeploymentFailure('override', 'pending-binding-invalid') from None
+            if config.get('reservations'):
+                reservation_identity(config, request.get('reservation'), uid, 'deployment.override')
+                binding = dict(binding, reservation=request['reservation'], reservationUid=uid)
+            elif 'reservation' in request:
+                raise ValueError('unused reservation is not accepted')
+            code = binding.get('code') if isinstance(binding.get('code'), str) else 'unknown'
+            installed_policy = security.policy_digest(config)
+            def successor_identity():
+                successor = successor_config(config, binding['closure']) if security.identity_version(config) == 2 else config
+                return security.policy_digest(successor), security.toolchain_digest(successor) if security.identity_version(config) == 2 else None
+            def recheck():
+                activation_executable(binding['closure'])
+                if str((Path(binding['closure']) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != binding['source']:
+                    raise DeploymentFailure('override', 'source-mismatch')
+                recheck_bound(config, binding)
+                if security.policy_digest(config) != installed_policy:
+                    raise DeploymentFailure('override', 'pending-state-changed')
+            recheck()
+            expected = successor_identity()
+            details = vouch_details(config, binding, code if re.fullmatch(r'[a-z0-9-]{1,64}', code) else 'unknown',
+                                    task, installed_policy, expected[0])
+            session = operator_session(config)
+            print(json.dumps(dict(event='vouch-requested', uid=uid, pid=pid, source=binding['source'],
+                                  closure=binding['closure'], code=code, session=session)), flush=True)
+            approved = polkit_authorize(config, session, details, nonce)
+            if not approved:
+                # One prompt per frozen candidate: a dismissal cannot be replayed into another popup.
+                security.consume_pending(config, nonce)
+                raise DeploymentFailure('override', 'operator-declined')
+            def recheck_publish():
+                recheck()
+                if successor_identity() != expected:
+                    raise DeploymentFailure('override', 'pending-state-changed')
+            vouch = security.vouch(config, binding, review.run, uid=installed['operatorUid'], code=code,
+                                   before_publish=recheck_publish)
+            # Consume before dispatch: a failed activation leaves no reusable pending authority.
+            security.consume_pending(config, nonce)
+            binding = dict(binding, operatorVouch=vouch)
+            with tempfile.TemporaryDirectory(prefix='vouch-', dir=config['work']) as directory:
+                result = activate_bound(config, binding, Path(directory), review, {}, uid, pid)
+        authorization.audit('completed', identifier, uid, pid, named, 'human')
+        return dict(result, securityOverride=True, operatorVouched=True,
+                    policyTransition=expected[0] != installed_policy)
+    except DeploymentFailure as error:
+        authorization.audit('failed', identifier, uid, pid, named, 'human', category=error.code)
+        raise
+    except Exception:
+        authorization.audit('failed', identifier, uid, pid, named, 'human', category='vouch-failed')
+        raise DeploymentFailure('override', 'vouch-failed') from None
 
 
 def pending_metadata(binding):
@@ -1235,6 +1427,10 @@ def serve(config):
             elif command_request:
                 if len(data)>4096: raise ValueError("command transport bound")
                 result = command_process(config,request['command'],uid,pid=pid)
+            elif isinstance(request, dict) and set(request) == {'securityVouch'}:
+                if len(data) > 8192:
+                    raise ValueError('vouch transport bound')
+                result = security_vouch(config, request['securityVouch'], uid, pid)
             elif isinstance(request, dict) and set(request) == {'authorization'}:
                 result = authorization.preflight(request['authorization'], authorization.policy(config), uid, pid)
             else:
@@ -1273,7 +1469,7 @@ def serve(config):
             stage = error.stage if isinstance(error, DeploymentFailure) else 'protocol'
             code = error.code if isinstance(error, DeploymentFailure) else 'invalid-or-denied'
             authorization.audit('rejected', secrets.token_hex(16), uid, pid, category='invalid-or-denied')
-            summary = getattr(error, 'summary', '') if isinstance(error, DeploymentFailure) and (stage == 'routine-policy' or code == 'policy-transition-required') else ''
+            summary = getattr(error, 'summary', '') if isinstance(error, DeploymentFailure) and (stage == 'routine-policy' or code in TRANSITION_CODES) else ''
             print(json.dumps(dict(event='failed', uid=uid, pid=pid, stage=stage, code=code, **({'summary': summary} if summary else {}))), flush=True)
             result = dict(ok=False, stage=stage, code=code, error='Deployment failed at ' + stage + ' (' + code + ').')
             if summary:
@@ -1384,7 +1580,10 @@ def main():
     parser.add_argument('--expected-base')
     parser.add_argument('--expected-source')
     parser.add_argument('--expected-profile')
+    parser.add_argument('--vouch')
     args = parser.parse_args()
+    if args.vouch is not None and (args.mode != 'activate' or not re.fullmatch('[a-f0-9]{64}', args.vouch)):
+        raise ValueError('vouch identity is an activation-only root binding')
     config = json.loads(Path(args.config).read_text())
     config['configPath'] = args.config
     if args.mode in {'command-operator','command-critical'}:
@@ -1464,7 +1663,7 @@ def main():
                 raise DeploymentFailure('activation', 'profile-changed')
             if str((Path(args.directory) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != args.expected_source:
                 raise DeploymentFailure('activation', 'source-mismatch')
-            require_policy_continuity(config, args.directory)
+            require_policy_continuity(config, args.directory, vouch=args.vouch)
             disruption_check(config, dict(closure=args.directory, action=args.action))
             review = load_review(config)
             activate(config, args.directory, args.action, lambda argv, **kwargs: review.run(argv, pass_fds=(guard_fd,), **kwargs))

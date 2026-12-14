@@ -56,12 +56,16 @@ authority. See the [module README](README.md) for active integrations and
   `phoenix-deploy-bootstrap` when reviewer auth changes). B is human authority,
   not review. Offer B only after A is denied on a point the operator accepts,
   and record the route used in `security-review.md`.
-- Claude Desktop's shells and Terminal panel run with `no_new_privs`: sudo and
-  pkexec fail there, so agents cannot start human-route commands (handover
-  helper, `phoenix-switch`, `phoenix-review-trust-active`). Do not try; give the
-  operator one native command line in a single message and read the result from
-  the system state afterwards, not from pasted output. Auto mode also blocks
-  route B after a denial until the operator writes an explicit go in chat.
+- Once the operator accepts a denial (review, handover or transition) that
+  returned a pending nonce, run
+  `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-security-override NONCE`
+  yourself: the root controller shows the operator one CRITICAL Polkit dialog,
+  then vouches for and activates that exact candidate. This replaces route B;
+  a dismissal consumes the nonce, so do not retry without a new go. Claude
+  Desktop shells run with `no_new_privs`, so sudo/pkexec human-route commands
+  still fail there; for states without a nonce give the operator one native
+  command line and verify from system state. Auto mode needs the operator's
+  explicit go in chat before the override.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost

@@ -25,6 +25,27 @@ class Broker(unittest.TestCase):
     def run_adapter(self, *args):
         return subprocess.run([sys.executable,"-I",str(ROOT / "ai-broker.py"),str(self.config),*args],
             env=dict(os.environ,RECORD=str(self.record)),capture_output=True,text=True)
+    def test_security_override_forwards_only_a_pending_nonce_when_review_is_on(self):
+        nonce = "ab" * 32
+        args = ("--task", "fix-x", "--reason", "Operator asked to vouch", "--", "phoenix-security-override")
+        # Review OFF: no vouch path exists.
+        self.assertNotEqual(self.run_adapter(*args, nonce).returncode, 0)
+        config = json.loads(self.config.read_text())
+        config["policy"]["securityReviewEnabled"] = True
+        config["commands"]["phoenix-security-override"] = config["commands"]["phoenix-test"]
+        self.config.write_text(json.dumps(config))
+        result = self.run_adapter(*args, nonce)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.record.read_text()),
+                         ["--task", "fix-x", "--reason", "Operator asked to vouch", "--security-vouch", nonce])
+        result = self.run_adapter(*args, "--reservation-file", "/private/r.json", nonce)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.record.read_text())[-4:],
+                         ["--reservation-file", "/private/r.json", "--security-vouch", nonce])
+        for extra in ((), ("x" * 64,), (nonce, nonce), ("--branch", "main", nonce),
+                      ("--reservation-file", "relative", nonce)):
+            self.assertNotEqual(self.run_adapter(*args, *extra).returncode, 0, extra)
+
     def test_registered_command_identifier_and_explicit_override_only(self):
         result=self.run_adapter("--reason","Inspect fixed operation","--","phoenix-command","identity")
         self.assertEqual(result.returncode,0,result.stderr)

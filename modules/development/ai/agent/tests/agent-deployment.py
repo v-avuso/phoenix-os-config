@@ -265,6 +265,28 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn('activated', journal.getvalue())
         process.assert_not_called()
 
+    def test_vouch_socket_request_reaches_only_the_vouch_handler(self):
+        handlers = {}; connection = mock.Mock(); listener = mock.Mock()
+        listener.accept.return_value = (connection, None)
+        connection.getsockopt.return_value = deploy.struct.pack('3i', 22, 1000, 1000)
+        request = dict(nonce='a' * 64, task='task', reason='PRIVATE reason')
+        connection.recv.return_value = json.dumps({'securityVouch': request}).encode() + b'\n'
+        def vouch(config, received, uid, pid):
+            handlers[deploy.signal.SIGUSR1](deploy.signal.SIGUSR1, None)
+            self.assertEqual((received, uid, pid), (request, 1000, 22))
+            raise deploy.DeploymentFailure('override', 'operator-declined')
+        with mock.patch.object(deploy.os, 'getuid', return_value=0), \
+             mock.patch.object(deploy.socket, 'socket', return_value=listener), \
+             mock.patch.object(deploy.signal, 'signal', side_effect=lambda sig, handler: handlers.update({sig: handler})), \
+             mock.patch.object(deploy, 'security_vouch', side_effect=vouch) as handler, \
+             mock.patch.object(deploy, 'process') as process, contextlib.redirect_stdout(io.StringIO()) as journal:
+            deploy.serve({'clientUid': 1000})
+        handler.assert_called_once()
+        process.assert_not_called()
+        result = json.loads(connection.sendall.call_args.args[0])
+        self.assertEqual((result['ok'], result['stage'], result['code']), (False, 'override', 'operator-declined'))
+        self.assertNotIn('PRIVATE', journal.getvalue())
+
     def test_pending_rejection_response_displays_identity_without_journaling_private_text(self):
         handlers={};connection=mock.Mock();listener=mock.Mock();listener.accept.return_value=(connection,None)
         connection.getsockopt.return_value=deploy.struct.pack('3i',22,1000,1000)
@@ -1358,7 +1380,8 @@ class DeploymentTests(unittest.TestCase):
             def activate_check(entry_config, binding, *_args):
                 if mixed_toolchain:
                     deploy.recheck_bound(entry_config, binding)
-                    deploy.require_policy_continuity(entry_config, binding['closure'])
+                    deploy.require_policy_continuity(entry_config, binding['closure'],
+                                                     vouch=binding.get('operatorVouch'))
                 return {'ok': True}
 
             with checks, \
@@ -1411,6 +1434,9 @@ class DeploymentTests(unittest.TestCase):
                             code = ('policy-transition-required' if mixed_toolchain == 'policy-change'
                                     else 'toolchain-transition-required')
                             self.assertEqual(failure.exception.code, code)
+                        if mixed_toolchain in {'policy-change', 'denied', 'wrong-tool', 'unapproved-branch'}:
+                            self.check_vouch(config, security, state, failure.exception, activation,
+                                             successor, mixed_toolchain, before_reviews, root)
                     if mixed_toolchain in {'approved', 'denied', 'profile-changed'}:
                         self.assertEqual(len(prompts), 1)
                         self.assertIn('+{ changed = true; }', prompts[0])
@@ -1534,6 +1560,127 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(len(prompts), before, 'authenticated disabled review uses zero AI')
                 self.assertNotIn('SECRET', journal.getvalue())
                 self.assertNotIn('unrequested secret content', journal.getvalue())
+
+    def check_vouch(self, config, security, state, failure, activation, successor, case, before_reviews, root):
+        """One desktop approval activates and vouches for the exact pending candidate."""
+        nonce = failure.pending_nonce
+        self.assertRegex(nonce or '', '^[a-f0-9]{64}$')
+        if case != 'denied':
+            self.assertEqual(failure.pending_metadata['pendingKind'], 'transition')
+        pending = security.load_pending(config, nonce, 1000, deploy.store_path)
+        request = dict(nonce=nonce, task='fixture-task', reason='Operator vouches for this exact candidate')
+        installed_baseline = config['baseline']
+        def dialog(*_args):
+            if case == 'unapproved-branch':
+                config['baseline'] = str(root)  # The activated baseline moves while the dialog is open.
+            return case != 'wrong-tool'
+        with mock.patch.object(deploy, 'operator_session', return_value='7'), \
+             mock.patch.object(deploy, 'polkit_authorize', side_effect=dialog) as prompt:
+            if case in {'wrong-tool', 'unapproved-branch'}:
+                with self.assertRaises(deploy.DeploymentFailure) as refused:
+                    deploy.security_vouch(config, request, 1000, 22)
+                config['baseline'] = installed_baseline
+                self.assertEqual(refused.exception.code,
+                                 'operator-declined' if case == 'wrong-tool' else 'vouch-failed')
+                activation.assert_not_called()
+                self.assertEqual(set(state.glob('*.approved.json')), before_reviews)
+                if case == 'wrong-tool':
+                    self.assertFalse((state / (nonce + '.pending.json')).exists(), 'one prompt per candidate')
+                return
+            result = deploy.security_vouch(config, request, 1000, 22)
+            prompt.assert_called_once()
+            details = dict(prompt.call_args.args[2])
+            self.assertEqual(details['code'], pending['code'])
+            self.assertEqual(details['task'], 'fixture-task')
+            self.assertEqual(details['policy'].startswith('CHANGES'), case == 'policy-change')
+            self.assertTrue(result['operatorVouched'])
+            self.assertEqual(result['policyTransition'], case == 'policy-change')
+            activation.assert_called_once()
+            bound = activation.call_args.args[1]
+            self.assertEqual((bound['source'], bound['closure']), (pending['source'], pending['closure']))
+            [record_path] = set(state.glob('*.approved.json')) - before_reviews
+            record = json.loads(record_path.read_text())
+            self.assertEqual(record['origin'], 'operator-vouched')
+            self.assertEqual(record['policy'], security.policy_digest(successor))
+            self.assertEqual(record['toolchain'], security.toolchain_digest(successor))
+            self.assertEqual(record['vouch']['installedPolicy'], security.policy_digest(config))
+            self.assertEqual(record_path.name, bound['operatorVouch'] + '.approved.json')
+            # The successor accepts the vouched checkpoint as approved context.
+            security.validate_transition(successor, record, deploy.store_path)
+            # Consumed: a replay raises no second dialog.
+            with self.assertRaises(deploy.DeploymentFailure) as replay:
+                deploy.security_vouch(config, request, 1000, 22)
+            self.assertEqual(replay.exception.code, 'pending-binding-invalid')
+            prompt.assert_called_once()
+        # A vouch binds one exact closure and the installed authority.
+        with self.assertRaises(deploy.DeploymentFailure):
+            deploy.require_policy_continuity(config, str(root / 'other-closure'), vouch=bound['operatorVouch'])
+        with self.assertRaises(deploy.DeploymentFailure):
+            deploy.require_policy_continuity(dict(config, effort='later-change'), bound['closure'],
+                                             vouch=bound['operatorVouch'])
+
+    def test_operator_session_requires_local_active_unlocked_graphical_session(self):
+        config = dict(operatorUid=1000, clientUid=1000, systemctl='/nix/store/x-systemd/bin/systemctl')
+        good = dict(User='1000', Active='yes', Remote='no', LockedHint='no', Type='wayland', Class='user')
+        cases = [(good, None), (dict(good, LockedHint='yes'), 'operator-session-locked')]
+        cases += [(dict(good, **{key: value}), 'operator-session-unavailable') for key, value in
+                  (('User', '1001'), ('Active', 'no'), ('Remote', 'yes'), ('Type', 'tty'), ('Class', 'greeter'))]
+        for props, code in cases:
+            outputs = iter(['Display=3\n', ''.join(k + '=' + v + '\n' for k, v in props.items())])
+            with mock.patch.object(deploy.subprocess, 'run', side_effect=lambda argv, **_k: mock.Mock(
+                    stdout=next(outputs).encode())) as run:
+                if code is None:
+                    self.assertEqual(deploy.operator_session(config), '3')
+                    self.assertEqual(run.call_args_list[0].args[0][:3], ['/nix/store/x-systemd/bin/loginctl', 'show-user', '1000'])
+                else:
+                    with self.assertRaises(deploy.DeploymentFailure) as failure:
+                        deploy.operator_session(config)
+                    self.assertEqual(failure.exception.code, code)
+        with mock.patch.object(deploy.subprocess, 'run', return_value=mock.Mock(stdout=b'Display=\n')):
+            with self.assertRaises(deploy.DeploymentFailure):
+                deploy.operator_session(config)
+
+    def test_polkit_check_targets_operator_session_and_cancels_on_failure(self):
+        config = dict(systemctl='/nix/store/x-systemd/bin/systemctl')
+        details = [('code', 'model-denied'), ('task', 'fixture')]
+        nonce = 'c' * 64
+        for stdout, expected in ((b'{"type":"(bba{ss})","data":[[true,false,{}]]}', True),
+                                 (b'{"type":"(bba{ss})","data":[[false,false,{"polkit.dismissed":"true"}]]}', False)):
+            with mock.patch.object(deploy.subprocess, 'run', return_value=mock.Mock(returncode=0, stdout=stdout)) as run:
+                self.assertIs(deploy.polkit_authorize(config, '3', details, nonce), expected)
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[0], '/nix/store/x-systemd/bin/busctl')
+            self.assertEqual(argv[argv.index('CheckAuthorization') + 1:],
+                ['(sa{sv})sa{ss}us', 'unix-session', '1', 'session-id', 's', '3', deploy.VOUCH_ACTION,
+                 '2', 'code', 'model-denied', 'task', 'fixture', '1', 'phoenix-vouch-' + 'c' * 32])
+        for effect in (mock.Mock(returncode=1, stdout=b''), deploy.subprocess.TimeoutExpired('busctl', 1)):
+            calls = []
+            def run(argv, **_kwargs):
+                calls.append(argv)
+                if 'CheckAuthorization' in argv:
+                    if isinstance(effect, Exception):
+                        raise effect
+                    return effect
+                return mock.Mock(returncode=0)
+            with mock.patch.object(deploy.subprocess, 'run', side_effect=run):
+                with self.assertRaises(deploy.DeploymentFailure) as failure:
+                    deploy.polkit_authorize(config, '3', details, nonce)
+            self.assertEqual(failure.exception.code, 'operator-approval-unavailable')
+            self.assertIn('CancelCheckAuthorization', calls[-1])
+
+    def test_vouch_request_shape_and_caller(self):
+        config = dict(target='metal', modelReviewEnabled=True, securityReviewState='/protected', operatorUid=1000,
+                      clientUid=1000, authorizationPolicy=deploy.authorization.default_policy(True, 1000, 1000))
+        good = dict(nonce='a' * 64, task='task', reason='reason')
+        with mock.patch.object(deploy.os, 'geteuid', return_value=0):
+            for request, uid in ((good, 2000), (dict(good, nonce='x'), 1000), (dict(good, extra=1), 1000),
+                                 (dict(good, task='bad task'), 1000), ({'nonce': 'a' * 64}, 1000)):
+                with self.assertRaises(ValueError):
+                    deploy.security_vouch(config, request, uid, 22)
+            off = dict(config, modelReviewEnabled=False, authorizationPolicy=deploy.authorization.default_policy(False, 1000, 1000))
+            with self.assertRaises(deploy.DeploymentFailure) as failure:
+                deploy.security_vouch(off, good, 1000, 22)
+            self.assertEqual(failure.exception.code, 'vouch-unavailable')
 
     def security(self):
         return deploy.load_security({'securityReviewScript': str(Path(__file__).resolve().parents[5]/'modules/development/ai/agent/security-review.py')})
