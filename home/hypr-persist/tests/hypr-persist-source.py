@@ -15,6 +15,8 @@ def section(start, end):
 
 # Simple restore passes no layout role. Only a layout role reaches the sole
 # closewindow dispatcher (splash superseding); late simple windows have no role.
+# Layout restore is enabled, so splash superseding must stay behind the Phoenix
+# class allowlist; identity reconciliation only moves windows.
 simple = section('async fn restore_simple(', 'async fn restore_with_layout(')
 assert simple.count('.restore_window(') == 1
 assert simple.count('MasterRole::None,') == 1
@@ -25,6 +27,10 @@ assert re.search(r'placement: if master_role == MasterRole::Promote\s*\{\s*Place
 assert restore.count('"closewindow ') == 1
 splash = section('async fn resolve_splash_supersede(', 'async fn apply_split_ratios(')
 assert '"closewindow ' in splash
+assert splash.index('if !self.may_supersede_splash(class)') < splash.index('"closewindow ')
+identity = section('async fn reconcile_identities(', 'async fn restore_simple(')
+assert 'movetoworkspacesilent' in identity
+assert not re.search(r'\b(?:kill|closewindow|exec)\b', identity)
 window = section('async fn restore_window(', 'async fn wait_for_open_event(')
 assert '.launch_and_track(' in window
 assert 'master_role,' in window
@@ -36,4 +42,4 @@ assert not re.search(r'Command::new|libc::kill|"(?:killactive|exit|exec .*kill)\
 lua = (source / 'src/ipc/lua_compat.rs').read_text()
 for dispatcher in ('exec', 'movetoworkspacesilent', 'setfloating', 'resizewindowpixel', 'movewindowpixel'):
     assert f'"{dispatcher}"' in lua, dispatcher
-print('hypr-persist audited simple restore source guards passed')
+print('hypr-persist audited restore source guards passed')

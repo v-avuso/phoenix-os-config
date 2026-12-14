@@ -110,6 +110,20 @@ checks the exact source and wrapper.
   confirms the checkbox defaults only for Hue and both apps still need explicit
   source approval.
 
+## Session restore
+
+- [window-identity-splash-allowlist.patch](hypr-persist/window-identity-splash-allowlist.patch)
+  adds two hypr-persist rules. `rules.identity` saves a per-class title token
+  and moves restored windows to the workspace saved for it, so several
+  windows of one class (Firefox) keep their workspaces. `rules.splash_supersede`
+  limits layout restore's splash closing to listed classes, so a second window
+  of the same class no longer closes the first. [The hypr-persist module](../../home/hypr-persist/default.nix)
+  applies it to 0.1.2 (`31836057`). Upstream has neither option. Both parts
+  are written to be offered upstream as separate changes. Remove each part when
+  the selected upstream source provides equivalent behavior and the
+  [session fixture](../../home/hypr-persist/tests/hypr-persist.nix) plus a
+  reboot with three Firefox windows on separate monitors pass.
+
 ## Audio and add-on management
 
 - [psysonic-safe-output.patch](psysonic/psysonic-safe-output.patch) filters

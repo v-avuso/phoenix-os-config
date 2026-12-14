@@ -57,9 +57,10 @@ display signals active. Manual blanking ignores wake input for the first second.
 See [display blanking](../home/idle/README.md) for wake and restore behavior.
 
 Hypr-persist on metal keeps private executable session state under
-`~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Simple restore
-adopts existing windows or relaunches missing apps, with layout reconstruction
-disabled to avoid upstream window-closing behavior. Caelestia's normal logout
+`~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Restore adopts
+existing windows or relaunches missing apps and rebuilds tiling layouts; splash
+closing is limited to Discord and Firefox windows return to their workspaces by
+[window identity](../home/integrations/firefox-window-identity/README.md). Caelestia's normal logout
 stops its daemon before closing clients so native SIGTERM can save their state.
 Exact Codex launch overrides preserve Native versus Sandboxed containment;
 other applications use upstream resolution. Reboot fidelity is a prototype

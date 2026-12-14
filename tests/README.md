@@ -42,6 +42,7 @@ python3 -B modules/development/ai/agent/tests/agent-gui-connection.py
 nix build --impure --file commands/tests/commands-packaging.nix --no-link
 nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
 nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
+nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link
 nix build --impure --file home/kando/tests/packaging.nix --no-link
 nix build --impure --file modules/input/keyd/tests/symbols.nix --no-link
 python3 -B modules/input/mouse-side-button-debounce/test.py
@@ -88,9 +89,10 @@ python3 -B modules/development/ai/agent/tests/reservation-deployment.py
   configured idle actions, and manual wake transitions. It exercises immediate
   activation, ignored input during grace, duplicate calls, and explicit restore.
   Physical monitor frames, cursor visibility, and input focus need desktop testing.
-- **Session fixture:** builds pinned hypr-persist with upstream tests, exact
-  containment-launch override tests and guards for the audited no-close simple
-  restore path. It checks private state/unit/logout declarations without starting
+- **Session fixture:** builds patched hypr-persist with upstream and identity
+  tests, exact containment-launch override tests and guards that keep window
+  closing behind the splash allowlist. It checks that the Firefox identity regex
+  matches the encoding of the window identity script. It checks private state/unit/logout declarations without starting
   a daemon or importing live session state. New files must be staged for its
   Git-flake source; logout/login and reboot restoration need manual acceptance.
 - **Kando fixtures:** validate menus against the exact upstream 2.3 schemas and

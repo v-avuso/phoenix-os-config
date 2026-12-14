@@ -239,6 +239,7 @@ in
   imports = [
     inputs.caelestia-shell.homeManagerModules.default
     ./hypr-persist/default.nix
+    ./integrations/firefox-window-identity
     ./kando
     ./workspaces
     ./hyprland/gaming/windows

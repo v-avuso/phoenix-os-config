@@ -38,12 +38,22 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
       'restore_on_start': True,
       'per_window_launch': True,
       'restore_geometry': True,
-      'restore_layout': False,
+      'restore_layout': True,
   }
   assert settings['overrides'] == {
       'codex-desktop': '/run/current-system/sw/bin/codex-desktop',
       'codex-desktop-sandboxed': '/run/current-system/sw/bin/codex-desktop-sandboxed',
   }
+  assert settings['rules']['splash_supersede'] == ['discord']
+  assert set(settings['rules']['identity']) == {'firefox'}
+  # The Rust regex must match what window-identity.js writes: U+2063, the ID
+  # in binary as U+200B/U+200C, U+2063. Python spells \x{HHHH} as \uHHHH.
+  identity = re.compile(re.sub(r'\\x\{([0-9a-f]{4})\}', r'\\u\1', settings['rules']['identity']['firefox']))
+  for window_id in (1, 2, 5, 12):
+      bits = format(window_id, 'b').translate({48: '\u200b', 49: '\u200c'})
+      token = f'\u2063{bits}\u2063'
+      assert identity.match(token + 'Inbox — Mozilla Firefox')[0] == token, window_id
+  assert not identity.match('Inbox — Mozilla Firefox')
   exclusions = [re.compile(x) for x in settings['rules']['exclude']]
   for app in ('codex-desktop', 'codex-desktop-sandboxed', 'firefox', 'org.mozilla.firefox'):
       assert not any(x.search(app) for x in exclusions), app

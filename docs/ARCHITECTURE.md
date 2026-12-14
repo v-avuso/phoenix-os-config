@@ -13,6 +13,9 @@ when effort is low; avoid speculative abstractions or promising standalone reuse
 where application or host dependencies remain.
 
 `home/` owns user integration; `modules/` owns system policy and services;
+`home/integrations/` owns couplings between two user modules, such as
+[Firefox window identity](../home/integrations/firefox-window-identity/README.md),
+so each side exposes only plain options;
 `commands/` owns packaged command implementations. Their tests live with those
 owners. Shared integration fixtures live at the nearest common owner, such as
 `modules/tests/`; the root [test index](../tests/README.md) contains commands and

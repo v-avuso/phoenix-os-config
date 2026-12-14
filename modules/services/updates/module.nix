@@ -99,7 +99,16 @@ in
         (lib.filterAttrs (name: _: !(builtins.hasAttr name ordinaryHolds)) ordinaryFixes)
     ) ];
 
-    home-manager.users.${user.name}.programs.firefox.package = applyFix "firefox" firefoxBase;
+    # Home Manager adds policies on top; autoconfig fragments come from the
+    # user's Firefox module (for example the window identity integration).
+    home-manager.users.${user.name}.programs.firefox.package = applyFix "firefox" (
+      firefoxBase.override (old: {
+        extraPrefsFiles = (old.extraPrefsFiles or [ ])
+          # Interpolate so each fragment is copied into the store; the wrapper
+          # only stringifies paths.
+          ++ map (file: "${file}") config.home-manager.users.${user.name}.phoenix.firefox.autoConfigFiles;
+      })
+    );
 
     systemd.tmpfiles.rules = lib.optional cfg.enable
       "d /var/lib/phoenix-updates 0700 ${user.name} users -";

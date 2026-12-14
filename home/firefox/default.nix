@@ -254,7 +254,17 @@ let
 
 in
 {
-  programs.firefox = {
+  options.phoenix.firefox.autoConfigFiles = lib.mkOption {
+    type = lib.types.listOf lib.types.path;
+    default = [ ];
+    description = ''
+      Privileged autoconfig fragments appended to mozilla.cfg. They run for
+      every profile, so keep them small and reviewed. The NixOS package
+      selection in modules/services/updates applies them to the wrapper.
+    '';
+  };
+
+  config.programs.firefox = {
     enable = true;
     configPath = ".mozilla/firefox";
 

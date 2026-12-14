@@ -1,0 +1,935 @@
+diff --git a/src/config.rs b/src/config.rs
+index b0e4391..8c48364 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -41,6 +41,16 @@ pub struct RulesConfig {
+     pub exclude: Vec<String>,
+     #[serde(default)]
+     pub include: Vec<String>,
++    /// Per-class regexes extracting a stable window identity from the title
++    /// (first capture group, else the whole match). Restore moves windows
++    /// whose identity matches a saved entry to that entry's workspace.
++    #[serde(default)]
++    pub identity: HashMap<String, String>,
++    /// Classes whose first window may be closed as a transient splash when a
++    /// second window of the class opens during layout restore. Unset keeps
++    /// the check for every class; an empty list disables it.
++    #[serde(default)]
++    pub splash_supersede: Option<Vec<String>>,
+ }
+ 
+ impl Default for RulesConfig {
+@@ -48,6 +58,8 @@ impl Default for RulesConfig {
+         Self {
+             exclude: default_excludes(),
+             include: Vec::new(),
++            identity: HashMap::new(),
++            splash_supersede: None,
+         }
+     }
+ }
+diff --git a/src/core/daemon.rs b/src/core/daemon.rs
+index d877b56..a22a01d 100644
+--- a/src/core/daemon.rs
++++ b/src/core/daemon.rs
+@@ -41,7 +41,8 @@ pub async fn run(config: Config) -> Result<()> {
+                 let engine = RestoreEngine::new(
+                     config.general.restore_geometry,
+                     config.general.restore_layout,
+-                );
++                )
++                .with_rules(&config.rules);
+                 let (report, _watcher) = engine.restore(&session, &ctl, live_windows).await?;
+                 if report.failed > 0 {
+                     for (app, err) in &report.errors {
+@@ -169,6 +170,7 @@ async fn populate_initial_state(
+             fullscreen: c.fullscreen_mode > 0,
+             pid: c.pid,
+             profile,
++            identity: None,
+         });
+     }
+ 
+@@ -222,6 +224,7 @@ async fn handle_event(
+                 fullscreen,
+                 pid,
+                 profile,
++                identity: None,
+             });
+         }
+         HyprEvent::CloseWindow { address } => {
+diff --git a/src/core/identity.rs b/src/core/identity.rs
+new file mode 100644
+index 0000000..24f4589
+--- /dev/null
++++ b/src/core/identity.rs
+@@ -0,0 +1,124 @@
++//! Stable per-window identities extracted from window titles.
++//!
++//! Several windows of one class (for example browser windows that a single
++//! launch restores together) are indistinguishable by class, so restore can
++//! only hand them to saved entries in arrival order. An application, or a
++//! small script inside it, can expose a stable token in its window title; a
++//! per-class regex configured under `[rules.identity]` extracts that token.
++//! Only the extracted token is saved, never the full title.
++
++use std::collections::HashMap;
++
++use regex::Regex;
++
++#[derive(Debug, Clone, Default)]
++pub struct IdentityRules {
++    rules: HashMap<String, Regex>,
++}
++
++impl IdentityRules {
++    /// Compile `class -> regex` rules, skipping invalid patterns with a warning.
++    pub fn new(patterns: &HashMap<String, String>) -> Self {
++        let rules = patterns
++            .iter()
++            .filter_map(|(class, pattern)| match Regex::new(pattern) {
++                Ok(regex) => Some((class.clone(), regex)),
++                Err(e) => {
++                    tracing::warn!("invalid identity pattern for '{class}': {e}");
++                    None
++                }
++            })
++            .collect();
++        Self { rules }
++    }
++
++    pub fn is_empty(&self) -> bool {
++        self.rules.is_empty()
++    }
++
++    /// The identity token for a window: the first capture group if the regex
++    /// has one, otherwise the whole match. Empty tokens count as absent.
++    pub fn extract(&self, class: &str, title: &str) -> Option<String> {
++        let captures = self.rules.get(class)?.captures(title)?;
++        let token = captures.get(1).or_else(|| captures.get(0))?.as_str();
++        (!token.is_empty()).then(|| token.to_string())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn rules(pairs: &[(&str, &str)]) -> IdentityRules {
++        IdentityRules::new(
++            &pairs
++                .iter()
++                .map(|(c, p)| ((*c).to_string(), (*p).to_string()))
++                .collect(),
++        )
++    }
++
++    #[test]
++    fn extracts_first_capture_group() {
++        let r = rules(&[("firefox", r"^\[(\w+)\] ")]);
++        assert_eq!(
++            r.extract("firefox", "[main] Inbox — Mozilla Firefox")
++                .as_deref(),
++            Some("main")
++        );
++    }
++
++    #[test]
++    fn falls_back_to_whole_match_without_group() {
++        let r = rules(&[("firefox", r"^\u{2063}[\u{200b}\u{200c}]+\u{2063}")]);
++        let title = "\u{2063}\u{200c}\u{200b}\u{2063}Home — Mozilla Firefox";
++        assert_eq!(
++            r.extract("firefox", title).as_deref(),
++            Some("\u{2063}\u{200c}\u{200b}\u{2063}")
++        );
++    }
++
++    #[test]
++    fn no_rule_no_match_or_empty_token_yields_none() {
++        let r = rules(&[("firefox", r"^\[(\w*)\]")]);
++        assert_eq!(r.extract("foot", "[main] ~"), None);
++        assert_eq!(r.extract("firefox", "Inbox"), None);
++        assert_eq!(r.extract("firefox", "[] Inbox"), None);
++    }
++
++    #[test]
++    fn invalid_pattern_is_skipped() {
++        let r = rules(&[("firefox", "(")]);
++        assert!(r.is_empty());
++    }
++}
++
++#[cfg(test)]
++mod serialization_tests {
++    use crate::models::{SessionFile, WindowEntry};
++
++    #[test]
++    fn invisible_identity_survives_session_toml_round_trip() {
++        let token = "\u{2063}\u{200c}\u{200b}\u{2063}".to_string();
++        let mut session = SessionFile::default();
++        session.windows.push(WindowEntry {
++            app_id: "firefox".to_string(),
++            launch_cmd: "firefox".to_string(),
++            workspace: "4".to_string(),
++            monitor: None,
++            floating: false,
++            fullscreen: false,
++            position: None,
++            size: None,
++            cwd: None,
++            profile: None,
++            identity: Some(token.clone()),
++        });
++        let text = toml::to_string_pretty(&session).unwrap();
++        let parsed: SessionFile = toml::from_str(&text).unwrap();
++        assert_eq!(parsed.windows[0].identity, Some(token));
++        let legacy: SessionFile =
++            toml::from_str("[session]\nname = \"last\"\ntimestamp = 0\n\n[[window]]\napp_id = \"foot\"\nlaunch_cmd = \"foot\"\nworkspace = \"1\"\n").unwrap();
++        assert_eq!(legacy.windows[0].identity, None);
++    }
++}
+diff --git a/src/core/layout/dwindle.rs b/src/core/layout/dwindle.rs
+index b230d0a..06572e7 100644
+--- a/src/core/layout/dwindle.rs
++++ b/src/core/layout/dwindle.rs
+@@ -406,6 +406,7 @@ mod tests {
+             size: Some((w, h)),
+             cwd: None,
+             profile: None,
++            identity: None,
+         }
+     }
+ 
+diff --git a/src/core/layout/master.rs b/src/core/layout/master.rs
+index 621d59e..676ec89 100644
+--- a/src/core/layout/master.rs
++++ b/src/core/layout/master.rs
+@@ -154,6 +154,7 @@ mod tests {
+             size: Some((w, h)),
+             cwd: None,
+             profile: None,
++            identity: None,
+         }
+     }
+ 
+diff --git a/src/core/layout/mod.rs b/src/core/layout/mod.rs
+index 3a47477..9830372 100644
+--- a/src/core/layout/mod.rs
++++ b/src/core/layout/mod.rs
+@@ -221,6 +221,7 @@ mod tests {
+             size: Some((100, 200)),
+             cwd: None,
+             profile: None,
++            identity: None,
+         };
+         let refs = vec![&a];
+         let r = bounding_rect(&refs).unwrap();
+@@ -248,6 +249,7 @@ mod tests {
+             size: None,
+             cwd: None,
+             profile: None,
++            identity: None,
+         };
+         assert!(bounding_rect(&[&a]).is_none());
+     }
+diff --git a/src/core/mod.rs b/src/core/mod.rs
+index bb1cef5..6363c86 100644
+--- a/src/core/mod.rs
++++ b/src/core/mod.rs
+@@ -1,4 +1,5 @@
+ pub mod daemon;
++pub mod identity;
+ pub mod layout;
+ pub mod restore;
+ pub mod snapshot;
+diff --git a/src/core/restore.rs b/src/core/restore.rs
+index 8c3240a..997cc12 100644
+--- a/src/core/restore.rs
++++ b/src/core/restore.rs
+@@ -5,6 +5,8 @@ use tokio::io::AsyncBufReadExt;
+ use tokio::sync::mpsc;
+ use tokio::task::JoinHandle;
+ 
++use crate::config::RulesConfig;
++use crate::core::identity::IdentityRules;
+ use crate::core::layout::dwindle::{self, DwindlePlan};
+ use crate::core::layout::master::{self, MasterPlan};
+ use crate::core::state::normalize_address;
+@@ -18,6 +20,12 @@ const WINDOW_APPEAR_TIMEOUT: Duration = Duration::from_secs(15);
+ /// after the main restore loop finishes.
+ const LATE_WINDOW_GRACE_PERIOD: Duration = Duration::from_secs(60);
+ 
++/// How long restore waits for identity-bearing windows to expose their
++/// identity in the title before giving up on moving them.
++const IDENTITY_SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
++/// Poll interval while waiting for identity-bearing titles.
++const IDENTITY_POLL_INTERVAL: Duration = Duration::from_millis(500);
++
+ /// How long to wait, after a launched app's first window appears, for a
+ /// second window of the same class to show up (splash-window supersede).
+ const RETILE_GRACE_PERIOD: Duration = Duration::from_millis(800);
+@@ -208,17 +216,41 @@ pub struct RestoreEngine {
+     restore_geometry: bool,
+     restore_layout: bool,
+     window_appear_timeout: Duration,
++    identity: IdentityRules,
++    /// `None` keeps splash superseding for every class.
++    splash_supersede: Option<HashSet<String>>,
++    identity_settle_timeout: Duration,
+ }
+ 
+ impl RestoreEngine {
+-    pub const fn new(restore_geometry: bool, restore_layout: bool) -> Self {
++    pub fn new(restore_geometry: bool, restore_layout: bool) -> Self {
+         Self {
+             restore_geometry,
+             restore_layout,
+             window_appear_timeout: WINDOW_APPEAR_TIMEOUT,
++            identity: IdentityRules::default(),
++            splash_supersede: None,
++            identity_settle_timeout: IDENTITY_SETTLE_TIMEOUT,
+         }
+     }
+ 
++    /// Apply title identity matching and the splash-supersede allowlist.
++    #[must_use]
++    pub fn with_rules(mut self, rules: &RulesConfig) -> Self {
++        self.identity = IdentityRules::new(&rules.identity);
++        self.splash_supersede = rules
++            .splash_supersede
++            .as_ref()
++            .map(|classes| classes.iter().cloned().collect());
++        self
++    }
++
++    fn may_supersede_splash(&self, class: &str) -> bool {
++        self.splash_supersede
++            .as_ref()
++            .is_none_or(|classes| classes.contains(class))
++    }
++
+     /// Shorten the window-appear timeout so tests can exercise the
+     /// timeout-recheck path without a real 15s wait.
+     #[cfg(test)]
+@@ -297,6 +329,8 @@ impl RestoreEngine {
+             .await?;
+         }
+ 
++        self.reconcile_identities(session, ctl).await;
++
+         if had_focus_on_activate {
+             drop(ctl.keyword("misc:focus_on_activate true").await);
+         }
+@@ -339,6 +373,72 @@ impl RestoreEngine {
+         Ok((report, watcher_handle))
+     }
+ 
++    /// Move each live window whose title identity matches a saved entry to
++    /// that entry's workspace. Same-class windows otherwise land in arrival
++    /// order, which is arbitrary when one launch opens several of them.
++    /// Polls until every saved identity was seen or the timeout passes; the
++    /// identity may only appear in the title shortly after the window maps.
++    async fn reconcile_identities(&self, session: &SessionFile, ctl: &HyprCtl) {
++        if self.identity.is_empty() {
++            return;
++        }
++        let mut targets: HashMap<(&str, &str), &str> = HashMap::new();
++        for entry in &session.windows {
++            if let Some(identity) = entry.identity.as_deref() {
++                targets
++                    .entry((entry.app_id.as_str(), identity))
++                    .or_insert(entry.workspace.as_str());
++            }
++        }
++        if targets.is_empty() {
++            return;
++        }
++
++        let deadline = tokio::time::Instant::now() + self.identity_settle_timeout;
++        let mut seen: HashSet<(String, String)> = HashSet::new();
++        loop {
++            if let Ok(clients) = ctl.get_clients().await {
++                for client in clients {
++                    let Some(identity) = self.identity.extract(&client.class, &client.title) else {
++                        continue;
++                    };
++                    let Some(&workspace) = targets.get(&(client.class.as_str(), identity.as_str()))
++                    else {
++                        continue;
++                    };
++                    if !seen.insert((client.class.clone(), identity)) {
++                        continue;
++                    }
++                    if client.workspace.name != workspace {
++                        let addr = normalize_address(&client.address);
++                        tracing::info!(
++                            "identity: moving {} 0x{addr} from workspace {} to {workspace}",
++                            client.class,
++                            client.workspace.name
++                        );
++                        drop(
++                            ctl.dispatch(&format!(
++                                "movetoworkspacesilent {workspace},address:0x{addr}"
++                            ))
++                            .await,
++                        );
++                    }
++                }
++            }
++            if seen.len() == targets.len() || tokio::time::Instant::now() >= deadline {
++                break;
++            }
++            tokio::time::sleep(IDENTITY_POLL_INTERVAL).await;
++        }
++        if seen.len() < targets.len() {
++            tracing::warn!(
++                "identity: {}/{} saved window identities never appeared",
++                targets.len() - seen.len(),
++                targets.len()
++            );
++        }
++    }
++
+     #[allow(clippy::too_many_arguments)]
+     async fn restore_simple(
+         &self,
+@@ -1029,6 +1129,11 @@ impl RestoreEngine {
+         first_addr: &str,
+         class: &str,
+     ) -> String {
++        // Apps that open several real windows from one launch (e.g. a browser
++        // restoring its own session) must not lose one to this heuristic.
++        if !self.may_supersede_splash(class) {
++            return first_addr.to_string();
++        }
+         if let Some(real_addr) = self
+             .wait_for_open_event_within(events, class, RETILE_GRACE_PERIOD)
+             .await
+@@ -2134,6 +2239,7 @@ mod tests {
+             size: None,
+             cwd: cwd.map(String::from),
+             profile: profile.map(String::from),
++            identity: None,
+         }
+     }
+ 
+@@ -2155,6 +2261,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         }
+     }
+ 
+@@ -2170,6 +2277,7 @@ mod tests {
+             size: None,
+             cwd: None,
+             profile: None,
++            identity: None,
+         }
+     }
+ 
+@@ -2790,6 +2898,168 @@ mod tests {
+         s1.abort();
+     }
+ 
++    fn rules_with(identity: &[(&str, &str)], splash: Option<&[&str]>) -> RulesConfig {
++        RulesConfig {
++            identity: identity
++                .iter()
++                .map(|(c, p)| ((*c).to_string(), (*p).to_string()))
++                .collect(),
++            splash_supersede: splash.map(|s| s.iter().map(|c| (*c).to_string()).collect()),
++            ..RulesConfig::default()
++        }
++    }
++
++    /// A class outside the splash allowlist keeps its first window even when
++    /// a second one of the same class opens within the grace period.
++    #[tokio::test]
++    async fn splash_allowlist_keeps_multi_window_class() {
++        let dir = tempfile::tempdir().unwrap();
++        let sock1 = dir.path().join("s1.sock");
++        let sock2 = dir.path().join("s2.sock");
++
++        let (mock1, log) = RecordingSocket1::new(&sock1);
++        let s1 = tokio::spawn(mock1.serve());
++
++        let ctl = HyprCtl::new(HyprSocketPaths::new(sock1, sock2));
++        let engine =
++            RestoreEngine::new(true, true).with_rules(&rules_with(&[], Some(&["discord"])));
++        let (tx, mut rx) = mpsc::channel::<HyprEvent>(8);
++        tx.send(HyprEvent::OpenWindow {
++            address: "bbb111".to_string(),
++            workspace: "4".to_string(),
++            class: "firefox".to_string(),
++        })
++        .await
++        .unwrap();
++
++        let result = engine
++            .retile_superseding_window(&ctl, &mut rx, "aaa000", "firefox", "4", None)
++            .await;
++
++        assert_eq!(result, "aaa000");
++        let commands = log.lock().await;
++        assert!(
++            !commands.iter().any(|c| c.contains("closewindow")),
++            "firefox is not splash-superseded, got: {commands:?}"
++        );
++        drop(commands);
++        assert!(engine.may_supersede_splash("discord"));
++        assert!(
++            !RestoreEngine::new(true, true)
++                .with_rules(&rules_with(&[], Some(&[])))
++                .may_supersede_splash("discord")
++        );
++        assert!(RestoreEngine::new(true, true).may_supersede_splash("anything"));
++
++        s1.abort();
++    }
++
++    fn titled_client(address: &str, class: &str, title: &str, workspace: &str) -> String {
++        format!(
++            r#"{{"address":"{address}","class":"{class}","title":"{title}","pid":1,
++            "workspace":{{"id":1,"name":"{workspace}"}},"monitor":0,
++            "at":[0,0],"size":[800,600],"floating":false,"fullscreen":0}}"#
++        )
++    }
++
++    /// Same-class windows that arrived in the wrong order are moved to the
++    /// workspace saved for their identity; matching windows stay put.
++    #[tokio::test]
++    async fn reconcile_identities_moves_windows_by_title_identity() {
++        let dir = tempfile::tempdir().unwrap();
++        let sock1 = dir.path().join("s1.sock");
++        let sock2 = dir.path().join("s2.sock");
++
++        let clients = format!(
++            "[{},{},{},{}]",
++            titled_client("0xa1", "firefox", "[w2] News", "4"),
++            titled_client("0xa2", "firefox", "[w1] Mail", "6"),
++            titled_client("0xa3", "firefox", "[w3] Docs", "12"),
++            titled_client("0xa4", "foot", "[w1] shell", "4"),
++        );
++        let (mock1, log, _clients) = RecordingSocket1::with_clients(&sock1, clients);
++        let s1 = tokio::spawn(mock1.serve());
++
++        let ctl = HyprCtl::new(HyprSocketPaths::new(sock1, sock2));
++        let engine = RestoreEngine::new(true, false)
++            .with_rules(&rules_with(&[("firefox", r"^\[(\w+)\] ")], None));
++
++        let mut session = SessionFile::default();
++        for (workspace, identity) in [("4", "w1"), ("6", "w2"), ("12", "w3")] {
++            let mut entry = entry_with_position("firefox", workspace, (0, 0));
++            entry.identity = Some(identity.to_string());
++            session.windows.push(entry);
++        }
++
++        engine.reconcile_identities(&session, &ctl).await;
++
++        let commands = log.lock().await;
++        let moves: Vec<&String> = commands
++            .iter()
++            .filter(|c| c.contains("movetoworkspacesilent"))
++            .collect();
++        assert_eq!(
++            moves.len(),
++            2,
++            "expected exactly two moves, got: {commands:?}"
++        );
++        assert!(
++            moves
++                .iter()
++                .any(|c| c.contains("movetoworkspacesilent 6,address:0xa1"))
++        );
++        assert!(
++            moves
++                .iter()
++                .any(|c| c.contains("movetoworkspacesilent 4,address:0xa2"))
++        );
++        drop(commands);
++
++        s1.abort();
++    }
++
++    /// Identities that never show up stop the wait at the timeout instead of
++    /// blocking restore; sessions without identities skip the pass entirely.
++    #[tokio::test]
++    async fn reconcile_identities_times_out_and_skips_without_identities() {
++        let dir = tempfile::tempdir().unwrap();
++        let sock1 = dir.path().join("s1.sock");
++        let sock2 = dir.path().join("s2.sock");
++
++        let clients = format!("[{}]", titled_client("0xa1", "firefox", "Mail", "4"));
++        let (mock1, log, _clients) = RecordingSocket1::with_clients(&sock1, clients);
++        let s1 = tokio::spawn(mock1.serve());
++
++        let ctl = HyprCtl::new(HyprSocketPaths::new(sock1, sock2));
++        let mut engine = RestoreEngine::new(true, false)
++            .with_rules(&rules_with(&[("firefox", r"^\[(\w+)\] ")], None));
++        engine.identity_settle_timeout = Duration::from_millis(50);
++
++        let mut session = SessionFile::default();
++        session
++            .windows
++            .push(entry_with_position("firefox", "4", (0, 0)));
++        engine.reconcile_identities(&session, &ctl).await;
++        assert!(
++            log.lock().await.is_empty(),
++            "no identities saved: no queries"
++        );
++
++        session.windows[0].identity = Some("w1".to_string());
++        let started = std::time::Instant::now();
++        engine.reconcile_identities(&session, &ctl).await;
++        assert!(started.elapsed() < Duration::from_secs(5));
++        assert!(
++            !log.lock()
++                .await
++                .iter()
++                .any(|c| c.contains("movetoworkspacesilent")),
++            "nothing to move without a matching identity"
++        );
++
++        s1.abort();
++    }
++
+     /// The master-layout path has no BSP placement primitives, so it can't
+     /// reuse `retile_superseding_window` directly — but it must still catch
+     /// a transient splash window (the exact Discord scenario 314255e fixed
+diff --git a/src/core/snapshot.rs b/src/core/snapshot.rs
+index 94e6048..25a5777 100644
+--- a/src/core/snapshot.rs
++++ b/src/core/snapshot.rs
+@@ -66,6 +66,7 @@ fn window_to_entry(w: &TrackedWindow, cwd: Option<String>) -> WindowEntry {
+         size: Some(w.size),
+         cwd,
+         profile: w.profile.clone(),
++        identity: w.identity.clone(),
+     }
+ }
+ 
+@@ -228,6 +229,7 @@ mod tests {
+                 fullscreen: false,
+                 pid: 0,
+                 profile: None,
++                identity: None,
+             });
+         }
+ 
+@@ -294,6 +296,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: Some("-P work".to_string()),
++            identity: None,
+         });
+         state.add(TrackedWindow {
+             address: "0xb".to_string(),
+@@ -307,6 +310,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: Some("-P personal".to_string()),
++            identity: None,
+         });
+         state.add(TrackedWindow {
+             address: "0xc".to_string(),
+@@ -320,6 +324,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: Some("-P work".to_string()),
++            identity: None,
+         });
+ 
+         engine.save(&state, "profiles").unwrap();
+@@ -357,6 +362,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: Some("-no-remote -P dev".to_string()),
++            identity: None,
+         });
+         state.add(TrackedWindow {
+             address: "0xb".to_string(),
+@@ -370,6 +376,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: Some("--profile-directory=Profile 1".to_string()),
++            identity: None,
+         });
+         state.add(TrackedWindow {
+             address: "0xc".to_string(),
+@@ -383,6 +390,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+ 
+         engine.save(&state, "profile-rt").unwrap();
+@@ -446,6 +454,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+ 
+         engine.save(&state, "empty").unwrap();
+diff --git a/src/core/state.rs b/src/core/state.rs
+index 38e95a6..9636889 100644
+--- a/src/core/state.rs
++++ b/src/core/state.rs
+@@ -3,12 +3,14 @@ use std::collections::HashMap;
+ use regex::Regex;
+ 
+ use crate::config::Config;
++use crate::core::identity::IdentityRules;
+ use crate::models::{HyprClient, TrackedWindow};
+ 
+ pub struct StateManager {
+     windows: HashMap<String, TrackedWindow>,
+     exclude_patterns: Vec<Regex>,
+     include_patterns: Vec<Regex>,
++    identity: IdentityRules,
+ }
+ 
+ pub fn normalize_address(addr: &str) -> String {
+@@ -47,6 +49,7 @@ impl StateManager {
+             windows: HashMap::new(),
+             exclude_patterns,
+             include_patterns,
++            identity: IdentityRules::new(&config.rules.identity),
+         }
+     }
+ 
+@@ -142,6 +145,7 @@ impl StateManager {
+             window.fullscreen = client.fullscreen_mode > 0;
+             window.workspace.clone_from(&client.workspace.name);
+             window.monitor.clone_from(monitor_name);
++            window.identity = self.identity.extract(&window.app_id, &client.title);
+             updated += 1;
+         }
+         tracing::debug!(
+@@ -179,6 +183,7 @@ mod tests {
+             rules: RulesConfig {
+                 exclude: exclude.into_iter().map(String::from).collect(),
+                 include: include.into_iter().map(String::from).collect(),
++                ..RulesConfig::default()
+             },
+             overrides: HashMap::new(),
+             experimental: crate::config::ExperimentalConfig::default(),
+@@ -198,6 +203,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         }
+     }
+ 
+@@ -385,6 +391,7 @@ mod tests {
+         HyprClient {
+             address: address.to_string(),
+             class: "firefox".to_string(),
++            title: "[w1] Mail".to_string(),
+             pid: 123,
+             workspace: HyprWorkspace {
+                 name: workspace.to_string(),
+@@ -443,3 +450,60 @@ mod tests {
+         assert_eq!(windows[0].monitor, "DP-1");
+     }
+ }
++
++#[cfg(test)]
++mod identity_tests {
++    use super::*;
++    use crate::models::HyprWorkspace;
++
++    #[test]
++    fn refresh_geometry_records_title_identity_only_for_configured_classes() {
++        let mut config = Config::default();
++        config
++            .rules
++            .identity
++            .insert("firefox".to_string(), r"^\[(\w+)\] ".to_string());
++        let mut state = StateManager::new(&config);
++        for (address, class) in [("0xa", "firefox"), ("0xb", "foot")] {
++            state.add(TrackedWindow {
++                address: address.to_string(),
++                app_id: class.to_string(),
++                launch_cmd: class.to_string(),
++                workspace: "1".to_string(),
++                monitor: String::new(),
++                position: (0, 0),
++                size: (0, 0),
++                floating: false,
++                fullscreen: false,
++                pid: 1,
++                profile: None,
++                identity: None,
++            });
++        }
++        let clients: Vec<HyprClient> = [("0xa", "firefox"), ("0xb", "foot")]
++            .into_iter()
++            .map(|(address, class)| HyprClient {
++                address: address.to_string(),
++                class: class.to_string(),
++                title: "[w1] title".to_string(),
++                pid: 1,
++                workspace: HyprWorkspace {
++                    name: "2".to_string(),
++                },
++                monitor: 0,
++                at: (0, 0),
++                size: (10, 10),
++                floating: false,
++                fullscreen_mode: 0,
++            })
++            .collect();
++        let monitor_map: HashMap<i64, String> = std::iter::once((0, "DP-1".to_string())).collect();
++
++        state.refresh_geometry(&clients, &monitor_map);
++
++        for window in state.windows() {
++            let expected = (window.app_id == "firefox").then(|| "w1".to_string());
++            assert_eq!(window.identity, expected, "{}", window.app_id);
++        }
++    }
++}
+diff --git a/src/main.rs b/src/main.rs
+index 98f0344..3506c4e 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -157,6 +157,7 @@ async fn cmd_save(cfg: &config::Config, name: Option<&str>) -> Result<()> {
+             fullscreen: c.fullscreen_mode > 0,
+             pid: c.pid,
+             profile,
++            identity: None,
+         });
+     }
+ 
+@@ -179,7 +180,8 @@ async fn cmd_restore(cfg: &config::Config, name: Option<&str>) -> Result<()> {
+ 
+     let session = snapshot.load(name)?;
+     let engine =
+-        core::restore::RestoreEngine::new(cfg.general.restore_geometry, cfg.general.restore_layout);
++        core::restore::RestoreEngine::new(cfg.general.restore_geometry, cfg.general.restore_layout)
++            .with_rules(&cfg.rules);
+     // No live-window inventory here: this is a one-shot manual restore with
+     // no daemon-tracked state, unlike the daemon's restore-on-start path.
+     let (report, watcher) = engine.restore(&session, &ctl, Vec::new()).await?;
+diff --git a/src/models.rs b/src/models.rs
+index fcd8f3c..31afffa 100644
+--- a/src/models.rs
++++ b/src/models.rs
+@@ -19,6 +19,9 @@ pub struct TrackedWindow {
+     pub pid: i64,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub profile: Option<String>,
++    /// Stable identity token extracted from the window title by `[rules.identity]`.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub identity: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+@@ -53,6 +56,9 @@ pub struct WindowEntry {
+     pub cwd: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub profile: Option<String>,
++    /// Stable identity token extracted from the window title by `[rules.identity]`.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub identity: Option<String>,
+ }
+ 
+ /// Raw client data from `hyprctl clients -j`.
+@@ -60,6 +66,8 @@ pub struct WindowEntry {
+ pub struct HyprClient {
+     pub address: String,
+     pub class: String,
++    #[serde(default)]
++    pub title: String,
+     pub pid: i64,
+     pub workspace: HyprWorkspace,
+     #[serde(default)]
+@@ -140,6 +148,7 @@ mod tests {
+                     size: None,
+                     cwd: None,
+                     profile: None,
++                    identity: None,
+                 },
+                 WindowEntry {
+                     app_id: "nautilus".to_string(),
+@@ -152,6 +161,7 @@ mod tests {
+                     size: Some((900, 600)),
+                     cwd: None,
+                     profile: None,
++                    identity: None,
+                 },
+             ],
+         };
+@@ -299,6 +309,7 @@ workspace = "1"
+             fullscreen: false,
+             pid: 12345,
+             profile: None,
++            identity: None,
+         };
+ 
+         let json = serde_json::to_string(&window).unwrap();
+diff --git a/src/tests/simulation.rs b/src/tests/simulation.rs
+index 7e18e4b..1dd051b 100644
+--- a/src/tests/simulation.rs
++++ b/src/tests/simulation.rs
+@@ -96,6 +96,7 @@ mod tests {
+                 fullscreen: client.fullscreen_mode > 0,
+                 pid: client.pid,
+                 profile: None,
++                identity: None,
+             });
+         }
+ 
+@@ -200,6 +201,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+         state.add(TrackedWindow {
+             address: "0xbbb".to_string(),
+@@ -213,6 +215,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+         assert_eq!(state.window_count(), 2);
+ 
+@@ -229,6 +232,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+         assert_eq!(state.window_count(), 3);
+ 
+@@ -282,6 +286,7 @@ mod tests {
+                 fullscreen: false,
+                 pid: 0,
+                 profile: None,
++                identity: None,
+             });
+         }
+         assert_eq!(state.window_count(), 3);
+@@ -323,6 +328,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+ 
+         let session_dir = tempfile::tempdir().unwrap();
+@@ -343,6 +349,7 @@ mod tests {
+             fullscreen: false,
+             pid: 0,
+             profile: None,
++            identity: None,
+         });
+         snapshot.save(&state, "gaming").unwrap();
+ 
