@@ -5,7 +5,7 @@
 - **Routine AI cost: zero.** Updates from an installed baseline use Nix, Git and deterministic controller checks. They do not invoke the AI reviewer, scan every upstream source with an LLM, or require approval. Explicit agent deployments use the installed protected diff-based reviewer; human Phoenix commands retain terminal sudo authentication.
 - **Distribution trust:** Stable NixOS and tested `nixos-unstable` channels supply package maintenance. Known-vulnerability evaluation remains enabled. This is neither a comprehensive CVE scanner nor a malware detector; no custom quarantine/security fast lane is maintained.
 - **Fresh applications:** Firefox and everyday Codex CLI use unstable because they are deeply and frequently used. Community desktop follows checked stable publisher releases. Shared unstable also supplies compatible desktop dependencies; it can change more than these two applications. Explanations live in `config/updates.json` and package declarations.
-- **Control plane:** The protected reviewer CLI is Nixpkgs `claude-code` via `agent/reviewer-claude.nix`; routine Nixpkgs updates move it as ordinary toolchain identity.
+- **Control plane:** The protected reviewer CLI has its own deliberate pin (exact release binary and hash) in `agent/reviewer-claude.nix`; routine and everyday CLI updates do not change it. Updating the pin needs a reviewed handover.
 - **Release lifecycle:** Supported-release upgrades remain deliberate. Following the same stable branch indefinitely does not extend its support lifetime. Keep rollback generations.
 
 ## Scheduling and Git

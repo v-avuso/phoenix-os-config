@@ -168,8 +168,8 @@ services.phoenixDeployment.securityReview = {
 };
 ```
 
-The reviewer runs `claude -p` (Claude Code from publisher Nixpkgs, see
-`reviewer-claude.nix`) on the operator's **subscription** login, never API credits:
+The reviewer runs `claude -p` (a deliberately pinned Claude Code release binary,
+see `reviewer-claude.nix`; routine updates never replace it) on the operator's **subscription** login, never API credits:
 bubblewrap `--clearenv` drops `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`, `--bare`
 is never used (it requires an API key), and `CLAUDE_CONFIG_DIR` is the protected
 reviewer home holding `.credentials.json`. Tools, MCP, settings, hooks, slash
@@ -179,8 +179,8 @@ draws on the plan's limits; `--max-budget-usd` is a client-side estimate stop.
 Sign in once with `phoenix-review-login` (interactive `claude auth login
 --claudeai`) then `phoenix-deploy-bootstrap` moves the credentials into the
 protected home. A missing/expired login, limit hit or any failure fails closed;
-the authenticated Polkit override stays the manual approval path. Routine
-Nixpkgs updates may update the CLI as ordinary toolchain identity.
+the authenticated Polkit override stays the manual approval path. Updating
+the pin requires a reviewed security-policy handover.
 Advisory lookup (`lookup.enable`, default on): when a denial flags new packages
 or sources, the reviewer may list up to three exact names. One extra run then
 gets only those names, read-only WebSearch and WebFetch limited by permission
@@ -290,7 +290,7 @@ Read-only native inspection confirmed the following installed binding:
 | Protected record | `/var/lib/phoenix-deploy/security-review/6b647c6099bedcfebc4073046b871e9cd10195ab30f938c976e3ab0036b84cd4.approved.json` |
 | Installed policy/execution digest | `1363552c463b55016da001d659a8849f2ce610dd3c7ee38602fa70d0d44b1b54` |
 | Record creation | `2026-10-24T07:37:00.954215Z` (09:37 CEST) |
-| Reviewer configuration | Isolated Claude Code adapter (Nixpkgs `claude-code`), requested model `claude-sonnet-5-5`, effort `medium`; not a signed attestation of the provider's model version |
+| Reviewer configuration | Isolated Claude Code adapter (pinned CLI 2.1.331), requested model `claude-sonnet-5-5`, effort `medium`; not a signed attestation of the provider's model version |
 
 The controller journal records normal review of a **20,222-byte diff** at 09:36:40,
 approval at 09:37:00 and successful protected switch at 09:37:06 CEST, without
@@ -439,7 +439,7 @@ The reviewed immutable public JSON configuration has exactly these fields:
 
 ```json
 {
-  "claude": "/nix/store/PINNED-claude-code-VERSION/bin/claude",
+  "claude": "/nix/store/PINNED-claude-code-reviewer-2.1.331/bin/claude",
   "bwrap": "/nix/store/PINNED-bubblewrap/bin/bwrap",
   "caBundle": "/nix/store/PINNED-cacert/etc/ssl/certs/ca-bundle.crt",
   "reviewHome": "/var/lib/phoenix-deploy-review",
@@ -450,7 +450,7 @@ The reviewed immutable public JSON configuration has exactly these fields:
 }
 ```
 
-Resolve `claude` from the locked package set's `callPackage ./reviewer-claude.nix { inherit (pkgs) path; }`;
+Resolve `claude` from the locked package set's `callPackage ./reviewer-claude.nix {}`;
 do not select another cached package solely by version. The operator authenticates
 one concrete immutable command using the supported native Polkit dialog:
 

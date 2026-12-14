@@ -7,7 +7,7 @@ let
     modules = [ { services.phoenixDeployment.securityReview.enable = true; } ];
   }).config;
   parts = lib.splitString " " on.systemd.services.phoenix-deploy.serviceConfig.ExecStart;
-  reviewer = pkgs.callPackage ../reviewer-claude.nix { inherit (pkgs) path; };
+  reviewer = pkgs.callPackage ../reviewer-claude.nix { };
   gate = mode: executable: pkgs.writeShellScript "review-trial-${mode}" ''
     exec ${pkgs.python3}/bin/python3 -I ${./review-call-gate.py} ${mode} ${executable} "$@"
   '';

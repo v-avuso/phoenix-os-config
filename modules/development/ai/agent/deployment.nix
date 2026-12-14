@@ -88,8 +88,9 @@ let
   disruptionOverrideCommand = lib.optionals cfg.disruptionGuard.enable [
     "/run/wrappers/bin/pkexec" "--disable-internal-agent" (toString disruptionOverride)
   ];
-  # Protected reviewer CLI from publisher Nixpkgs; see reviewer-claude.nix.
-  reviewerPackage = pkgs.callPackage ./reviewer-claude.nix { inherit (pkgs) path; };
+  # The privileged reviewer is a separate, deliberately pinned control-plane
+  # dependency (see reviewer-claude.nix); routine updates must not replace it.
+  reviewerPackage = pkgs.callPackage ./reviewer-claude.nix { };
   reviewConfig = pkgs.writeText "phoenix-review.json" (
     builtins.toJSON {
       repo = user.repoDirectory;
@@ -189,7 +190,7 @@ let
           defaultTarget = target;
           script = builtins.readFile ${../../../../commands/phoenix-target};
         };
-        reviewer = pkgs.callPackage ${./reviewer-claude.nix} { path = nixpkgs; };
+        reviewer = pkgs.callPackage ${./reviewer-claude.nix} {};
       };
     }
   '';

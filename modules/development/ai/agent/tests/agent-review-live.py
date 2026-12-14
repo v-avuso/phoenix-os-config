@@ -29,7 +29,7 @@ def configuration(path):
         raise ValueError('fixed reviewer identity/model required')
     for key in ('claude', 'bwrap', 'caBundle'):
         config[key] = immutable_file(config[key])
-    if not re.fullmatch(r'/nix/store/[a-z0-9]{32}-claude-code-[0-9.]+/bin/claude', config['claude']):
+    if not re.fullmatch(r'/nix/store/[a-z0-9]{32}-claude-code-reviewer-2\.1\.331/bin/claude', config['claude']):
         raise ValueError('packaged reviewer CLI required')
     if Path(config['bwrap']).name != 'bwrap':
         raise ValueError('bubblewrap executable required')

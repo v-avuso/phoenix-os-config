@@ -30,7 +30,8 @@ authority. See the [module README](README.md) for active integrations and
   runtime source/closure and a final locked recheck; it is never per-generation
   automatic approval. See [security review usage](security-review.md).
 - The reviewer is Claude Code `claude -p` on the operator's subscription login
-  (Codex removed, no fallback). Never use `--bare` or pass API-key variables:
+  (Codex removed, no fallback), from a deliberately pinned release binary;
+  routine updates must never replace the reviewer executable. Never use `--bare` or pass API-key variables:
   both bill API credits. Keep tools/MCP/settings off and keep the hard caps
   (turns, estimated budget, timeout, 256 KiB input) so a malfunction cannot
   drain usage. Policy: trust routine Nixpkgs bumps; deny new packages and
