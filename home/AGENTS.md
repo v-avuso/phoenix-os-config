@@ -10,3 +10,6 @@
   an interface. Phoenix uses Lua Hyprland: launch a fixed executable with
   `hyprctl eval 'hl.exec_cmd("/absolute/executable")'`; legacy `dispatch exec`
   may be rejected. Match the session startup API without restarting the desktop.
+  Check the command's exit status and output: a discarded rejection looks like
+  an app failure. For app checks prefer `systemd-run --user --collect` and read
+  its journal; tell the operator before launching anything visible.

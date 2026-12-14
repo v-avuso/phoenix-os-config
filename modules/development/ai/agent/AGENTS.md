@@ -38,6 +38,22 @@ authority. See the [module README](README.md) for active integrations and
   non-vetted sources as "Operator approval needed" for the Polkit override.
   The optional web lookup for flagged names stays advisory text on a denial:
   never give it the diff or let its output influence approval.
+- Converge reviews in one round. The policy prompt should make a denial list
+  every blocking issue, not the first one. Before asking the operator for a
+  handover, override or trust seeding, preview the verdict: run the exact
+  `review-policy.md` prompt over the exact diff in an unprivileged,
+  non-authoritative `claude -p` call, then fix every objection. Write the needed
+  acceptance criteria into `review-policy.md` (for example: official vendor
+  binaries pinned by publisher checksum are acceptable) through its own
+  handover before submitting the change that relies on them. Policy text is
+  security authority, so every edit to it is a handover.
+- Handover routes: **A**, the reviewed administrator transition in
+  [policy transitions](policy-transitions.md), where the installed reviewer must
+  approve; **B**, operator vouching: human `phoenix-switch`, then
+  `phoenix-review-trust-active` (plus `phoenix-review-login` and
+  `phoenix-deploy-bootstrap` when reviewer auth changes). B is human authority,
+  not review. Offer B only after A is denied on a point the operator accepts,
+  and record the route used in `security-review.md`.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost

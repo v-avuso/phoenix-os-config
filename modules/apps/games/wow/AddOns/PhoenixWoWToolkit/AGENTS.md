@@ -32,6 +32,10 @@
 
 - Run `python3 tests/run.py --lua /path/to/lua`; upstream-backed proofs use explicit
   `--opie` / `--comparison-source` arguments and never modify their supplied sources.
+  Fixtures need Lua 5.2 (`load` with env, `_ENV`, `table.pack`) and `lua` is not
+  on PATH: use `$(nix build --no-link --print-out-paths nixpkgs#lua5_2)/bin/lua`.
+  Lua 5.1 fails them, and a 5.2 pass does not prove the client's 5.1 runtime, so
+  keep add-on code 5.1-compatible.
 - Test each feature independently and with the bundle. Preserve Objective Tracker's
   accepted behavior during refactors. Local fakes do not prove combat/taint safety.
 - Tooltip regressions must include Show on an already-visible tooltip, hidden pooled

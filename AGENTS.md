@@ -14,6 +14,10 @@
 - Keep local dependency patch files under `config/update-patches/`. Record why
   each patch exists, where it applies, and the evidence required to retire it
   in the [patch catalog](config/update-patches/README.md).
+- Build- or launch-time edits of files that routine updates replace must anchor
+  on short distinctive code, never line numbers or version/hash pins; apply all
+  or none, stay idempotent, and fail naming version, file and anchor. See the
+  [WoW patcher rule](modules/apps/games/wow/AGENTS.md) for the full checklist.
 - Read applicable nested `AGENTS.md` files before editing their subtrees when
   your harness does not load them automatically. For [WoW add-ons](modules/apps/games/wow/AGENTS.md),
   the [media pipeline](modules/apps/media/AGENTS.md), and
@@ -44,7 +48,9 @@
 - For agents that spawn subagents or threads: one task per thread/subagent;
   never bundle unrelated work. Each task uses its own worktree/branch and merges
   to `main` (fast-forward preferred), sequentially or in parallel; postpone the
-  merge while `main` holds another task's unfinished changes.
+  merge while `main` holds another task's unfinished changes. When tasks pile
+  up, offer parallel worktrees or a sequential queue. Close a thread once its
+  work is merged and documented.
 - Relay the operator's words losslessly compressed, only the relevant parts,
   plus your own conclusions. Keep context lean; refine `AGENTS.md` when the
   gain is significant.
