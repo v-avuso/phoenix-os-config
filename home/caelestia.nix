@@ -52,6 +52,15 @@ let
     ${pkgs.systemd}/bin/systemctl --user stop hypr-persist.service || exit $?
     exec ${pkgs.hyprshutdown}/bin/hyprshutdown --vt 1
   '';
+  # Reboot and power-off otherwise race the compositor: the final save then
+  # cannot query Hyprland and keeps up to one save interval of stale state.
+  # Never block the power action on a failed save.
+  savedPowerAction =
+    action:
+    pkgs.writeShellScript "phoenix-${action}" ''
+      ${pkgs.systemd}/bin/systemctl --user stop hypr-persist.service || true
+      exec ${pkgs.systemd}/bin/systemctl ${action}
+    '';
 
   caelestiaSettings = {
     # Five percentage points per volume scroll step.
@@ -84,6 +93,8 @@ let
       "dispatch"
       "hl.dsp.exec_cmd('${logout}')"
     ];
+    session.commands.reboot = [ "${savedPowerAction "reboot"}" ];
+    session.commands.shutdown = [ "${savedPowerAction "poweroff"}" ];
   };
 
   caelestiaShellBaseline = pkgs.writeText "caelestia-shell-baseline.json" (

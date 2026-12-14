@@ -60,8 +60,9 @@ Hypr-persist on metal keeps private executable session state under
 `~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Restore adopts
 existing windows or relaunches missing apps and rebuilds tiling layouts; splash
 closing is limited to Discord and Firefox windows return to their workspaces by
-[window identity](../home/integrations/firefox-window-identity/README.md). Caelestia's normal logout
-stops its daemon before closing clients so native SIGTERM can save their state.
+[window identity](../home/integrations/firefox-window-identity/README.md). Caelestia's logout,
+reboot and power-off stop its daemon before clients close so native SIGTERM
+saves current state; other paths fall back to the last two-minute save.
 Exact Codex launch overrides preserve Native versus Sandboxed containment;
 other applications use upstream resolution. Reboot fidelity is a prototype
 acceptance check, not process/RAM continuation or a substitute for backups.

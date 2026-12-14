@@ -68,6 +68,12 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
   assert 'hyprshutdown --vt 1' in script
   assert '|| exit $?' in script
   assert script.count('hypr-persist') == 1
+  # Reboot and power-off save while the compositor still answers queries.
+  for name, action in (('reboot', 'reboot'), ('shutdown', 'poweroff')):
+      command = baseline['session']['commands'][name]
+      assert len(command) == 1, command
+      power = pathlib.Path(command[0]).read_text()
+      assert power.index('systemctl --user stop hypr-persist.service || true') < power.index(f'systemctl {action}')
   print('hypr-persist declarations, exclusions, containment and logout ordering passed')
   PY
     touch "$out"
