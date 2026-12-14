@@ -78,6 +78,7 @@ an administrator's direct sudo route.
 | `phoenix-gc` | Keep the 10 newest system generations, then collect unreachable Nix store paths |
 | `phoenix-test` | Build and activate now; leave the next-boot generation unchanged |
 | `phoenix-switch` | Build, activate now, and select the generation for next boot |
+| `phoenix-switch --trust-active` | Switch, show commit and changed files, then on `y` trust the running system for security review with the same sudo authentication |
 | `phoenix-boot` | Build and select the generation for next boot; leave the running system unchanged |
 | `insomnia` | Inhibit sleep until interrupted |
 | `phoenix-logout` | Leave the supported active desktop session |

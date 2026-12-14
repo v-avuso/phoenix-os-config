@@ -6,8 +6,12 @@ usage() {
 Usage:
   phoenix-rebuild [--print] [--branch NAME | --worktree PATH] [--task TASK] [--reason PURPOSE] <action> [nixos-rebuild args...]
   phoenix-<action> [--print] [--branch NAME | --worktree PATH] [--task TASK] [--reason PURPOSE] [nixos-rebuild args...]
+  phoenix-switch --trust-active [--branch NAME | --worktree PATH] [nixos-rebuild args...]
 
 Test/switch/boot run nixos-rebuild --sudo with its terminal authentication/output.
+--trust-active (switch only) then shows the switched commit and changed files and,
+after a y answer, trusts the running system for security review with the same
+sudo authentication; the sudo credential is cleared before and after.
 Optional --reason/--task are accepted for compatibility, not broker audit context.
 Agents must use ai-broker for authenticated immutable deployment and reservations.
 All actions forward nixos-rebuild arguments.
@@ -17,6 +21,7 @@ EOF
 }
 
 print_only=false
+trust_active=false
 selector=()
 reason_supplied=false
 authorization_context=false
@@ -28,6 +33,7 @@ if [ "$#" -eq 0 ]; then usage; exit 0; fi
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --print) print_only=true; shift ;;
+    --trust-active) trust_active=true; shift ;;
     --authorization-context)
       if [ "$authorization_context" = true ]; then exit 2; fi
       authorization_context=true; shift ;;
@@ -70,6 +76,15 @@ case "$action" in
     exit 2
     ;;
 esac
+
+if [ "$trust_active" = true ]; then
+  if [ "$action" != switch ]; then
+    printf 'phoenix-rebuild: --trust-active applies only to switch\n' >&2; exit 2
+  fi
+  if ! command -v phoenix-review-trust-active >/dev/null; then
+    printf 'phoenix-rebuild: --trust-active needs security review enabled on this system\n' >&2; exit 2
+  fi
+fi
 
 repo_root="${PHOENIX_REPO_ROOT:-}"
 if [ -z "$repo_root" ] || [ ! -f "$repo_root/flake.nix" ]; then
@@ -131,4 +146,47 @@ case "$action" in
     ;;
 esac
 
-exec "${cmd[@]}"
+if [ "$trust_active" != true ]; then
+  exec "${cmd[@]}"
+fi
+
+# One authentication for switch + trust: forget older sudo credentials now,
+# so the trust step can only reuse the one this switch asks for, and forget
+# that one on every exit path.
+marker=/run/current-system/etc/phoenix-agent/activated-source
+before="$(readlink -f "$marker" 2>/dev/null || true)"
+sudo -k
+trap 'sudo -k' EXIT
+"${cmd[@]}"
+after="$(readlink -f "$marker")"
+
+commit="$(git -C "$repo_root" log -1 --format='%h %s' 2>/dev/null || printf 'unknown')"
+if [ -n "$(git -C "$repo_root" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+  commit+=" (plus uncommitted changes)"
+fi
+printf '\nTrust the running system for security review (no model review)?\n'
+printf '  Commit: %s\n  Source: %s\n' "$commit" "$after"
+if [ -n "$before" ] && [ "$before" != "$after" ]; then
+  changed=()
+  while IFS=$'\t' read -r status path; do
+    path="${path#"$after/"}"
+    changed+=("$status ${path#"$before/"}")
+  done < <(git diff --no-index --name-status --no-renames "$before" "$after" || true)
+  printf '  Changed since the previously running system (%d files):\n' "${#changed[@]}"
+  if [ "${#changed[@]}" -gt 0 ]; then printf '    %s\n' "${changed[@]:0:20}"; fi
+  if [ "${#changed[@]}" -gt 20 ]; then printf '    ... and %d more\n' "$((${#changed[@]} - 20))"; fi
+else
+  printf '  Source unchanged by this switch.\n'
+fi
+printf '  This also trusts any earlier unreviewed changes in the running system.\n'
+answer=""
+read -r -p 'Trust it? [y/N] ' answer </dev/tty || true
+case "$answer" in
+  y|Y|yes|YES) ;;
+  *) printf 'Not trusted; the switch stays active.\n'; exit 0 ;;
+esac
+if ! phoenix-review-trust-active --cached-sudo; then
+  printf 'phoenix-switch: trust failed (an expired sudo credential is not renewed here);\n' >&2
+  printf 'run phoenix-review-trust-active to trust with a fresh Polkit authentication.\n' >&2
+  exit 1
+fi

@@ -255,6 +255,76 @@ print('cwd/common-metadata/edit/profile-isolation passed')
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(self.record.exists())
 
+    def trust_fixture(self, answer):
+        """Run switch --trust-active with stub sudo/trust and a pty for the y/N answer."""
+        import pty, termios, fcntl
+        log = self.base / "trust.log"
+        for name in ("sudo", "phoenix-review-trust-active"):
+            stub = self.bin / name
+            stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "{name} $*" >> "{log}"\n')
+            stub.chmod(0o755)
+        # Each "activation" flips the marker to the new source; display only.
+        before, after = self.base / "store/old-source", self.base / "store/new-source"
+        for root, text in ((before, "old"), (after, "new")):
+            (root / "sub").mkdir(parents=True)
+            (root / "sub/changed.nix").write_text(text)
+            (root / "same.nix").write_text("same")
+        (before / "removed.nix").write_text("gone")
+        (after / "added file.nix").write_text("new")
+        marker = self.base / "activated-source"
+        marker.symlink_to(before)
+        rebuild = self.bin / "nixos-rebuild"
+        rebuild.write_text(f'#!/bin/sh\nprintf "%s\\n" "nixos-rebuild $*" >> "{log}"\nln -sfn "{after}" "{marker}"\n')
+        script = self.base / "phoenix-rebuild"
+        script.write_text((ROOT / "commands/phoenix-rebuild").read_text().replace(
+            "/run/current-system/etc/phoenix-agent/activated-source", str(marker)))
+        primary, secondary = pty.openpty()
+        def controlling_tty():
+            os.setsid()
+            fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+        process = subprocess.Popen(["bash", str(script), "--trust-active", "switch"], env=self.env, cwd=self.base,
+                                   stdin=secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, preexec_fn=controlling_tty)
+        os.close(secondary)
+        os.write(primary, answer.encode() + b"\n")
+        stdout, stderr = process.communicate(timeout=30)
+        os.close(primary)
+        return process.returncode, stdout, stderr, log.read_text().splitlines()
+
+    def test_switch_trust_active_reuses_one_fresh_sudo_after_confirmation(self):
+        code, stdout, stderr, calls = self.trust_fixture("y")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(calls, ["sudo -k", f"nixos-rebuild --sudo switch --flake {self.repo}#metal",
+                                 "phoenix-review-trust-active --cached-sudo", "sudo -k"])
+        self.assertIn("(3 files)", stdout)
+        for name in ("M sub/changed.nix", "D removed.nix", "A added file.nix"):
+            self.assertIn("    " + name + "\n", stdout)
+        self.assertNotIn("same.nix", stdout)
+
+    def test_switch_trust_active_decline_keeps_switch_without_trust(self):
+        for answer in ("", "n", "yes please"):
+            with self.subTest(answer=answer):
+                self.setUp()
+                code, stdout, stderr, calls = self.trust_fixture(answer)
+                self.assertEqual(code, 0, stderr)
+                self.assertIn("Not trusted", stdout)
+                self.assertEqual(calls, ["sudo -k", f"nixos-rebuild --sudo switch --flake {self.repo}#metal", "sudo -k"])
+
+    def test_trust_active_only_for_switch_with_review_enabled(self):
+        stub = self.bin / "phoenix-review-trust-active"
+        stub.write_text("#!/bin/sh\nexit 0\n")
+        stub.chmod(0o755)
+        for action in ("test", "boot", "build"):
+            result = self.run_command("phoenix-rebuild", "--trust-active", action)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("only to switch", result.stderr)
+        stub.unlink()
+        result = subprocess.run([shutil.which("bash"), str(ROOT / "commands/phoenix-rebuild"), "--trust-active", "switch"],
+                                env=self.env | {"PATH": str(self.bin)}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("security review enabled", result.stderr)
+        self.assertFalse(self.record.exists())
+
     def test_hyprland_logout_dispatches_graceful_shutdown(self):
         result = self.run_command("phoenix-logout", env={"HYPRLAND_INSTANCE_SIGNATURE": "fixture"})
         self.assertEqual(result.returncode, 0, result.stderr)

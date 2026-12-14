@@ -76,7 +76,21 @@ let
     if [ "$#" -ne 0 ]; then exit 2; fi
     exec ${pkgs.python3}/bin/python3 -I ${controllerScript} ${deploymentConfig} trust-active
   '';
+  # `phoenix-switch --trust-active` reuses the sudo authentication it just made
+  # fresh (sudo -k before and after). `sudo -n` never prompts: without a cached
+  # credential on this terminal the route fails instead of authenticating.
+  # Agents run with no_new_privs and cannot use sudo; a sudoer is already root.
+  trustActiveSudoHelper = pkgs.writeShellScript "phoenix-security-review-trust-active-sudo" ''
+    if [ "$#" -ne 0 ] || [ "$(${pkgs.coreutils}/bin/id -u)" != 0 ]; then exit 2; fi
+    case "''${SUDO_UID:-}" in ""|*[!0-9]*) exit 2 ;; esac
+    # The controller reads the authenticated caller from PKEXEC_UID and still
+    # requires it to be the operator UID.
+    PKEXEC_UID="$SUDO_UID" exec ${pkgs.python3}/bin/python3 -I ${controllerScript} ${deploymentConfig} trust-active
+  '';
   trustActive = pkgs.writeShellScriptBin "phoenix-review-trust-active" ''
+    if [ "$#" -eq 1 ] && [ "$1" = --cached-sudo ]; then
+      exec /run/wrappers/bin/sudo -n ${trustActiveSudoHelper}
+    fi
     if [ "$#" -ne 0 ]; then exit 2; fi
     echo 'Trusting current active code for security review testing; no model, build or activation.' >&2
     exec /run/wrappers/bin/pkexec --disable-internal-agent ${trustActiveHelper}

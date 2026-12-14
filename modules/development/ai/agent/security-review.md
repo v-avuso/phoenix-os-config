@@ -256,6 +256,25 @@ publishing an exact checkpoint. It performs no model call, build or activation.
 It is explicit seeding, not automatic per-generation approval. Activation alone
 never supplies trusted review context.
 
+`phoenix-switch --trust-active` combines a human switch with this seeding under
+one authentication. It clears cached sudo credentials, runs the normal
+`nixos-rebuild --sudo switch`, prints the checkout commit (marking uncommitted
+changes), the new running source and the files changed since the previously
+running source, and asks `Trust it? [y/N]` on the terminal. Only `y`/`yes`
+runs `phoenix-review-trust-active --cached-sudo`, which calls the same
+controller mode through `sudo -n` (never prompting) with `SUDO_UID` as the
+authenticated caller; the controller still requires the operator UID and
+performs every recheck above. Cached sudo credentials are cleared on exit.
+
+Trade-off: the confirmation reuses the switch's sudo authentication instead of
+a second one. A sudoer is already root, so this grants no new authority; agent
+shells run with `no_new_privs` and cannot use sudo. The file list compares with
+the previously running source, not the last approved checkpoint, so it says that
+earlier unreviewed changes are trusted too. Agent-initiated overrides
+(`phoenix-security-override`) keep a fresh Polkit authentication: no human
+authenticated earlier in that flow, and a click-only desktop dialog could be
+answered by same-UID automation.
+
 Exact source **and closure** reuse skips AI globally across branches. New sources
 still need review. Context chooses the smallest content/mode diff among the
 protected approved same-policy/target checkpoints only. If none exist,

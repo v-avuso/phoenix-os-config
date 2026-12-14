@@ -51,8 +51,9 @@ authority. See the [module README](README.md) for active integrations and
   security authority, so every edit to it is a handover.
 - Handover routes: **A**, the reviewed administrator transition in
   [policy transitions](policy-transitions.md), where the installed reviewer must
-  approve; **B**, operator vouching: human `phoenix-switch`, then
-  `phoenix-review-trust-active` (plus `phoenix-review-login` and
+  approve; **B**, operator vouching: human `phoenix-switch --trust-active`
+  (one sudo authentication, then a terminal y/N on the shown commit and files;
+  separate `phoenix-review-trust-active` asks Polkit again) (plus `phoenix-review-login` and
   `phoenix-deploy-bootstrap` when reviewer auth changes). B is human authority,
   not review. Offer B only after A is denied on a point the operator accepts,
   and record the route used in `security-review.md`.
