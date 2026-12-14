@@ -51,6 +51,8 @@ owner = {
     SetAttribute = function(_, key, value) attributes[key] = value end,
 }
 self, sizeSq = owner, 10000
+-- OPie 8.10.6+ uses hiCH (ring frame) and OPieCC (notifications) instead of owner.
+hiCH, OPieCC = owner, owner
 local function evaluate(_, key, condition)
     if key == "EvaluateCmdOptions" then return condition end
 end

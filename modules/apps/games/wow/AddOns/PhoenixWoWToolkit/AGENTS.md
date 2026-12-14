@@ -12,7 +12,7 @@
 - Forever uses its Camelot TOC; list features there only after checking their client
   compatibility, since Retail feature and Settings APIs may not be available.
 - Prefer native APIs and maintained upstream extension points. OPie is a separately
-  authorized, version-pinned internal adapter; that authorization does not extend
+  authorized, anchor-checked internal adapter; that authorization does not extend
   private hooks to unrelated add-ons. Never copy third-party proprietary code/assets.
 - Keep integrations working across dependency updates when the interfaces they use
   still work. Validate the capabilities and behavior each integration relies on;

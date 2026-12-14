@@ -1,7 +1,8 @@
 # OPie hidden quick actions
 
 In Retail Phoenix WoW Toolkit settings, **Enable hidden quick actions** defaults
-on and is available with the local OPie 8.10.4 or 8.10.5a adapter. In OPie's ring editor,
+on and is available once the local OPie adapter is applied (checked with 8.10.4
+through 8.10.6). In OPie's ring editor,
 turn on **Allow as quick action** for an existing slice, then enter
 `hide-active` as its visibility conditional. A conditional such as
 `[combat] hide-active; show` hides it and enables center release in combat,
@@ -44,8 +45,14 @@ quick/on-open actions. WoW frames and macro execution are simulated. In the clie
 check a held ring, then release at center and in each direction. Repeat with a
 combat-usable macro in combat and confirm no taint or blocked-action errors.
 
-OPie updates can overwrite the adapter. The staging tool refuses changed source
-hashes. Keep an unmodified copy for rollback. Before reverting to stock OPie,
+OPie updates replace the adapter; the next managed launch reapplies it. The
+staging tool patches at source landmarks rather than pinned hashes: every edit
+needs its anchor exactly once, and all three edits must succeed before anything
+is staged. A missing or duplicated anchor fails closed with the OPie version,
+file and anchor, leaving stock OPie in place and the setting unavailable; update
+the anchors after reviewing the upstream change and rerun the fixture. Files
+with the adapter markers are treated as already patched; a partial mix fails.
+Keep an unmodified copy for rollback. Before reverting to stock OPie,
 replace `hide-active` with `hide` in your ring conditions, since the stock
 visibility evaluator can treat the unknown keyword as visible. Neither the
 adapter nor the Toolkit changes any saved rings or bindings automatically.
