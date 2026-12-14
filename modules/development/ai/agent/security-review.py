@@ -45,6 +45,12 @@ def legacy_policy_digest(config):
 
 TOOL_KEYS = ('python', 'nix', 'nixStore', 'nixEnv', 'bwrap', 'setpriv',
              'systemdRun', 'systemctl', 'claude', 'caBundle', 'targetGuard')
+# Role names in the v2 policy digest are frozen at their original definition so
+# installed and successor controllers compute the same fingerprint during an
+# administrator handover. The reviewer executable's identity is carried by the
+# toolchain digest (TOOL_KEYS) and the reviewed adapter/controller bytes.
+V2_ROLE_KEYS = ('python', 'nix', 'nixStore', 'nixEnv', 'bwrap', 'setpriv',
+                'systemdRun', 'systemctl', 'codex', 'caBundle', 'targetGuard')
 HELPER_BINDINGS = {'AUTHORIZATION_PATH': 'authorizationLibrary',
                    'TRANSPORT_PATH': 'deploymentTransportPolicy',
                    'SOURCE_MANIFEST_PATH': 'sourceManifestLibrary'}
@@ -100,8 +106,7 @@ def policy_digest(config):
             digest.update(key.encode() + b'\0' + authority_bytes(config, key) + b'\0')
     keys = ('adapter', 'clientUid', 'operatorUid', 'updaterUid', 'modelReviewEnabled',
             'reservations', 'disruptionGuard', 'activationEnvironment', 'model', 'effort',
-            'maxTurns', 'maxBudgetUsd', 'reviewTimeout', 'lookupEnabled', 'lookupMaxTurns',
-            'lookupMaxBudgetUsd', 'lookupTimeout', 'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
+            'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
             'securityReviewState', 'reviewHome', 'work', 'baseline', 'activationLock', 'activationSpool',
             'commandState', 'disruptionState', 'disruptionInfo')
     settings = {key: config.get(key) for key in keys}
@@ -114,7 +119,7 @@ def policy_digest(config):
     digest.update(json.dumps(settings, sort_keys=True).encode())
     # Roles and environment variable names are authority; their immutable package
     # paths are execution identity. A distributor update cannot add a new role.
-    digest.update(json.dumps({key: bool(config.get(key)) for key in TOOL_KEYS}, sort_keys=True).encode())
+    digest.update(json.dumps({key: bool(config.get(key)) for key in V2_ROLE_KEYS}, sort_keys=True).encode())
     digest.update(json.dumps(sorted(config.get('activationEnvironmentTools', {}))).encode())
     if set(config.get('activationEnvironmentTools', {})) & set(config.get('activationEnvironment', {})):
         raise ValueError('activation-environment-overlap')
