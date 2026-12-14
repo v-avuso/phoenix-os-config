@@ -14,6 +14,7 @@ import shlex
 import stat
 import sys
 import tempfile
+import unicodedata
 
 
 def immutable(path):
@@ -195,9 +196,16 @@ def recover(descriptor, old, new, deploy, security, uid):
                 raise ValueError('protected-review-failed')
             try:
                 review.validate_verdict(verdict['verdict'], binding)
-            except review.ReviewDenied:
+            except review.ReviewDenied as denied:
+                # Retain the bounded, control-filtered advisory summary so the
+                # operator can act on the denial (also readable later with
+                # phoenix-deploy-review --review-explanation). Never authority.
+                summary = denied.verdict.get('summary') if isinstance(denied.verdict, dict) else None
+                summary = ''.join(c for c in summary[:1000] if not unicodedata.category(c).startswith('C')) \
+                    if isinstance(summary, str) else ''
                 security.pending(old, binding, uid, 'reviewed-source-recovery', 'model-denied',
-                                 'Protected security review denied source recovery.', review.run)
+                                 summary or 'Protected security review denied source recovery.', review.run)
+                print('Reviewer explanation (advisory): ' + (summary or 'none provided'), file=sys.stderr)
                 raise ValueError('model-denied') from None
             successor = load(new['controller'])
             successor_security = successor.load_security(new)
