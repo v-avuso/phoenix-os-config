@@ -209,6 +209,9 @@ three times. Its final objection was that a hash identifies the closed-source
 binary but not its credential/data handling. The operator vouched for the change
 instead (`phoenix-switch` then `phoenix-review-trust-active`), then signed in with
 `phoenix-review-login` and `phoenix-deploy-bootstrap`.
+Policy and adapter switch (61becf0, 2026-12-14): the installed reviewer denied
+the route-A handover (new Codex source, policy loosening; both operator-requested).
+The operator vouched via route B; trust-active completed on closure `2w341mfb`.
 
 Every deployment freezes permitted Git-visible tracked/new/deleted content and
 file modes before building. That complete snapshot is source transport, not the
