@@ -318,15 +318,110 @@ def resolve_context(requests, sources):
     return contexts
 
 
+def sandbox_prefix(config, home, reviewer_home, work, backend):
+    """Shared reviewer isolation. A fresh empty cwd plus mount namespace avoids
+    inherited project instructions and access to the user's home; only the
+    dedicated reviewer state is exposed. NixOS /etc/ssl certificate symlinks
+    point through /etc/static, which is deliberately absent, so the immutable
+    CA bundle is bound as real files. --clearenv drops API-key variables."""
+    environment = [item for key, value in backend.environment for item in ("--setenv", key, value)]
+    return [config["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
+            "--ro-bind", "/nix/store", "/nix/store", "--proc", "/proc", "--dev", "/dev",
+            "--tmpfs", "/tmp", "--dir", "/etc", "--dir", "/etc/ssl", "--dir", "/etc/ssl/certs",
+            "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-certificates.crt",
+            "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-bundle.crt",
+            "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
+            "--bind", str(home), "/home/reviewer",
+            "--bind", str(reviewer_home), "/home/reviewer/" + backend.mount, "--bind", str(work), "/work",
+            "--clearenv", "--setenv", "HOME", "/home/reviewer", *environment,
+            "--setenv", "SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt",
+            "--setenv", "PATH", "/nonexistent", "--chdir", "/work"]
+
+
+class ClaudeReviewer:
+    """Claude Code headless (`claude -p`) on the operator's subscription login.
+    Never --bare (it requires an API key). No tools, MCP, settings, hooks, slash
+    commands or session files; hard turn/budget caps per invocation."""
+    credential = ".credentials.json"
+    mount = ".claude"
+    environment = (("CLAUDE_CONFIG_DIR", "/home/reviewer/.claude"),
+                   ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
+                   ("DISABLE_AUTOUPDATER", "1"), ("DISABLE_AUTO_COMPACT", "1"))
+    lookup = True
+
+    @staticmethod
+    def invoke(config, prefix, work, schema_text, data):
+        output = run(prefix + [config["claude"], "-p", "--output-format", "json", "--json-schema", schema_text,
+                               "--model", config["model"], "--effort", config["effort"],
+                               "--max-turns", str(config["maxTurns"]), "--max-budget-usd", str(config["maxBudgetUsd"]),
+                               "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                               "--disable-slash-commands", "--no-session-persistence",
+                               "--system-prompt", Path(config["policy"]).read_text()],
+                     data=data, timeout=config.get("reviewTimeout", 300), fail_on_compaction=True)
+        try:
+            if len(output) > OUTPUT_LIMIT:
+                raise ReviewVerdictError("schema-invalid")
+            result = json.loads(output)
+        except (json.JSONDecodeError, UnicodeError):
+            raise ReviewVerdictError("schema-invalid") from None
+        if not isinstance(result, dict) or result.get("is_error") or result.get("subtype") != "success":
+            raise ReviewVerdictError("schema-invalid")
+        return result.get("structured_output")
+
+
+class CodexReviewer:
+    """Dormant Codex exec backend on its retained ChatGPT login (auth.json).
+    Read-only sandbox without shell, web or apps. The CLI has no turn or budget
+    cap, so only the wall-clock timeout and two-invocation limit bound it."""
+    credential = "auth.json"
+    mount = ".codex"
+    environment = (("CODEX_HOME", "/home/reviewer/.codex"),)
+    lookup = False
+
+    @staticmethod
+    def invoke(config, prefix, work, schema_text, data):
+        (work / "schema.json").write_text(schema_text)
+        verdict_path = work / "verdict.json"
+        if verdict_path.is_symlink() or verdict_path.exists():
+            verdict_path.unlink()
+        # exec has no system-prompt flag: the policy precedes the data on stdin.
+        run(prefix + [config["codex"], "exec", "--color", "never", "--ignore-user-config", "--ignore-rules", "--ephemeral",
+                      "--skip-git-repo-check", "--sandbox", "read-only", "--model", config["model"],
+                      "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0",
+                      "-c", "features.shell_tool=false", "-c", "features.shell_snapshot=false",
+                      "-c", "features.code_mode.enabled=false", "-c", "features.apps=false",
+                      "-c", "features.hooks=false", "-c", "features.multi_agent=false",
+                      "-c", "features.view_image=false", "-c", "features.computer_use=false",
+                      "-c", "features.browser_use=false", "-c", "features.browser_use_external=false",
+                      "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="' + config["effort"] + '"',
+                      "--output-schema", "/work/schema.json", "--output-last-message", "/work/verdict.json", "-"],
+            data=Path(config["policy"]).read_bytes() + b"\n" + data,
+            timeout=config.get("reviewTimeout", 300), fail_on_compaction=True)
+        try:
+            if verdict_path.is_symlink() or verdict_path.stat().st_size > 16384:
+                raise ReviewVerdictError("schema-invalid")
+            return json.loads(verdict_path.read_text())
+        except (OSError, json.JSONDecodeError, UnicodeError):
+            raise ReviewVerdictError("schema-invalid") from None
+
+
+# The installed `adapter` setting selects exactly one backend. Each implements
+# the same contract: policy plus bound data in, schema-checked verdict out, its
+# own retained login file, and per-invocation caps. The two-round protocol,
+# binding, context limits and verdict validation stay common.
+REVIEWERS = {"claude": ClaudeReviewer, "codex": CodexReviewer}
+
+
 def review(config, binding, files, diff, temporary, baseline=None):
-    if config.get('adapter') != 'claude':
-        raise ReviewVerdictError('review-adapter-unsupported')
+    backend = REVIEWERS.get(config.get("adapter"))
+    if backend is None:
+        raise ReviewVerdictError("review-adapter-unsupported")
     home = temporary / "home"
-    home.mkdir(mode=0o700)
-    # Dedicated retained subscription login (CLAUDE_CONFIG_DIR); never the
-    # operator's own Claude state and never API-key authentication.
+    (home / backend.mount).mkdir(parents=True, mode=0o700)
+    # Dedicated retained login; never the operator's own CLI state and never
+    # API-key authentication.
     reviewer_home = Path(config["reviewHome"]).resolve()
-    if not (reviewer_home / ".credentials.json").is_file():
+    if not (reviewer_home / backend.credential).is_file():
         raise ReviewVerdictError("review-authentication-missing")
     work = temporary / "work"
     work.mkdir()
@@ -363,51 +458,14 @@ def review(config, binding, files, diff, temporary, baseline=None):
     policy_bytes = len(Path(config["policy"]).read_bytes())
     if policy_bytes + len(instruction_bytes) + len(schema_text.encode()) > REVIEW_INPUT_LIMIT:
         raise ReviewVerdictError("review-context-oversized")
-    # Fresh empty cwd plus mount namespace avoids inherited project instructions
-    # and access to the user's home. Only dedicated reviewer state is exposed.
-    # NixOS /etc/ssl certificate symlinks point through /etc/static, which is
-    # deliberately absent. Bind the immutable CA bundle as real files instead.
-    # --clearenv drops ANTHROPIC_API_KEY & co., so only subscription OAuth applies
-    # (never --bare, which requires an API key). No tools, MCP, settings, hooks,
-    # slash commands or session files; hard turn/budget caps per invocation.
-    def command(schema_text):
-        return [config["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
-                "--ro-bind", "/nix/store", "/nix/store", "--proc", "/proc", "--dev", "/dev",
-                "--tmpfs", "/tmp", "--dir", "/etc", "--dir", "/etc/ssl", "--dir", "/etc/ssl/certs",
-                "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-certificates.crt",
-                "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-bundle.crt",
-                "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
-                "--bind", str(home), "/home/reviewer",
-                "--bind", str(reviewer_home), "/home/reviewer/.claude", "--bind", str(work), "/work",
-                "--clearenv", "--setenv", "HOME", "/home/reviewer",
-                "--setenv", "CLAUDE_CONFIG_DIR", "/home/reviewer/.claude",
-                "--setenv", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1",
-                "--setenv", "DISABLE_AUTOUPDATER", "1", "--setenv", "DISABLE_AUTO_COMPACT", "1",
-                "--setenv", "SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt",
-                "--setenv", "PATH", "/nonexistent", "--chdir", "/work",
-                config["claude"], "-p", "--output-format", "json", "--json-schema", schema_text,
-                "--model", config["model"], "--effort", config["effort"],
-                "--max-turns", str(config["maxTurns"]), "--max-budget-usd", str(config["maxBudgetUsd"]),
-                "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-                "--disable-slash-commands", "--no-session-persistence",
-                "--system-prompt", Path(config["policy"]).read_text()]
+    prefix = sandbox_prefix(config, home, reviewer_home, work, backend)
     # At most two controller invocations, without batches or automatic retries;
-    # each is capped by --max-turns, --max-budget-usd and the wall-clock timeout.
+    # each is capped by the backend's limits and the wall-clock timeout.
     for round_number in range(2):
         try:
-            output = run(command(schema_text), data=instruction_bytes,
-                         timeout=config.get("reviewTimeout", 300), fail_on_compaction=True)
+            verdict = backend.invoke(config, prefix, work, schema_text, instruction_bytes)
         except OSError:
             raise ReviewVerdictError("review-startup-failed") from None
-        try:
-            if len(output) > OUTPUT_LIMIT:
-                raise ReviewVerdictError("schema-invalid")
-            result = json.loads(output)
-        except (json.JSONDecodeError, UnicodeError):
-            raise ReviewVerdictError("schema-invalid") from None
-        if not isinstance(result, dict) or result.get("is_error") or result.get("subtype") != "success":
-            raise ReviewVerdictError("schema-invalid")
-        verdict = result.get("structured_output")
         if not isinstance(verdict, dict):
             raise ReviewVerdictError("schema-invalid")
         if round_number == 0 and (not isinstance(verdict, dict) or "context" not in verdict):
@@ -434,7 +492,7 @@ def review(config, binding, files, diff, temporary, baseline=None):
         if (not isinstance(lookups, list) or len(lookups) > LOOKUP_ITEMS
                 or not all(isinstance(item, str) and re.fullmatch(LOOKUP_PATTERN, item) for item in lookups)):
             raise ReviewVerdictError("schema-invalid")
-        if verdict.get("approved") is False and lookups and config.get("lookupEnabled"):
+        if verdict.get("approved") is False and lookups and config.get("lookupEnabled") and backend.lookup:
             # Advisory only: the note is appended to an existing denial and can
             # never approve. It receives item names, not the diff or source.
             verdict["summary"] = verdict["summary"] + lookup_note(config, lookups, temporary)
@@ -463,20 +521,7 @@ def lookup_note(config, items, temporary):
     work = temporary / "lookup-work"
     work.mkdir(mode=0o700)
     allowed = ["WebSearch", *("WebFetch(domain:" + domain + ")" for domain in LOOKUP_DOMAINS)]
-    command = [config["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
-               "--ro-bind", "/nix/store", "/nix/store", "--proc", "/proc", "--dev", "/dev",
-               "--tmpfs", "/tmp", "--dir", "/etc", "--dir", "/etc/ssl", "--dir", "/etc/ssl/certs",
-               "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-certificates.crt",
-               "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-bundle.crt",
-               "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
-               "--bind", str(home), "/home/reviewer",
-               "--bind", str(reviewer_home), "/home/reviewer/.claude", "--bind", str(work), "/work",
-               "--clearenv", "--setenv", "HOME", "/home/reviewer",
-               "--setenv", "CLAUDE_CONFIG_DIR", "/home/reviewer/.claude",
-               "--setenv", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1",
-               "--setenv", "DISABLE_AUTOUPDATER", "1", "--setenv", "DISABLE_AUTO_COMPACT", "1",
-               "--setenv", "SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt",
-               "--setenv", "PATH", "/nonexistent", "--chdir", "/work",
+    command = sandbox_prefix(config, home, reviewer_home, work, ClaudeReviewer) + [
                config["claude"], "-p", "--output-format", "json",
                "--model", config["model"], "--effort", "low",
                "--max-turns", str(config["lookupMaxTurns"]),
@@ -502,7 +547,8 @@ def lookup_note(config, items, temporary):
 def audit(config, binding, outcome, verdict=None, closure=None):
     """Private bounded observations only: these records are never gate inputs."""
     home = Path(config["reviewHome"])
-    if not (home / ".credentials.json").is_file():
+    backend = REVIEWERS.get(config.get("adapter"))
+    if backend is None or not (home / backend.credential).is_file():
         return  # Missing login must not create new auth/state directories.
     record = {key: binding[key] for key in ("source", "commit", "base", "target", "action")}
     record.update(timestamp=datetime.now(timezone.utc).isoformat(), outcome=outcome)

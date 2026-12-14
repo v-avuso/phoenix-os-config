@@ -416,7 +416,7 @@ class DeploymentTests(unittest.TestCase):
             original = root / 'original'
             original.write_text('{"credential": "never-print"}')
             auth = login / '.credentials.json'
-            config = dict(migrationMarker=str(root / 'migrated'), loginHome=str(login), reviewHome=str(state), clientUid=os.getuid() + 1, operatorUid=os.getuid(), reviewerUser='reviewer')
+            config = dict(adapter='claude', migrationMarker=str(root / 'migrated'), loginHome=str(login), reviewHome=str(state), clientUid=os.getuid() + 1, operatorUid=os.getuid(), reviewerUser='reviewer')
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
             with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(deploy.os, 'getuid', return_value=0), mock.patch.object(deploy.pwd, 'getpwnam', return_value=account):
                 auth.symlink_to(original)
@@ -442,7 +442,7 @@ class DeploymentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             (home / '.credentials.json').write_text('{}')
-            config = {'operatorUid': os.getuid() + 1, 'clientUid': os.getuid(),
+            config = {'adapter': 'claude', 'operatorUid': os.getuid() + 1, 'clientUid': os.getuid(),
                       'migrationMarker': str(home / 'migrated')}
             fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY)
             try:

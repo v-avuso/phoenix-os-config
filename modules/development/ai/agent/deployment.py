@@ -1294,15 +1294,20 @@ def serve(config):
             connection.close()
 
 
-# Claude Code subscription OAuth state written by `claude auth login`.
-CREDENTIAL_FILE = '.credentials.json'
+# Retained login file written by each reviewer backend's own login command:
+# Claude Code subscription OAuth, or the dormant Codex ChatGPT login.
+CREDENTIAL_FILES = {'claude': '.credentials.json', 'codex': 'auth.json'}
+
+
+def credential_file(config):
+    return CREDENTIAL_FILES[config['adapter']]
 
 
 def bootstrap(config):
     if os.getuid() != 0:
         raise ValueError('bootstrap requires graphical Polkit authentication')
     marker = Path(config['migrationMarker'])
-    if marker.is_file() and (Path(config['reviewHome']) / CREDENTIAL_FILE).is_file():
+    if marker.is_file() and (Path(config['reviewHome']) / credential_file(config)).is_file():
         print('Reviewer authentication already belongs to protected controller; no login repeated.')
         return
     home_fd = os.open(config['loginHome'], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -1324,7 +1329,7 @@ def bootstrap(config):
 
 def bootstrap_transfer(config, home_fd):
     marker = Path(config['migrationMarker'])
-    fd = os.open(CREDENTIAL_FILE, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=home_fd)
+    fd = os.open(credential_file(config), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=home_fd)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != operator_uid(config) or info.st_nlink != 1 or info.st_size > 65536:
@@ -1349,14 +1354,14 @@ def bootstrap_transfer(config, home_fd):
         os.fchmod(fd, 0o600)
         os.close(fd)
         fd = None
-        os.replace(name, home / CREDENTIAL_FILE)
+        os.replace(name, home / credential_file(config))
     finally:
         if fd is not None:
             os.close(fd)
         if os.path.exists(name):
             os.unlink(name)
     # Re-check the exact opened inode before removing only its legacy name.
-    current = os.stat(CREDENTIAL_FILE, dir_fd=home_fd, follow_symlinks=False)
+    current = os.stat(credential_file(config), dir_fd=home_fd, follow_symlinks=False)
     if (current.st_dev, current.st_ino, current.st_mtime_ns, current.st_size) != (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size):
         raise ValueError('legacy reviewer state changed during ownership transfer')
     marker_fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
@@ -1366,7 +1371,7 @@ def bootstrap_transfer(config, home_fd):
         os.fsync(marker_fd)
     finally:
         os.close(marker_fd)
-    os.unlink(CREDENTIAL_FILE, dir_fd=home_fd)
+    os.unlink(credential_file(config), dir_fd=home_fd)
     print('Protected reviewer authentication transferred; legacy refresh disabled; no credentials emitted.')
 
 

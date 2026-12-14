@@ -159,7 +159,7 @@ No verified GNOME upstream fix was found in the bounded search. Official sources
 ```nix
 services.phoenixDeployment.securityReview = {
   enable = true; # repository selection; reusable default remains false
-  adapter = "claude"; # only implemented adapter; Codex was removed (cost)
+  adapter = "claude"; # the single reviewer switch: "claude" or dormant "codex"
   model = "claude-sonnet-5-5";
   effort = "medium";
   maxTurns = 2;        # --max-turns per invocation (one structured-output retry)
@@ -189,6 +189,20 @@ rules to search.nixos.org and github.com (`--permission-mode dontAsk`), with
 is appended to the denial summary; it never sees the diff and can never approve.
 A failed lookup appends "unavailable" and leaves the denial unchanged.
 No sign-in or model call occurs when building or running the fixtures.
+
+Reviewer backends: `adapter` selects exactly one backend behind one contract in
+`deploy-review.py` (`REVIEWERS`): the shared bubblewrap sandbox, policy plus
+bound data in, the strict verdict schema out, the two-round context protocol,
+binding/verdict validation and the wall-clock timeout are common. Each backend
+owns only its CLI invocation, retained login file (`.credentials.json` or
+`auth.json`) and migration marker (`reviewer-migrated-claude` or the original
+`reviewer-migrated`). Codex (`reviewer-codex.nix`, pinned 0.159.0) stays
+dormant: no turn/budget caps (timeout only), no advisory lookup, model
+`gpt-6-luna` at `high`. Its retained login is never deleted, so flipping back
+reuses it while valid; otherwise run `phoenix-review-login` and
+`phoenix-deploy-bootstrap` after the switch. Changing `adapter` changes the
+policy digest and is a security-policy handover. Codex is evaluated and built,
+not live-tested, under the current contract.
 
 Installation (2026-12-14): the Codex reviewer denied the administrator handover
 three times. Its final objection was that a hash identifies the closed-source

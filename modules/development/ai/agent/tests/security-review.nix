@@ -19,6 +19,9 @@ let
       };
     } ];
   }).config;
+  codex = (flake.nixosConfigurations.metal.extendModules {
+    modules = [ { services.phoenixDeployment.securityReview = { enable = true; adapter = "codex"; }; } ];
+  }).config;
   baselinePolicy = "polkit-1/actions/org.phoenix.security-review-baseline.policy";
   helper = packages: builtins.filter (package: (package.name or "") == "phoenix-review-trust-active") packages;
   source = builtins.readFile ../deployment.nix;
@@ -44,6 +47,8 @@ assert on.services.phoenixDeployment.securityReview.model == "claude-sonnet-5-5"
 assert on.services.phoenixDeployment.securityReview.effort == "medium";
 assert custom.services.phoenixDeployment.securityReview.model == "claude-opus-5-5";
 assert custom.services.phoenixDeployment.securityReview.effort == "high";
+assert codex.services.phoenixDeployment.securityReview.model == "gpt-6-luna";
+assert !codex.services.phoenixDeployment.securityReview.lookup.enable;
 assert lib.hasInfix "<allow_active>auth_admin</allow_active>" on.environment.etc.${baselinePolicy}.text;
 assert !(lib.hasInfix "auth_admin_keep" on.environment.etc.${baselinePolicy}.text);
 assert lib.hasInfix ''if [ "$#" -ne 0 ]; then exit 2; fi'' source;

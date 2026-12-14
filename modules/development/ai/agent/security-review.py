@@ -45,6 +45,9 @@ def legacy_policy_digest(config):
 
 TOOL_KEYS = ('python', 'nix', 'nixStore', 'nixEnv', 'bwrap', 'setpriv',
              'systemdRun', 'systemctl', 'claude', 'caBundle', 'targetGuard')
+# The dormant Codex reviewer role joins toolchain identity only while active,
+# so the Claude toolchain digest stays stable across the reviewer switch.
+OPTIONAL_TOOL_KEYS = ('codex',)
 # Role names in the v2 policy digest are frozen at their original definition so
 # installed and successor controllers compute the same fingerprint during an
 # administrator handover. The reviewer executable's identity is carried by the
@@ -132,7 +135,9 @@ def policy_digest(config):
 
 
 def toolchain_fields(config):
-    return dict({key: config.get(key) for key in TOOL_KEYS},
+    fields = {key: config.get(key) for key in TOOL_KEYS}
+    fields.update({key: config[key] for key in OPTIONAL_TOOL_KEYS if config.get(key)})
+    return dict(fields,
                 activationEnvironmentTools=config.get('activationEnvironmentTools', {}))
 
 
@@ -270,7 +275,7 @@ def closure_config(closure):
     for key in ('policy', 'reviewScript', 'securityReviewScript', 'controller',
                 'authorizationLibrary', 'deploymentTransportPolicy', 'sourceManifestLibrary', 'authorizationPolicy',
                 'routineUpdateScript', 'disruptionScript', 'commandLibrary', 'commandReviewPolicy', 'commandExec', 'toolchainProjection',
-                *TOOL_KEYS):
+                *TOOL_KEYS, *OPTIONAL_TOOL_KEYS):
         if config.get(key):
             immutable_file(config[key])
     if config.get('reservations'):

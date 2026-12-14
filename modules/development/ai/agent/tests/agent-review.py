@@ -680,7 +680,7 @@ class ReviewTests(unittest.TestCase):
                       {"script": "100644"}, {"script": "100755"}))
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            config = {"reviewHome": str(home)}
+            config = {"reviewHome": str(home), "adapter": "claude"}
             binding = dict(source="store", commit="sha", base="deployed", target="metal", action="review", reason="secret-prompt", nonce="non-reusable")
             review.audit(config, binding, "review-failed")
             self.assertFalse((home / "audit.jsonl").exists())
@@ -774,6 +774,39 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.snapshot(config, root / "unused")
 
+
+    def test_codex_backend_shares_contract_with_own_login_and_no_lookup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            config = dict(self.review_config(temporary), adapter="codex", codex="codex", model="gpt-6-luna",
+                          effort="high", lookupEnabled=True)
+            binding = {"source": "frozen"}
+            with self.assertRaises(review.ReviewVerdictError) as missing:
+                review.review(config, binding, {}, "diff", Path(tempfile.mkdtemp(dir=directory)))
+            self.assertEqual(missing.exception.code, "review-authentication-missing")
+            (Path(config["reviewHome"]) / "auth.json").write_text("fixture-only-auth")
+            replies = iter([dict(binding, approved=None, summary="need", lookups=[],
+                                 context=[dict(source="candidate", path="a", start=1, end=1)]),
+                            dict(binding, approved=False, summary="1. new-pkg", lookups=["new-pkg"])])
+            calls = []
+            def execute(argv, **kwargs):
+                calls.append((argv, kwargs))
+                work = Path(argv[argv.index("/work") - 1])
+                schema = json.loads((work / "schema.json").read_text())
+                self.assertIn("lookups", schema["required"])
+                (work / "verdict.json").write_text(json.dumps(next(replies)))
+                return b""
+            with mock.patch.object(review, "run", side_effect=execute), \
+                    mock.patch.object(review, "lookup_note") as lookup:
+                with self.assertRaises(review.ReviewDenied):
+                    review.review(config, binding, {"a": "x\n"}, "diff", Path(tempfile.mkdtemp(dir=directory)))
+            lookup.assert_not_called()  # advisory lookup is Claude-only
+            self.assertEqual(len(calls), 2)
+            argv, kwargs = calls[0]
+            self.assertEqual(argv[argv.index("CODEX_HOME") + 1], "/home/reviewer/.codex")
+            self.assertNotIn("CLAUDE_CONFIG_DIR", argv)
+            self.assertEqual(argv[argv.index("--sandbox") + 1], "read-only")
+            self.assertTrue(kwargs["data"].startswith(Path(config["policy"]).read_bytes()))
 
     def test_unsupported_adapter_is_typed_before_auth_or_execution(self):
         with mock.patch.object(review, 'run') as run, self.assertRaises(review.ReviewVerdictError) as failure:

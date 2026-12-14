@@ -89,8 +89,21 @@ let
     "/run/wrappers/bin/pkexec" "--disable-internal-agent" (toString disruptionOverride)
   ];
   # The privileged reviewer is a separate, deliberately pinned control-plane
-  # dependency (see reviewer-claude.nix); routine updates must not replace it.
-  reviewerPackage = pkgs.callPackage ./reviewer-claude.nix { };
+  # dependency (see reviewer-claude.nix and reviewer-codex.nix); routine updates
+  # must not replace it. `securityReview.adapter` selects exactly one backend.
+  reviewerRecipe = { claude = ./reviewer-claude.nix; codex = ./reviewer-codex.nix; }.${cfg.securityReview.adapter};
+  reviewerPackage = pkgs.callPackage reviewerRecipe { };
+  reviewerTools = import ./deployment-tools.nix {
+    inherit pkgs;
+    targetGuard = config.system.build.phoenixTarget;
+    reviewer = if cfg.securityReview.enable then reviewerPackage else null;
+  };
+  # Each backend keeps its own retained login and migration marker, so the
+  # dormant login survives a switch; Codex keeps its original marker name.
+  reviewerMigrationMarker = {
+    claude = "/var/lib/phoenix-deploy/reviewer-migrated-claude";
+    codex = "/var/lib/phoenix-deploy/reviewer-migrated";
+  }.${cfg.securityReview.adapter};
   reviewConfig = pkgs.writeText "phoenix-review.json" (
     builtins.toJSON {
       repo = user.repoDirectory;
@@ -108,7 +121,8 @@ let
       disruptionInfo = "/run/phoenix-deploy";
       notifySend = "${pkgs.libnotify}/bin/notify-send";
       reviewHome = "${user.homeDirectory}/.local/state/phoenix-agent-review";
-      claude = if cfg.securityReview.enable then "${reviewerPackage}/bin/claude" else null;
+      inherit (reviewerTools) claude;
+      codex = reviewerTools.codex or null;
       git = "${pkgs.git}/bin/git";
       nix = "${pkgs.nix}/bin/nix";
       bwrap = "${pkgs.bubblewrap}/bin/bwrap";
@@ -119,7 +133,7 @@ let
       inherit (cfg.securityReview) adapter model effort maxTurns maxBudgetUsd;
       reviewTimeout = cfg.securityReview.timeout;
       baseline = "/etc/phoenix-agent/activated-source";
-      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated-claude";
+      migrationMarker = reviewerMigrationMarker;
       deploymentSocket = "/run/phoenix-deploy/control.sock";
     }
   );
@@ -154,28 +168,38 @@ let
   # Interactive subscription login (never --console API billing) into a private
   # operator directory; phoenix-deploy-bootstrap then moves the credentials to
   # the protected reviewer home. API-key variables are cleared.
-  reviewLoginCommand = pkgs.writeShellScript "phoenix-review-login-retained" ''
-    if [ -f /var/lib/phoenix-deploy/reviewer-migrated-claude ]; then
+  # Each backend logs in with its own CLI and login file (see CREDENTIAL_FILES).
+  reviewLoginHome = "${user.homeDirectory}/.local/state/phoenix-agent-review";
+  reviewLoginSteps = {
+    claude = ''
+      export CLAUDE_CONFIG_DIR="${reviewLoginHome}"
+      unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+      if [ "$#" -eq 0 ] && [ -f "$CLAUDE_CONFIG_DIR/.credentials.json" ]; then
+        exec ${reviewerPackage}/bin/claude auth status
+      fi
+      exec ${reviewerPackage}/bin/claude auth login --claudeai "$@"
+    '';
+    codex = ''
+      export CODEX_HOME="${reviewLoginHome}"
+      unset OPENAI_API_KEY CODEX_API_KEY
+      if [ "$#" -eq 0 ] && [ -f "$CODEX_HOME/auth.json" ]; then
+        exec ${reviewerPackage}/bin/codex login status
+      fi
+      exec ${reviewerPackage}/bin/codex login "$@"
+    '';
+  };
+  reviewLoginCommand = pkgs.writeShellScript "phoenix-review-login-retained" (''
+    if [ -f ${reviewerMigrationMarker} ]; then
       echo 'Reviewer login belongs to the protected deployment controller; no login needed.'
       exit 0
     fi
     cd /
-    unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
-    if [ "$#" -eq 0 ] && [ -f "$CLAUDE_CONFIG_DIR/.credentials.json" ]; then
-      exec ${reviewerPackage}/bin/claude auth status
-    fi
-    exec ${reviewerPackage}/bin/claude auth login --claudeai "$@"
-  '';
+  '' + reviewLoginSteps.${cfg.securityReview.adapter});
   reviewLogin = pkgs.writeShellScriptBin "phoenix-review-login" ''
-    export CLAUDE_CONFIG_DIR="${user.homeDirectory}/.local/state/phoenix-agent-review"
-    ${pkgs.coreutils}/bin/install -d -m 700 "$CLAUDE_CONFIG_DIR"
-    exec ${pkgs.util-linux}/bin/flock "$CLAUDE_CONFIG_DIR/migration.lock" ${reviewLoginCommand} "$@"
+    ${pkgs.coreutils}/bin/install -d -m 700 "${reviewLoginHome}"
+    exec ${pkgs.util-linux}/bin/flock "${reviewLoginHome}/migration.lock" ${reviewLoginCommand} "$@"
   '';
-  deploymentTools = import ./deployment-tools.nix {
-    inherit pkgs;
-    targetGuard = config.system.build.phoenixTarget;
-    reviewer = if cfg.securityReview.enable then reviewerPackage else null;
-  };
+  deploymentTools = reviewerTools;
   # Installed recipe, evaluated with only publisher Nixpkgs and fixed host fields.
   # These individual source references are immutable and covered by the recipe bytes.
   toolchainProjectionText = ''
@@ -190,7 +214,7 @@ let
           defaultTarget = target;
           script = builtins.readFile ${../../../../commands/phoenix-target};
         };
-        reviewer = pkgs.callPackage ${./reviewer-claude.nix} {};
+        reviewer = pkgs.callPackage ${reviewerRecipe} {};
       };
     }
   '';
@@ -225,7 +249,7 @@ let
       reviewerUser = "phoenix-deploy-review";
       builderUser = "phoenix-deploy-build";
       reviewHome = "/var/lib/phoenix-deploy-review";
-      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated-claude";
+      migrationMarker = reviewerMigrationMarker;
       loginHome = "${user.homeDirectory}/.local/state/phoenix-agent-review";
       work = "/var/lib/phoenix-deploy/requests";
       baseline = "/etc/phoenix-agent/activated-source";

@@ -29,8 +29,10 @@ authority. See the [module README](README.md) for active integrations and
   Explicit trust-active seeding needs fresh native authentication, only the actual
   runtime source/closure and a final locked recheck; it is never per-generation
   automatic approval. See [security review usage](security-review.md).
-- The reviewer is Claude Code `claude -p` on the operator's subscription login
-  (Codex removed, no fallback), from a deliberately pinned release binary;
+- The active reviewer (`securityReview.adapter`, exactly one) is Claude Code
+  `claude -p` on the operator's subscription login; Codex is a dormant backend
+  behind the same contract. Keep backend-specific code to invocation, login file
+  and marker in `deploy-review.py`. Each uses a deliberately pinned binary;
   routine updates must never replace the reviewer executable. Never use `--bare` or pass API-key variables:
   both bill API credits. Keep tools/MCP/settings off and keep the hard caps
   (turns, estimated budget, timeout, 256 KiB input) so a malfunction cannot
