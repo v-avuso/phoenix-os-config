@@ -39,6 +39,16 @@
   explicitly requests GitHub publication. Do not create GitHub PRs or push task
   branches without explicit remote-publication authorization.
 
+## Orchestration
+
+- For agents that spawn subagents or threads: one task per thread/subagent;
+  never bundle unrelated work. Each task uses its own worktree/branch and merges
+  to `main` (fast-forward preferred), sequentially or in parallel; postpone the
+  merge while `main` holds another task's unfinished changes.
+- Relay the operator's words losslessly compressed, only the relevant parts,
+  plus your own conclusions. Keep context lean; refine `AGENTS.md` when the
+  gain is significant.
+
 ## Configuration review and sources
 
 - Review changes against the last activated source and resulting closure,
