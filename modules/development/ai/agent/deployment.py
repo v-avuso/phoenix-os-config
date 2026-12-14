@@ -690,7 +690,7 @@ def process_inner(config, request, uid, pid, state):
             state['stage'] = 'review'
             print(json.dumps(dict(event='reviewing', uid=uid, pid=pid, source=source_store, closure=closure,
                                   diffBytes=len(payload['diff'].encode()), controllerInvocationLimit=2,
-                                  contextByteLimit=128 * 1024)), flush=True)
+                                  contextByteLimit=64 * 1024)), flush=True)
             try:
                 output = as_user(config, config['reviewerUser'], [config['python'], '-I', config['controller'],
                                  config['configPath'], 'worker', str(work)], review.run,
@@ -703,7 +703,7 @@ def process_inner(config, request, uid, pid, state):
                 if result['status'] == 'error':
                     code = result.get('code')
                     if code not in {'review-cli-incompatible-suspected', 'review-model-unavailable-suspected', 'review-rate-limit-suspected', 'review-transport-failed-suspected', 'review-adapter-unsupported', 'reviewer-invocation-failed', 'review-invocation-failed', 'review-startup-failed',
-                            'review-authentication-missing', 'review-authentication-failed', 'review-timeout',
+                            'review-authentication-missing', 'review-authentication-failed', 'review-timeout', 'review-limit-exceeded',
                             'review-output-limit', 'schema-invalid', 'binding-mismatch', 'context-compacted',
                             'review-context-oversized', 'context-request-invalid', 'context-request-oversized'}:
                         code = 'worker-envelope-invalid'
@@ -1142,7 +1142,7 @@ def command_process(config, request, uid, operator=False, critical=False, pid=No
                 env={'HOME':config['reviewHome'],'PATH':'/nonexistent'})
             result = json.loads(output)
             if isinstance(result,dict) and set(result) == {'status','code'} and result['status']=='error':
-                allowed = {'review-timeout','review-authentication-missing','review-authentication-failed',
+                allowed = {'review-timeout','review-limit-exceeded','review-authentication-missing','review-authentication-failed',
                     'review-rate-limit-suspected','review-model-unavailable-suspected','review-transport-failed-suspected',
                     'review-cli-incompatible-suspected','review-output-limit','schema-invalid','binding-mismatch',
                     'context-compacted','review-context-oversized','context-request-invalid','context-request-oversized'}
@@ -1294,11 +1294,15 @@ def serve(config):
             connection.close()
 
 
+# Claude Code subscription OAuth state written by `claude auth login`.
+CREDENTIAL_FILE = '.credentials.json'
+
+
 def bootstrap(config):
     if os.getuid() != 0:
         raise ValueError('bootstrap requires graphical Polkit authentication')
     marker = Path(config['migrationMarker'])
-    if marker.is_file() and (Path(config['reviewHome']) / 'auth.json').is_file():
+    if marker.is_file() and (Path(config['reviewHome']) / CREDENTIAL_FILE).is_file():
         print('Reviewer authentication already belongs to protected controller; no login repeated.')
         return
     home_fd = os.open(config['loginHome'], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -1320,7 +1324,7 @@ def bootstrap(config):
 
 def bootstrap_transfer(config, home_fd):
     marker = Path(config['migrationMarker'])
-    fd = os.open('auth.json', os.O_RDONLY | os.O_NOFOLLOW, dir_fd=home_fd)
+    fd = os.open(CREDENTIAL_FILE, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=home_fd)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != operator_uid(config) or info.st_nlink != 1 or info.st_size > 65536:
@@ -1345,14 +1349,14 @@ def bootstrap_transfer(config, home_fd):
         os.fchmod(fd, 0o600)
         os.close(fd)
         fd = None
-        os.replace(name, home / 'auth.json')
+        os.replace(name, home / CREDENTIAL_FILE)
     finally:
         if fd is not None:
             os.close(fd)
         if os.path.exists(name):
             os.unlink(name)
     # Re-check the exact opened inode before removing only its legacy name.
-    current = os.stat('auth.json', dir_fd=home_fd, follow_symlinks=False)
+    current = os.stat(CREDENTIAL_FILE, dir_fd=home_fd, follow_symlinks=False)
     if (current.st_dev, current.st_ino, current.st_mtime_ns, current.st_size) != (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size):
         raise ValueError('legacy reviewer state changed during ownership transfer')
     marker_fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
@@ -1362,7 +1366,7 @@ def bootstrap_transfer(config, home_fd):
         os.fsync(marker_fd)
     finally:
         os.close(marker_fd)
-    os.unlink('auth.json', dir_fd=home_fd)
+    os.unlink(CREDENTIAL_FILE, dir_fd=home_fd)
     print('Protected reviewer authentication transferred; legacy refresh disabled; no credentials emitted.')
 
 

@@ -7,17 +7,17 @@ let
     modules = [ { services.phoenixDeployment.securityReview.enable = true; } ];
   }).config;
   parts = lib.splitString " " on.systemd.services.phoenix-deploy.serviceConfig.ExecStart;
-  reviewer = pkgs.callPackage ../reviewer-codex.nix { };
+  reviewer = pkgs.callPackage ../reviewer-claude.nix { inherit (pkgs) path; };
   gate = mode: executable: pkgs.writeShellScript "review-trial-${mode}" ''
     exec ${pkgs.python3}/bin/python3 -I ${./review-call-gate.py} ${mode} ${executable} "$@"
   '';
   gateBwrap = gate "bwrap" "${pkgs.bubblewrap}/bin/bwrap";
-  gateCodex = gate "codex" "${reviewer}/bin/codex";
+  gateReviewer = gate "reviewer" "${reviewer}/bin/claude";
   offlineNix = pkgs.writeShellScript "review-trial-offline-nix" ''
     exec ${pkgs.nix}/bin/nix --offline --max-jobs 0 --option builders "" "$@"
   '';
   descriptor = pkgs.writeText "checkpoint-trial-descriptor.json" (builtins.toJSON {
-    inherit gateBwrap gateCodex offlineNix;
+    inherit gateBwrap gateReviewer offlineNix;
     controller = builtins.elemAt parts 2;
     config = builtins.elemAt parts 3;
   });
@@ -36,8 +36,8 @@ let
 in
 assert builtins.length parts == 5;
 assert builtins.elemAt parts 1 == "-I" && builtins.elemAt parts 4 == "serve";
-assert on.services.phoenixDeployment.securityReview.model == "gpt-6-luna";
-assert on.services.phoenixDeployment.securityReview.effort == "high";
+assert on.services.phoenixDeployment.securityReview.model == "claude-sonnet-5-5";
+assert on.services.phoenixDeployment.securityReview.effort == "medium";
 pkgs.symlinkJoin {
   name = "phoenix-review-checkpoint-trial";
   paths = [ helper dryRun

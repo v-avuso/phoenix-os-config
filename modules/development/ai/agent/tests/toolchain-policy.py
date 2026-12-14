@@ -39,7 +39,7 @@ class ToolchainTests(unittest.TestCase):
         (marker / 'activated-source').symlink_to(source)
         cfg = dict(securityIdentityVersion=2, target='metal', system='x86_64-linux',
                    modelReviewEnabled=True, operatorUid=1000, clientUid=1000, updaterUid=1000,
-                   adapter='codex', model='fixed-model', effort='high', reviewerUser='reviewer',
+                   adapter='claude', model='fixed-model', effort='high', reviewerUser='reviewer',
                    builderUser='builder', securityReviewState=str(self.state), source=str(source), closure=str(closure),
                    activationEnvironment={'PATH': '/fixed/path', 'HOME': '/root'})
         for key, filename in [('authorizationLibrary', 'authorization/request.py'),
@@ -53,7 +53,7 @@ class ToolchainTests(unittest.TestCase):
             for binding in ('authorizationLibrary', 'deploymentTransportPolicy', 'sourceManifestLibrary'):
                 contents = contents.replace('@' + binding + '@', cfg[binding])
             path = root / key; path.write_text(contents); cfg[key] = str(path)
-        for key in ('python', 'nix', 'nixStore', 'bwrap', 'setpriv', 'systemdRun', 'codex', 'caBundle'):
+        for key in ('python', 'nix', 'nixStore', 'bwrap', 'setpriv', 'systemdRun', 'claude', 'caBundle'):
             path = root / key; path.write_text('tool stub'); cfg[key] = str(path)
         locale = root / 'locale'; locale.write_text('locale stub')
         cfg['activationEnvironmentTools'] = {'LOCALE_ARCHIVE': str(locale)}

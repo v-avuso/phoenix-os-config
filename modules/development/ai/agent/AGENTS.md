@@ -29,6 +29,12 @@ authority. See the [module README](README.md) for active integrations and
   Explicit trust-active seeding needs fresh native authentication, only the actual
   runtime source/closure and a final locked recheck; it is never per-generation
   automatic approval. See [security review usage](security-review.md).
+- The reviewer is Claude Code `claude -p` on the operator's subscription login
+  (Codex removed, no fallback). Never use `--bare` or pass API-key variables:
+  both bill API credits. Keep tools/MCP/settings off and keep the hard caps
+  (turns, estimated budget, timeout, 256 KiB input) so a malfunction cannot
+  drain usage. Policy: trust routine Nixpkgs bumps; deny new packages and
+  non-vetted sources as "Operator approval needed" for the Polkit override.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost

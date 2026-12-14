@@ -14,8 +14,8 @@ let
     modules = [ {
       services.phoenixDeployment.securityReview = {
         enable = true;
-        model = "gpt-6.1-sol";
-        effort = "medium";
+        model = "claude-opus-5-5";
+        effort = "high";
       };
     } ];
   }).config;
@@ -34,15 +34,16 @@ assert !off.services.phoenixDeployment.securityReview.enable;
 assert !(off.environment.etc ? ${baselinePolicy});
 assert helper off.environment.systemPackages == [ ];
 assert builtins.length (helper on.environment.systemPackages) == 1;
-assert on.services.phoenixDeployment.securityReview.adapter == "codex";
+assert on.services.phoenixDeployment.securityReview.adapter == "claude";
+assert on.services.phoenixDeployment.securityReview.maxTurns == 2;
 assert !(lib.hasInfix (builtins.unsafeDiscardStringContext (toString flake.outPath)) (toString on.system.build.phoenixAuthorizationLibrary));
 assert !(lib.hasInfix (builtins.unsafeDiscardStringContext (toString flake.outPath)) (toString on.system.build.phoenixDeploymentTransportPolicy));
 assert on.system.build.phoenixAuthorizationLibrary.text == builtins.readFile ../authorization/request.py;
 assert on.system.build.phoenixDeploymentTransportPolicy.text == builtins.readFile ../transport.json;
-assert on.services.phoenixDeployment.securityReview.model == "gpt-6-luna";
-assert on.services.phoenixDeployment.securityReview.effort == "high";
-assert custom.services.phoenixDeployment.securityReview.model == "gpt-6.1-sol";
-assert custom.services.phoenixDeployment.securityReview.effort == "medium";
+assert on.services.phoenixDeployment.securityReview.model == "claude-sonnet-5-5";
+assert on.services.phoenixDeployment.securityReview.effort == "medium";
+assert custom.services.phoenixDeployment.securityReview.model == "claude-opus-5-5";
+assert custom.services.phoenixDeployment.securityReview.effort == "high";
 assert lib.hasInfix "<allow_active>auth_admin</allow_active>" on.environment.etc.${baselinePolicy}.text;
 assert !(lib.hasInfix "auth_admin_keep" on.environment.etc.${baselinePolicy}.text);
 assert lib.hasInfix ''if [ "$#" -ne 0 ]; then exit 2; fi'' source;

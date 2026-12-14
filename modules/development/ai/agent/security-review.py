@@ -44,7 +44,7 @@ def legacy_policy_digest(config):
 
 
 TOOL_KEYS = ('python', 'nix', 'nixStore', 'nixEnv', 'bwrap', 'setpriv',
-             'systemdRun', 'systemctl', 'codex', 'caBundle', 'targetGuard')
+             'systemdRun', 'systemctl', 'claude', 'caBundle', 'targetGuard')
 HELPER_BINDINGS = {'AUTHORIZATION_PATH': 'authorizationLibrary',
                    'TRANSPORT_PATH': 'deploymentTransportPolicy',
                    'SOURCE_MANIFEST_PATH': 'sourceManifestLibrary'}
@@ -100,7 +100,7 @@ def policy_digest(config):
             digest.update(key.encode() + b'\0' + authority_bytes(config, key) + b'\0')
     keys = ('adapter', 'clientUid', 'operatorUid', 'updaterUid', 'modelReviewEnabled',
             'reservations', 'disruptionGuard', 'activationEnvironment', 'model', 'effort',
-            'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
+            'maxTurns', 'maxBudgetUsd', 'reviewTimeout', 'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
             'securityReviewState', 'reviewHome', 'work', 'baseline', 'activationLock', 'activationSpool',
             'commandState', 'disruptionState', 'disruptionInfo')
     settings = {key: config.get(key) for key in keys}

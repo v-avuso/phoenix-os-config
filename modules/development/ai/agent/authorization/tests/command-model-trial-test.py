@@ -18,10 +18,10 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class Safety(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.root=Path(tmp.name)
-        self.public=dict(version=1,gateBwrap='/fixed/gate-bwrap',gateCodex='/fixed/gate-codex',trialAuthority=str(self.root/'authority'),
-            controller='/fixed/controller',config=str(self.root/'config'),executable='/fixed/id',provider='/fixed/codex',operatorUid=1000)
-        self.config=dict(operatorUid=1000,clientUid=1000,modelReviewEnabled=True,adapter='codex',model='gpt-6-luna',effort='high',
-            reviewerUser='phoenix-deploy-review',reviewHome='/var/lib/phoenix-deploy-review',codex='/fixed/codex',
+        self.public=dict(version=1,gateBwrap='/fixed/gate-bwrap',gateReviewer='/fixed/gate-reviewer',trialAuthority=str(self.root/'authority'),
+            controller='/fixed/controller',config=str(self.root/'config'),executable='/fixed/id',provider='/fixed/claude',operatorUid=1000)
+        self.config=dict(operatorUid=1000,clientUid=1000,modelReviewEnabled=True,adapter='claude',model='claude-sonnet-5-5',effort='medium',
+            reviewerUser='phoenix-deploy-review',reviewHome='/var/lib/phoenix-deploy-review',claude='/fixed/claude',
             commandLibrary='/fixed/library',commandExec='/fixed/executor',reviewScript='/fixed/review',commandReviewPolicy='/fixed/policy',
             python='/fixed/python',systemdRun='/fixed/systemd-run',systemctl='/fixed/systemctl',setpriv='/fixed/setpriv',work='/host/requests',commandState='/host/cache',
             commands=dict(enable=True,entries={'identity-review':dict(executable='/fixed/id',arguments=['-u'],rationale='Read UID only',mode='review',timeout=10)}))
@@ -57,7 +57,7 @@ class Safety(unittest.TestCase):
         self.assertEqual(stat.S_IMODE((root/'cache').stat().st_mode),0o700)
         self.assertEqual(stat.S_IMODE((root/'config.json').stat().st_mode),0o444)
         self.assertEqual(stat.S_IMODE(used.stat().st_mode),0o600)
-        self.assertEqual(used.read_text(),'0');self.assertEqual(trial['codex'],self.public['gateCodex'])
+        self.assertEqual(used.read_text(),'0');self.assertEqual(trial['claude'],self.public['gateReviewer'])
         self.assertEqual((root/'current-authority').resolve(),Path(self.public['trialAuthority']))
     def test_cleanup_never_selects_unrelated_unit(self):
         with patch.object(m.subprocess,'run') as run:

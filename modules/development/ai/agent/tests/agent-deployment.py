@@ -21,6 +21,11 @@ routine = importlib.util.module_from_spec(routine_spec)
 routine_spec.loader.exec_module(routine)
 
 
+def claude_result(verdict):
+    """Claude Code -p --output-format json success envelope."""
+    return json.dumps(dict(type='result', subtype='success', is_error=False, structured_output=verdict)).encode()
+
+
 class DeploymentTests(unittest.TestCase):
     def test_policy_transition_requires_administrator_before_activation(self):
         config = dict(modelReviewEnabled=True, securityReviewState='/protected', target='metal')
@@ -70,14 +75,12 @@ class DeploymentTests(unittest.TestCase):
                         verdict['context'] = []
                         if context_round:
                             verdict.update(approved=None, context=[dict(source='baseline', path='context.nix', start=1, end=1)])
-                    work = Path(argv[argv.index('/work') - 1])
-                    (work / 'verdict.json').write_text(json.dumps(verdict))
-                    return b''
-                self.live_review = dict(codex='/fixed/codex', bwrap='/fixed/bwrap', caBundle='/fixed/ca',
-                                        reviewHome='/var/lib/phoenix-deploy-review', model='gpt-6-luna', effort='high')
+                    return claude_result(verdict)
+                self.live_review = dict(claude='/fixed/claude', bwrap='/fixed/bwrap', caBundle='/fixed/ca',
+                                        reviewHome='/var/lib/phoenix-deploy-review', model='claude-sonnet-5-5', effort='medium')
                 original_is_file = Path.is_file
                 def auth_metadata(path):
-                    return True if str(path) == '/var/lib/phoenix-deploy-review/auth.json' else original_is_file(path)
+                    return True if str(path) == '/var/lib/phoenix-deploy-review/.credentials.json' else original_is_file(path)
                 try:
                     with mock.patch.object(deploy, 'load_review', return_value=review), \
                          mock.patch.object(Path, 'is_file', auth_metadata), \
@@ -411,7 +414,7 @@ class DeploymentTests(unittest.TestCase):
             login.mkdir(mode=0o700); state.mkdir(mode=0o700)
             original = root / 'original'
             original.write_text('{"credential": "never-print"}')
-            auth = login / 'auth.json'
+            auth = login / '.credentials.json'
             config = dict(migrationMarker=str(root / 'migrated'), loginHome=str(login), reviewHome=str(state), clientUid=os.getuid() + 1, operatorUid=os.getuid(), reviewerUser='reviewer')
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
             with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(deploy.os, 'getuid', return_value=0), mock.patch.object(deploy.pwd, 'getpwnam', return_value=account):
@@ -423,7 +426,7 @@ class DeploymentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'authentication'):
                     deploy.bootstrap(config)
                 auth.unlink(); auth.write_text('{"new": "protected"}')
-                destination = state / 'auth.json'
+                destination = state / '.credentials.json'
                 destination.symlink_to(original)
                 deploy.bootstrap(config)
                 self.assertFalse(destination.is_symlink())
@@ -437,7 +440,7 @@ class DeploymentTests(unittest.TestCase):
     def test_retained_auth_owned_by_agent_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            (home / 'auth.json').write_text('{}')
+            (home / '.credentials.json').write_text('{}')
             config = {'operatorUid': os.getuid() + 1, 'clientUid': os.getuid(),
                       'migrationMarker': str(home / 'migrated')}
             fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY)
@@ -446,7 +449,7 @@ class DeploymentTests(unittest.TestCase):
                     deploy.bootstrap_transfer(config, fd)
             finally:
                 os.close(fd)
-            self.assertTrue((home / 'auth.json').is_file())
+            self.assertTrue((home / '.credentials.json').is_file())
 
     def test_operator_identity_is_separate_and_validated(self):
         self.assertEqual(deploy.operator_uid({'operatorUid': 1000, 'clientUid': 2000}), 1000)
@@ -1190,7 +1193,7 @@ class DeploymentTests(unittest.TestCase):
             state.mkdir()
             auth = root / 'auth'
             auth.mkdir()
-            (auth / 'auth.json').write_text('fixture-only')
+            (auth / '.credentials.json').write_text('fixture-only')
             review = deploy.load_review({'reviewScript': str(owner / 'deploy-review.py')})
             security = self.security()
             requests = root / 'requests'
@@ -1199,8 +1202,8 @@ class DeploymentTests(unittest.TestCase):
                 reviewHome=str(auth), nix='nix', nixStore='nix-store', baseline=str(baseline),
                 python='python', controller=str(owner / 'deployment.py'), configPath='fixture', systemdRun='systemd-run',
                 reviewScript=str(owner / 'deploy-review.py'), securityReviewScript=str(owner / 'security-review.py'),
-                securityReviewState=str(state), policy=str(owner / 'review-policy.md'), codex='codex', bwrap='bwrap',
-                caBundle='/fixture/cert', model='gpt-6.1-sol', effort='medium', modelReviewEnabled=True, operatorUid=1000, clientUid=1000,
+                securityReviewState=str(state), policy=str(owner / 'review-policy.md'), claude='claude', bwrap='bwrap', adapter='claude', maxTurns=2, maxBudgetUsd='1',
+                caBundle='/fixture/cert', model='claude-sonnet-5-5', effort='medium', modelReviewEnabled=True, operatorUid=1000, clientUid=1000,
                 authorizationPolicy=deploy.authorization.default_policy(True, 1000, 1000))
             config['securityIdentityVersion'] = identity_version
             frozen_sources, closures, prompts = {}, {}, []
@@ -1263,8 +1266,7 @@ class DeploymentTests(unittest.TestCase):
                     raise ValueError('SECRET credential stderr must not escape')
                 verdict = dict(payload['binding'], approved=decision != 'deny', summary='fixture security decision')
                 # Bubblewrap work mount is immediately before its /work destination.
-                work = Path(argv[argv.index('/work') - 1])
-                schema = json.loads((work / 'schema.json').read_text())
+                schema = json.loads(argv[argv.index('--json-schema') + 1])
                 if mixed_toolchain:
                     self.assertNotIn('toolchainPredecessor', payload['binding'])
                     for key, value in payload['binding'].items():
@@ -1276,8 +1278,7 @@ class DeploymentTests(unittest.TestCase):
                         verdict.update(approved=None, context=[dict(source='baseline', path='context.nix', start=1, end=1)])
                 else:
                     self.assertIn('needed context', prompt)
-                (work / 'verdict.json').write_text(json.dumps(verdict))
-                return b''
+                return claude_result(verdict)
 
             def user_command(config, user, argv, run, **kwargs):
                 if argv[:3] == ['nix', 'store', 'add-path']:
@@ -1732,7 +1733,7 @@ class DeploymentTests(unittest.TestCase):
                 for key, filename in [('policy', 'review-policy.md'), ('reviewScript', 'deploy-review.py'), ('securityReviewScript', 'security-review.py'), ('controller', 'deployment.py')]:
                     contents = (owner / filename).read_text().replace('@authorizationLibrary@', library).replace('@deploymentTransportPolicy@', transport).replace('@sourceManifestLibrary@', manifest)
                     path = repo / filename; path.write_text(contents); config[key] = str(path)
-                config.update(authorizationLibrary=library, deploymentTransportPolicy=transport, sourceManifestLibrary=manifest, adapter='codex', model='gpt-6-luna', effort='high')
+                config.update(authorizationLibrary=library, deploymentTransportPolicy=transport, sourceManifestLibrary=manifest, adapter='claude', model='claude-sonnet-5-5', effort='medium')
                 return config
             first, relocated = snapshot('repository-a'), snapshot('repository-b')
             (root / 'repository-b/unrelated-doc.md').write_text('unrelated repository change')

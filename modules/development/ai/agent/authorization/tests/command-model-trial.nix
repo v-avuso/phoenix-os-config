@@ -22,26 +22,26 @@ let
     } ];
   }).config;
   parts = lib.splitString " " on.systemd.services.phoenix-deploy.serviceConfig.ExecStart;
-  reviewer = pkgs.callPackage ../../reviewer-codex.nix { };
+  reviewer = pkgs.callPackage ../../reviewer-claude.nix { inherit (pkgs) path; };
   gate = mode: executable: pkgs.writeShellScript "command-trial-${mode}" ''
     exec ${pkgs.python3}/bin/python3 -I ${../../tests/review-call-gate.py} ${mode} ${executable} "$@"
   '';
   gateBwrap = gate "bwrap" "${pkgs.bubblewrap}/bin/bwrap";
-  gateCodex = gate "codex" "${reviewer}/bin/codex";
+  gateReviewer = gate "reviewer" "${reviewer}/bin/claude";
   publication = on.environment.etc."phoenix-authorization/command-authority.json".source;
   trialAuthority = pkgs.writeText "command-trial-authority.json" (builtins.toJSON {
     registry = on.phoenix.authorization.commands;
     candidate = toString publication;
-    instrumentation = { inherit gateBwrap gateCodex; callLimit = 1; };
+    instrumentation = { inherit gateBwrap gateReviewer; callLimit = 1; };
     helper = builtins.hashString "sha256" (builtins.readFile ./command-model-trial.py);
   });
   descriptor = pkgs.writeText "command-model-trial.json" (builtins.toJSON {
     version = 1;
-    inherit gateBwrap gateCodex trialAuthority;
+    inherit gateBwrap gateReviewer trialAuthority;
     controller = builtins.elemAt parts 2;
     config = builtins.elemAt parts 3;
     executable = "${pkgs.coreutils}/bin/id";
-    provider = "${reviewer}/bin/codex";
+    provider = "${reviewer}/bin/claude";
     operatorUid = on.users.users.${(import ../../../../../../config/user.nix { inherit lib; }).name}.uid;
   });
   entry = name: mode: pkgs.writeShellScriptBin name ''
@@ -52,8 +52,8 @@ in
 assert builtins.length parts == 5;
 assert builtins.elemAt parts 1 == "-I" && builtins.elemAt parts 4 == "serve";
 assert !production.phoenix.authorization.commands.enable;
-assert on.services.phoenixDeployment.securityReview.model == "gpt-6-luna";
-assert on.services.phoenixDeployment.securityReview.effort == "high";
+assert on.services.phoenixDeployment.securityReview.model == "claude-sonnet-5-5";
+assert on.services.phoenixDeployment.securityReview.effort == "medium";
 pkgs.symlinkJoin {
   name = "phoenix-command-model-trial";
   paths = [

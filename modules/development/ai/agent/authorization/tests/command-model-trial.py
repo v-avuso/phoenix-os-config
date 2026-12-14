@@ -25,13 +25,13 @@ def immutable(path):
 
 
 def validate_config(public, config):
-    if (set(public) != {'version','gateBwrap','gateCodex','trialAuthority','controller','config','executable','provider','operatorUid'}
+    if (set(public) != {'version','gateBwrap','gateReviewer','trialAuthority','controller','config','executable','provider','operatorUid'}
             or public['version'] != 1 or type(public['operatorUid']) is not int or public['operatorUid'] <= 0
             or config['operatorUid'] != public['operatorUid'] or config['clientUid'] != public['operatorUid']
-            or config.get('modelReviewEnabled') is not True or config.get('adapter') != 'codex'
-            or (config['model'],config['effort']) != ('gpt-6-luna','high')
+            or config.get('modelReviewEnabled') is not True or config.get('adapter') != 'claude'
+            or (config['model'],config['effort']) != ('claude-sonnet-5-5','medium')
             or config['reviewerUser'] != 'phoenix-deploy-review' or config['reviewHome'] != '/var/lib/phoenix-deploy-review'
-            or config['codex'] != public['provider']):
+            or config['claude'] != public['provider']):
         raise ValueError('trial-config-invalid')
     entries = config['commands']['entries']
     if config['commands']['enable'] is not True or set(entries) != {'identity-review'}:
@@ -42,7 +42,7 @@ def validate_config(public, config):
             or entry['mode'] != 'review' or entry['timeout'] != 10
             or not isinstance(entry['rationale'],str) or not entry['rationale'].strip()):
         raise ValueError('trial-config-invalid')
-    for path in (public['controller'],public['config'],public['gateBwrap'],public['gateCodex'],
+    for path in (public['controller'],public['config'],public['gateBwrap'],public['gateReviewer'],
                  public['trialAuthority'],public['provider'],public['executable'],config['commandLibrary'],
                  config['commandExec'],config['reviewScript'],config['commandReviewPolicy'],config['python'],
                  config['systemdRun'],config['systemctl'],config['setpriv']):
@@ -66,7 +66,7 @@ def private_config(config, public, root, reviewer):
     os.chown(used,reviewer.pw_uid,reviewer.pw_gid)
     current = root/'current-authority'; current.symlink_to(public['trialAuthority'])
     trial = dict(config,work=str(work),commandState=str(state),commandCurrentAuthority=str(current),
-                 commandAuthority=public['trialAuthority'],bwrap=public['gateBwrap'],codex=public['gateCodex'])
+                 commandAuthority=public['trialAuthority'],bwrap=public['gateBwrap'],claude=public['gateReviewer'])
     path = root/'config.json';trial['configPath']=str(path)
     path.write_text(json.dumps(trial));path.chmod(0o444)
     return trial,used

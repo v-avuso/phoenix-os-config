@@ -149,7 +149,7 @@ def integration(deploy, review, trial, public, root, source, runtime, profile, p
     budget = root / 'budget'; budget.mkdir(mode=0o755)
     token = budget / 'used'; token.write_text('0'); token.chmod(0o600)
     os.chown(token, reviewer.pw_uid, reviewer.pw_gid)
-    trial = dict(trial, bwrap=public['gateBwrap'], codex=public['gateCodex'], nix=public['offlineNix'])
+    trial = dict(trial, bwrap=public['gateBwrap'], claude=public['gateReviewer'], nix=public['offlineNix'])
     config_path = root / 'integration.json'
     trial['configPath'] = str(config_path)
     config_path.write_text(json.dumps(trial)); config_path.chmod(0o444)

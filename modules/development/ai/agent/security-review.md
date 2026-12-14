@@ -7,8 +7,8 @@ installation was verified at recorded checkpoint `efcd866`: runtime and boot
 profile both resolved to `cq08hmp1izm7m9yr4arfl1xyxrig6csl`, from frozen source
 `n2w6...-source`. These identities are receipts; current runtime/profile, activated
 source/provenance and root authorization journal are authoritative. The repository
-controller/policy select review ON, `gpt-6-luna`/
-`high`; other experimental controls remain OFF. Its legacy `modelReview.enable`
+controller/policy select review ON, Claude Code `claude-sonnet-5-5`/
+`medium`; other experimental controls remain OFF. Its legacy `modelReview.enable`
 option is an alias. Authentication, dirty-source
 freezing, exact closure binding, disruption checks, reservations and rollback
 apply independently of AI. Routine updates use the deterministic validator with
@@ -159,28 +159,39 @@ No verified GNOME upstream fix was found in the bounded search. Official sources
 ```nix
 services.phoenixDeployment.securityReview = {
   enable = true; # repository selection; reusable default remains false
-  adapter = "codex";
-  model = "gpt-6-luna";
-  effort = "high";
+  adapter = "claude"; # only implemented adapter; Codex was removed (cost)
+  model = "claude-sonnet-5-5";
+  effort = "medium";
+  maxTurns = 2;        # --max-turns per invocation (one structured-output retry)
+  maxBudgetUsd = "1";  # --max-budget-usd per invocation (client-side estimate)
+  timeout = 300;       # seconds per invocation; process group killed after
 };
 ```
 
-Only the existing isolated Codex adapter is implemented. Other adapters are
-rejected. The reviewer CLI stays pinned independently of the everyday CLI.
-Model/effort are requested settings; actual availability and compatibility need
-an isolated retained-auth trial. No trial, sign-in, paid model call or retry occurs
-when building or running the fixtures.
+The reviewer runs `claude -p` (Claude Code from publisher Nixpkgs, see
+`reviewer-claude.nix`) on the operator's **subscription** login, never API credits:
+bubblewrap `--clearenv` drops `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`, `--bare`
+is never used (it requires an API key), and `CLAUDE_CONFIG_DIR` is the protected
+reviewer home holding `.credentials.json`. Tools, MCP, settings, hooks, slash
+commands and session files are disabled; the policy is the system prompt and the
+verdict arrives as `--json-schema` structured output. Headless subscription usage
+draws on the plan's limits; `--max-budget-usd` is a client-side estimate stop.
+Sign in once with `phoenix-review-login` (interactive `claude auth login
+--claudeai`) then `phoenix-deploy-bootstrap` moves the credentials into the
+protected home. A missing/expired login, limit hit or any failure fails closed;
+the authenticated Polkit override stays the manual approval path. Routine
+Nixpkgs updates may update the CLI as ordinary toolchain identity.
+No sign-in or model call occurs when building or running the fixtures.
 
 Every deployment freezes permitted Git-visible tracked/new/deleted content and
 file modes before building. That complete snapshot is source transport, not the
 AI prompt. The model receives the local security diff, exact binding and a
 baseline/candidate file/line index. It can ask for one bounded explicit context
-round: at most eight ranges and 128 KiB serialized context. At most two controller
+round: at most eight ranges and 64 KiB serialized context. At most two controller
 CLI invocations occur. Policy, binding, diff, index and schema together have a
-1 MiB serialized input limit; each invocation retains its 600-second timeout,
-output bound and compaction rejection. The approximately 24,000-token warning is
-advisory. Native CLI internal API calls and cumulative token cost are unknown and
-not hard capped. No upstream dependency-review batches run.
+256 KiB serialized input limit (larger diffs fail closed to the override); each
+invocation has the turn/budget/time caps above, an output bound and compaction
+rejection. The approximately 24,000-token warning is advisory. No upstream dependency-review batches run.
 
 ## Baseline and checkpoint reuse
 
@@ -272,7 +283,7 @@ Read-only native inspection confirmed the following installed binding:
 | Protected record | `/var/lib/phoenix-deploy/security-review/6b647c6099bedcfebc4073046b871e9cd10195ab30f938c976e3ab0036b84cd4.approved.json` |
 | Installed policy/execution digest | `1363552c463b55016da001d659a8849f2ce610dd3c7ee38602fa70d0d44b1b54` |
 | Record creation | `2026-10-24T07:37:00.954215Z` (09:37 CEST) |
-| Reviewer configuration | Isolated Codex adapter, CLI 0.159.0, requested model `gpt-6-luna`, effort `high`; not a signed attestation of the provider's model version |
+| Reviewer configuration | Isolated Claude Code adapter (Nixpkgs `claude-code`), requested model `claude-sonnet-5-5`, effort `medium`; not a signed attestation of the provider's model version |
 
 The controller journal records normal review of a **20,222-byte diff** at 09:36:40,
 approval at 09:37:00 and successful protected switch at 09:37:06 CEST, without
@@ -421,16 +432,18 @@ The reviewed immutable public JSON configuration has exactly these fields:
 
 ```json
 {
-  "codex": "/nix/store/PINNED-codex-0.159.0/bin/codex",
+  "claude": "/nix/store/PINNED-claude-code-VERSION/bin/claude",
   "bwrap": "/nix/store/PINNED-bubblewrap/bin/bwrap",
   "caBundle": "/nix/store/PINNED-cacert/etc/ssl/certs/ca-bundle.crt",
   "reviewHome": "/var/lib/phoenix-deploy-review",
-  "model": "gpt-6-luna",
-  "effort": "high"
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "maxTurns": 2,
+  "maxBudgetUsd": "1"
 }
 ```
 
-Resolve `codex` from the locked package set's `callPackage ./reviewer-codex.nix {}`;
+Resolve `claude` from the locked package set's `callPackage ./reviewer-claude.nix { inherit (pkgs) path; }`;
 do not select another cached package solely by version. The operator authenticates
 one concrete immutable command using the supported native Polkit dialog:
 
@@ -470,7 +483,7 @@ The exact immutable source `91112be`, packaged at
 `/nix/store/lc944afdgl4hamk1cjpxvswca3kfvnwk-source`, passed through the native
 Polkit → setpriv route as actual protected UID 989. Public configuration was
 `/nix/store/ajhmkb0js5ngcgg9wk7wmpmkl023ddgq-phoenix-review-trial.json`, selecting
-the independently pinned Codex 0.159.0 reviewer, `gpt-6-luna` and `high` effort.
+the packaged Claude Code reviewer, `claude-sonnet-5-5` and `medium` effort.
 The static receipt was:
 
 ```json

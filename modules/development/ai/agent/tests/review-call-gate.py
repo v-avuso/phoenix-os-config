@@ -23,7 +23,7 @@ def main(mode, executable, arguments):
                 or not str(root).startswith('/var/tmp/phoenix-checkpoint-trial-') or root.stat().st_uid != 0):
             raise ValueError('trial-work-binding-invalid')
         arguments = ['--bind', str(root / 'budget'), '/trial-gate', *arguments]
-    elif mode == 'codex':
+    elif mode == 'reviewer':
         consume(Path('/trial-gate/used'))
     else:
         raise ValueError('trial-mode-invalid')

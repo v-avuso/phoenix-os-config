@@ -115,7 +115,7 @@ class RunnerTests(unittest.TestCase):
         review = deploy.load_review({'reviewScript': str(ROOT / 'modules/development/ai/agent/deploy-review.py')})
         self.assertEqual((candidate.SOURCE_LIMIT, candidate.WIRE_LIMIT), (deploy.SOURCE_LIMIT, deploy.LIMIT))
         self.assertEqual((review.SOURCE_LIMIT, review.WIRE_LIMIT), (candidate.SOURCE_LIMIT, candidate.WIRE_LIMIT))
-        self.assertEqual(review.REVIEW_INPUT_LIMIT, 1024 * 1024)
+        self.assertEqual(review.REVIEW_INPUT_LIMIT, 256 * 1024)
         # A single blob exceeds both the former source cap and generic command-output cap.
         (self.repo / 'large.nix').write_text('\x01' * (3 * 1024 * 1024))
         self.git('add', 'large.nix')

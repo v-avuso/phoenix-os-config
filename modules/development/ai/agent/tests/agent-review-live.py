@@ -23,14 +23,14 @@ def immutable_file(value):
 
 def configuration(path):
     config = json.loads(Path(immutable_file(path)).read_text())
-    if set(config) != {'codex', 'bwrap', 'caBundle', 'reviewHome', 'model', 'effort'}:
+    if set(config) != {'claude', 'bwrap', 'caBundle', 'reviewHome', 'model', 'effort', 'maxTurns', 'maxBudgetUsd'}:
         raise ValueError('invalid trial configuration')
-    if (config['reviewHome'], config['model'], config['effort']) != ('/var/lib/phoenix-deploy-review', 'gpt-6-luna', 'high'):
+    if (config['reviewHome'], config['model'], config['effort']) != ('/var/lib/phoenix-deploy-review', 'claude-sonnet-5-5', 'medium'):
         raise ValueError('fixed reviewer identity/model required')
-    for key in ('codex', 'bwrap', 'caBundle'):
+    for key in ('claude', 'bwrap', 'caBundle'):
         config[key] = immutable_file(config[key])
-    if not re.fullmatch(r'/nix/store/[a-z0-9]{32}-codex-0\.159\.0/bin/codex', config['codex']):
-        raise ValueError('pinned reviewer CLI required')
+    if not re.fullmatch(r'/nix/store/[a-z0-9]{32}-claude-code-[0-9.]+/bin/claude', config['claude']):
+        raise ValueError('packaged reviewer CLI required')
     if Path(config['bwrap']).name != 'bwrap':
         raise ValueError('bubblewrap executable required')
     return config

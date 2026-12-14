@@ -7,7 +7,7 @@
   nixEnv = "${pkgs.nix}/bin/nix-env";
   systemdRun = "${pkgs.systemd}/bin/systemd-run";
   systemctl = "${pkgs.systemd}/bin/systemctl";
-  codex = if reviewer == null then null else "${reviewer}/bin/codex";
+  claude = if reviewer == null then null else "${reviewer}/bin/claude";
   bwrap = "${pkgs.bubblewrap}/bin/bwrap";
   caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   targetGuard = "${targetGuard}/bin/phoenix-target";

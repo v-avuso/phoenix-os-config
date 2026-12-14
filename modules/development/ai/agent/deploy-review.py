@@ -32,7 +32,8 @@ TRANSPORT_PATH = "@deploymentTransportPolicy@"
 TRANSPORT = json.loads((Path(TRANSPORT_PATH) if TRANSPORT_PATH.startswith("/") else Path(__file__).with_name("transport.json")).read_text())
 SOURCE_LIMIT = TRANSPORT["sourceBytes"]
 WIRE_LIMIT = TRANSPORT["wireBytes"]
-REVIEW_INPUT_LIMIT = 1024 * 1024
+# Lean sanity check: larger diffs fail closed to the Polkit override path.
+REVIEW_INPUT_LIMIT = 256 * 1024
 OUTPUT_LIMIT = 2 * 1024 * 1024
 
 
@@ -87,22 +88,22 @@ def run(argv, *, cwd=None, env=None, data=None, timeout=60, fail_on_compaction=F
                 raise ReviewVerdictError("review-output-limit") if fail_on_compaction else CommandError("command-output-limit")
             errors.seek(0)
             error_output = errors.read()
-            # Pinned Codex 0.159 non-JSON exec prints this standalone marker for
-            # every completed ContextCompaction item. JSON exec drops those items.
-            # Never accept its later verdict after source evidence was compacted.
+            # Never accept a verdict after source evidence was compacted.
             if fail_on_compaction and b"context compacted" in error_output.splitlines():
                 raise ReviewVerdictError("context-compacted")
             output.seek(0)
             result = output.read()
             if process.returncode:
                 if fail_on_compaction:
-                    lowered = error_output.lower()
+                    # Claude Code -p reports typed errors in its JSON result.
+                    lowered = error_output.lower() + b"\n" + result[:65536].lower()
                     categories = (
+                        ("review-limit-exceeded", (b"error_max_turns", b"error_max_budget", b"budget_exhausted")),
                         ("review-cli-incompatible-suspected", (b"unexpected argument", b"unrecognized option", b"unknown option")),
                         ("review-model-unavailable-suspected", (b"model is not supported", b"model not found", b"model does not exist")),
-                        ("review-rate-limit-suspected", (b"rate limit", b"usage limit", b"quota exceeded")),
+                        ("review-rate-limit-suspected", (b"rate limit", b"usage limit", b"quota exceeded", b"hit your limit", b"overloaded")),
                         ("review-transport-failed-suspected", (b"connection refused", b"connection reset", b"error sending request", b"network is unreachable")),
-                        ("review-authentication-failed", (b"refresh token", b"not logged in", b"authentication failed", b"401 unauthorized")),
+                        ("review-authentication-failed", (b"refresh token", b"not logged in", b"authentication failed", b"401 unauthorized", b"authentication_error", b"invalid bearer token", b"invalid api key", b"/login", b"oauth token has expired")),
                         ("review-context-oversized", (b"context window", b"context length", b"too many tokens")),
                     )
                     # Stderr can contain echoed evidence: these are diagnostics,
@@ -287,7 +288,7 @@ def validate_verdict(verdict, binding):
         raise ReviewDenied(verdict)
 
 
-CONTEXT_LIMIT = 128 * 1024
+CONTEXT_LIMIT = 64 * 1024
 CONTEXT_RANGES = 8
 
 
@@ -318,15 +319,14 @@ def resolve_context(requests, sources):
 
 
 def review(config, binding, files, diff, temporary, baseline=None):
-    if config.get('adapter', 'codex') != 'codex':
+    if config.get('adapter') != 'claude':
         raise ReviewVerdictError('review-adapter-unsupported')
     home = temporary / "home"
-    codex_home = home / ".codex"
-    codex_home.mkdir(parents=True, mode=0o700)
-    # Separate durable login preserves refreshed OAuth tokens without sharing
-    # Native Codex authentication or importing its configuration.
+    home.mkdir(mode=0o700)
+    # Dedicated retained subscription login (CLAUDE_CONFIG_DIR); never the
+    # operator's own Claude state and never API-key authentication.
     reviewer_home = Path(config["reviewHome"]).resolve()
-    if not (reviewer_home / "auth.json").is_file():
+    if not (reviewer_home / ".credentials.json").is_file():
         raise ReviewVerdictError("review-authentication-missing")
     work = temporary / "work"
     work.mkdir()
@@ -349,57 +349,65 @@ def review(config, binding, files, diff, temporary, baseline=None):
             "path": {"type": "string"}, "start": {"type": "integer", "minimum": 1},
             "end": {"type": "integer", "minimum": 1}}}}
     schema_text = json.dumps(first_schema)
-    (work / "schema.json").write_text(schema_text)
     sources = {"candidate": files, "baseline": baseline or {}}
     payload = json.dumps({"binding": binding, "diff": diff, "index": context_index(sources)})
-    instruction = Path(config["policy"]).read_text() + "\nReturn final approved boolean with empty context, or approved=null and explicit context ranges. Source data follows:\n" + payload
+    instruction = ("Return final approved boolean with empty context, or approved=null and explicit context ranges. "
+                   "Source data follows:\n" + payload)
     instruction_bytes = instruction.encode()
     # Bound serialized policy/diff/index/binding and requested context, separate
     # from complete source transport capacity. Include
     # output schema. CLI-internal instructions and model tokens remain separate;
     # overflow/error and observed compaction always fail the review closed.
-    if len(instruction_bytes) + len(schema_text.encode()) > REVIEW_INPUT_LIMIT:
+    policy_bytes = len(Path(config["policy"]).read_bytes())
+    if policy_bytes + len(instruction_bytes) + len(schema_text.encode()) > REVIEW_INPUT_LIMIT:
         raise ReviewVerdictError("review-context-oversized")
     # Fresh empty cwd plus mount namespace avoids inherited project instructions
     # and access to the user's home. Only dedicated reviewer state is exposed.
     # NixOS /etc/ssl certificate symlinks point through /etc/static, which is
     # deliberately absent. Bind the immutable CA bundle as real files instead.
-    command = [config["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
-               "--ro-bind", "/nix/store", "/nix/store", "--proc", "/proc", "--dev", "/dev",
-               "--tmpfs", "/tmp", "--dir", "/etc", "--dir", "/etc/ssl", "--dir", "/etc/ssl/certs",
-               "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-certificates.crt",
-               "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-bundle.crt",
-               "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
-               "--bind", str(home), "/home/reviewer",
-               "--bind", str(reviewer_home), "/home/reviewer/.codex", "--bind", str(work), "/work",
-               "--clearenv", "--setenv", "HOME", "/home/reviewer",
-               "--setenv", "CODEX_HOME", "/home/reviewer/.codex",
-               "--setenv", "SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt",
-               "--setenv", "PATH", "/nonexistent", "--chdir", "/work",
-               config["codex"], "exec", "--color", "never", "--ignore-user-config", "--ignore-rules", "--ephemeral",
-               "--skip-git-repo-check", "--sandbox", "read-only", "--model", config["model"],
-               "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0",
-               "-c", "features.shell_tool=false", "-c", "features.shell_snapshot=false",
-               "-c", "features.code_mode.enabled=false", "-c", "features.apps=false",
-               "-c", "features.hooks=false", "-c", "features.multi_agent=false",
-               "-c", "features.view_image=false", "-c", "features.computer_use=false",
-               "-c", "features.browser_use=false", "-c", "features.browser_use_external=false",
-               "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="' + config["effort"] + '"',
-               "--output-schema", "/work/schema.json", "--output-last-message", "/work/verdict.json", "-"]
-    # At most two controller invocations, without batches or automatic retries.
-    # Native CLI may make internal requests; this does not cap those requests.
+    # --clearenv drops ANTHROPIC_API_KEY & co., so only subscription OAuth applies
+    # (never --bare, which requires an API key). No tools, MCP, settings, hooks,
+    # slash commands or session files; hard turn/budget caps per invocation.
+    def command(schema_text):
+        return [config["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
+                "--ro-bind", "/nix/store", "/nix/store", "--proc", "/proc", "--dev", "/dev",
+                "--tmpfs", "/tmp", "--dir", "/etc", "--dir", "/etc/ssl", "--dir", "/etc/ssl/certs",
+                "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-certificates.crt",
+                "--ro-bind", config["caBundle"], "/etc/ssl/certs/ca-bundle.crt",
+                "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
+                "--bind", str(home), "/home/reviewer",
+                "--bind", str(reviewer_home), "/home/reviewer/.claude", "--bind", str(work), "/work",
+                "--clearenv", "--setenv", "HOME", "/home/reviewer",
+                "--setenv", "CLAUDE_CONFIG_DIR", "/home/reviewer/.claude",
+                "--setenv", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1",
+                "--setenv", "DISABLE_AUTOUPDATER", "1", "--setenv", "DISABLE_AUTO_COMPACT", "1",
+                "--setenv", "SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt",
+                "--setenv", "PATH", "/nonexistent", "--chdir", "/work",
+                config["claude"], "-p", "--output-format", "json", "--json-schema", schema_text,
+                "--model", config["model"], "--effort", config["effort"],
+                "--max-turns", str(config["maxTurns"]), "--max-budget-usd", str(config["maxBudgetUsd"]),
+                "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                "--disable-slash-commands", "--no-session-persistence",
+                "--system-prompt", Path(config["policy"]).read_text()]
+    # At most two controller invocations, without batches or automatic retries;
+    # each is capped by --max-turns, --max-budget-usd and the wall-clock timeout.
     for round_number in range(2):
         try:
-            run(command, data=instruction_bytes, timeout=config.get("reviewTimeout", 600), fail_on_compaction=True)
+            output = run(command(schema_text), data=instruction_bytes,
+                         timeout=config.get("reviewTimeout", 300), fail_on_compaction=True)
         except OSError:
             raise ReviewVerdictError("review-startup-failed") from None
-        verdict_path = work / "verdict.json"
         try:
-            if verdict_path.is_symlink() or verdict_path.stat().st_size > 16384:
+            if len(output) > OUTPUT_LIMIT:
                 raise ReviewVerdictError("schema-invalid")
-            verdict = json.loads(verdict_path.read_text())
-        except (OSError, json.JSONDecodeError, UnicodeError):
+            result = json.loads(output)
+        except (json.JSONDecodeError, UnicodeError):
             raise ReviewVerdictError("schema-invalid") from None
+        if not isinstance(result, dict) or result.get("is_error") or result.get("subtype") != "success":
+            raise ReviewVerdictError("schema-invalid")
+        verdict = result.get("structured_output")
+        if not isinstance(verdict, dict):
+            raise ReviewVerdictError("schema-invalid")
         if round_number == 0 and (not isinstance(verdict, dict) or "context" not in verdict):
             raise ReviewVerdictError("schema-invalid")
         if isinstance(verdict, dict) and "context" in verdict:
@@ -414,10 +422,8 @@ def review(config, binding, files, diff, temporary, baseline=None):
                 instruction_bytes = (instruction + "\nResolved context data follows. Return final verdict only:\n" +
                                      json.dumps(context)).encode()
                 schema_text = json.dumps(final_schema)
-                if len(instruction_bytes) + len(schema_text.encode()) > REVIEW_INPUT_LIMIT:
+                if policy_bytes + len(instruction_bytes) + len(schema_text.encode()) > REVIEW_INPUT_LIMIT:
                     raise ReviewVerdictError("review-context-oversized")
-                (work / "schema.json").write_text(schema_text)
-                verdict_path.unlink()
                 continue
             if verdict["context"] != []:
                 raise ReviewVerdictError("schema-invalid")
@@ -430,7 +436,7 @@ def review(config, binding, files, diff, temporary, baseline=None):
 def audit(config, binding, outcome, verdict=None, closure=None):
     """Private bounded observations only: these records are never gate inputs."""
     home = Path(config["reviewHome"])
-    if not (home / "auth.json").is_file():
+    if not (home / ".credentials.json").is_file():
         return  # Missing login must not create new auth/state directories.
     record = {key: binding[key] for key in ("source", "commit", "base", "target", "action")}
     record.update(timestamp=datetime.now(timezone.utc).isoformat(), outcome=outcome)

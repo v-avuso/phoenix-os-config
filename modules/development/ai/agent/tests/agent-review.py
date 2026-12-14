@@ -20,6 +20,12 @@ review = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(review)
 
 
+def claude_result(verdict):
+    """Claude Code -p --output-format json success envelope."""
+    return json.dumps(dict(type="result", subtype="success", is_error=False, num_turns=1,
+                           structured_output=verdict)).encode()
+
+
 class ReviewTests(unittest.TestCase):
     def test_native_operator_failures_reach_shared_cli_formatter(self):
         root = Path(__file__).resolve().parents[5]
@@ -359,11 +365,10 @@ class ReviewTests(unittest.TestCase):
                 else:
                     self.assertIn('context needed', prompt)
                     self.assertNotIn('secret-unrequested-context', prompt)
-                    schema = json.loads((temporary/'work/schema.json').read_text())
+                    schema = json.loads(argv[argv.index('--json-schema') + 1])
                     self.assertNotIn('context', schema['properties'])
                     verdict = dict(binding, approved=True, summary='safe')
-                (temporary/'work/verdict.json').write_text(json.dumps(verdict))
-                return b''
+                return claude_result(verdict)
             with mock.patch.object(review, 'run', side_effect=fixture):
                 result = review.review(config, binding, candidate, '-original\n+changed\n', temporary, baseline)
             self.assertTrue(result['approved'])
@@ -386,7 +391,7 @@ class ReviewTests(unittest.TestCase):
             temporary=Path(directory); config=self.review_config(temporary); binding={'source':'frozen'}
             verdict=dict(binding,approved=None,summary='need context',context=[dict(source='candidate',path='x',start=1,end=1)])
             def fixture(*args,**kwargs):
-                (temporary/'work/verdict.json').write_text(json.dumps(verdict)); return b''
+                return claude_result(verdict)
             with mock.patch.object(review,'run',side_effect=fixture) as calls:
                 with self.assertRaises(review.ReviewVerdictError): review.review(config,binding,{'x':'one'},'diff',temporary)
             self.assertEqual(calls.call_count,2)
@@ -396,8 +401,7 @@ class ReviewTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 temporary=Path(directory);config=self.review_config(temporary);binding={'source':'frozen'}
                 def fixture(*args,**kwargs):
-                    (temporary/'work/verdict.json').write_text(json.dumps(dict(binding,approved=approved,summary='security decision',context=[])))
-                    return b''
+                    return claude_result(dict(binding,approved=approved,summary='security decision',context=[]))
                 with mock.patch.object(review,'run',side_effect=fixture) as calls:
                     if approved:self.assertTrue(review.review(config,binding,{},'diff',temporary)['approved'])
                     else:
@@ -486,11 +490,11 @@ class ReviewTests(unittest.TestCase):
     def review_config(self, temporary, policy_text="trusted policy"):
         state = temporary / "state"
         state.mkdir()
-        (state / "auth.json").write_text("fixture-only-auth")
+        (state / ".credentials.json").write_text("fixture-only-auth")
         policy = temporary / "policy"
         policy.write_text(policy_text)
-        return dict(reviewHome=str(state), policy=str(policy), bwrap="bwrap", codex="codex",
-                    model="gpt-6.1-sol", effort="medium", caBundle="/nix/store/cert/ca-bundle.crt")
+        return dict(reviewHome=str(state), policy=str(policy), bwrap="bwrap", claude="claude", adapter="claude",
+                    model="claude-sonnet-5-5", effort="medium", maxTurns=2, maxBudgetUsd="1", caBundle="/nix/store/cert/ca-bundle.crt")
 
     def test_complete_serialized_instruction_and_schema_bound(self):
         for binding, policy_text, files, diff in [
@@ -518,12 +522,8 @@ class ReviewTests(unittest.TestCase):
             verdict = dict(binding, approved=True, summary="looks valid but compacted")
             original_run = review.run
             def execute_fixture(argv, **kwargs):
-                self.assertIn("--color", argv)
-                self.assertEqual(argv[argv.index("--color") + 1], "never")
-                self.assertNotIn("--json", argv)
-                self.assertNotIn("model_context_window", " ".join(argv))
-                script = ("from pathlib import Path; import sys; "
-                          "Path(" + repr(str(temporary / "work/verdict.json")) + ").write_text(" + repr(json.dumps(verdict)) + "); "
+                self.assertIn("-p", argv)
+                script = ("import sys; print(" + repr(claude_result(verdict).decode()) + "); "
                           "print('context compacted', file=sys.stderr)")
                 return original_run([sys.executable, "-c", script], **kwargs)
             with mock.patch.object(review, "run", side_effect=execute_fixture), mock.patch.object(review, "validate_verdict") as validate:
@@ -531,7 +531,35 @@ class ReviewTests(unittest.TestCase):
                     review.review(config, binding, {}, "", temporary)
                 self.assertEqual(rejected.exception.code, "context-compacted")
                 validate.assert_not_called()
-                self.assertEqual(json.loads((temporary / "work/verdict.json").read_text()), verdict)
+
+    def test_claude_invocation_caps_and_typed_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            config = self.review_config(temporary)
+            binding = {"source": "frozen"}
+            with mock.patch.object(review, "run", return_value=claude_result(dict(binding, approved=True, summary="ok", context=[]))) as run:
+                review.review(config, binding, {}, "diff", temporary)
+            argv = run.call_args.args[0]
+            options = {argv[index]: argv[index + 1] for index in range(len(argv) - 1) if argv[index].startswith("--")}
+            self.assertEqual((options["--max-turns"], options["--max-budget-usd"], options["--tools"]), ("2", "1", ""))
+            self.assertEqual(options["--setting-sources"], "")
+            self.assertEqual(options["--output-format"], "json")
+            self.assertIn("--strict-mcp-config", argv)
+            self.assertIn("--no-session-persistence", argv)
+            self.assertNotIn("--bare", argv)  # bare mode would require API-key billing
+            self.assertEqual(argv[argv.index("CLAUDE_CONFIG_DIR") + 1], "/home/reviewer/.claude")
+            self.assertEqual(run.call_args.kwargs["timeout"], 300)
+            for result in [dict(type="result", subtype="success", is_error=False, structured_output=None, result="prose"),
+                           dict(type="result", subtype="error_max_turns", is_error=True)]:
+                with self.subTest(result=result), mock.patch.object(review, "run", return_value=json.dumps(result).encode()):
+                    with self.assertRaises(review.ReviewVerdictError) as rejected:
+                        review.review(config, binding, {}, "diff", Path(tempfile.mkdtemp(dir=directory)))
+                    self.assertEqual(rejected.exception.code, "schema-invalid")
+        for subtype in ["error_max_turns", "error_max_budget_usd"]:
+            with self.subTest(subtype=subtype), self.assertRaises(review.ReviewVerdictError) as limited:
+                review.run([sys.executable, "-c", "import json,sys; print(json.dumps({'subtype': " + repr(subtype) + ", 'is_error': True})); sys.exit(1)"],
+                           fail_on_compaction=True)
+            self.assertEqual(limited.exception.code, "review-limit-exceeded")
 
     def test_source_resource_bound_keeps_all_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -543,7 +571,7 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source transport capacity"):
                 review.baseline_files(baseline)
         self.assertEqual(review.SOURCE_LIMIT, 4 * 1024 * 1024)
-        self.assertEqual(review.REVIEW_INPUT_LIMIT, 1024 * 1024)
+        self.assertEqual(review.REVIEW_INPUT_LIMIT, 256 * 1024)
         self.assertEqual(review.OUTPUT_LIMIT, 2 * 1024 * 1024)
 
     def test_deployed_diff(self):
@@ -557,11 +585,11 @@ class ReviewTests(unittest.TestCase):
             temporary = Path(directory)
             state = temporary / "state"
             state.mkdir()
-            (state / "auth.json").write_text("{}")
+            (state / ".credentials.json").write_text("{}")
             policy = temporary / "policy"
             policy.write_text("trusted policy")
-            config = dict(reviewHome=str(state), policy=str(policy), bwrap="bwrap", codex="codex",
-                          model="gpt-6.1-sol", effort="medium", caBundle="/nix/store/cert/ca-bundle.crt")
+            config = dict(reviewHome=str(state), policy=str(policy), bwrap="bwrap", claude="claude", adapter="claude",
+                          model="claude-sonnet-5-5", effort="medium", maxTurns=2, maxBudgetUsd="1", caBundle="/nix/store/cert/ca-bundle.crt")
             with mock.patch.object(review, "run", side_effect=ValueError("probe stopped")) as run:
                 with self.assertRaisesRegex(ValueError, "probe stopped"):
                     review.review(config, {"source": "frozen"}, {}, "", temporary)
@@ -597,7 +625,7 @@ class ReviewTests(unittest.TestCase):
             binding = dict(source="store", commit="sha", base="deployed", target="metal", action="review", reason="secret-prompt", nonce="non-reusable")
             review.audit(config, binding, "review-failed")
             self.assertFalse((home / "audit.jsonl").exists())
-            (home / "auth.json").write_text("credential-must-not-log")
+            (home / ".credentials.json").write_text("credential-must-not-log")
             review.audit(config, binding, "review-approved", dict(approved=True, summary="fine"))
             log = home / "audit.jsonl"
             self.assertEqual(log.stat().st_mode & 0o777, 0o600)
@@ -608,10 +636,10 @@ class ReviewTests(unittest.TestCase):
             review.audit(config, binding, "built", dict(approved=True, summary="fine"), "closure")
             self.assertTrue((home / "audit.previous.jsonl").exists())
             self.assertEqual(json.loads(log.read_text())["closure"], "closure")
-            log.unlink(); log.symlink_to(home / "auth.json")
+            log.unlink(); log.symlink_to(home / ".credentials.json")
             with self.assertRaises(OSError):
                 review.audit(config, binding, "built")
-            self.assertEqual((home / "auth.json").read_text(), "credential-must-not-log")
+            self.assertEqual((home / ".credentials.json").read_text(), "credential-must-not-log")
 
     def test_snapshot_preserves_tracked_relative_symlinks(self):
         with tempfile.TemporaryDirectory() as directory:

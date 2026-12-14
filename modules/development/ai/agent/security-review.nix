@@ -12,19 +12,36 @@
   options.services.phoenixDeployment.securityReview = {
     enable = lib.mkEnableOption "experimental diff-based deployment security review";
     adapter = lib.mkOption {
-      type = lib.types.enum [ "codex" ];
-      default = "codex";
-      description = "Implemented isolated review adapter; other backends are unsupported.";
+      type = lib.types.enum [ "claude" ];
+      default = "claude";
+      description = "Isolated Claude Code headless adapter on the operator's subscription login; Codex is removed.";
     };
     model = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9._-]{0,99}";
-      default = "gpt-6-luna";
-      description = "Model requested by the pinned reviewer CLI; availability needs an isolated retained-auth trial.";
+      default = "claude-sonnet-5-5";
+      description = "Model requested from Claude Code; availability needs a retained-auth trial.";
     };
     effort = lib.mkOption {
-      type = lib.types.enum [ "low" "medium" "high" "xhigh" ];
-      default = "high";
-      description = "Requested reasoning effort; actual model/CLI compatibility remains separately verified.";
+      type = lib.types.enum [ "low" "medium" "high" "xhigh" "max" ];
+      default = "medium";
+      description = "Requested effort; the review is a quick sanity check.";
+    };
+    # Hard per-invocation caps. The controller makes at most two invocations,
+    # so a malfunction cannot exceed twice these limits.
+    maxTurns = lib.mkOption {
+      type = lib.types.ints.between 1 4;
+      default = 2;
+      description = "Claude Code --max-turns per invocation (one structured-output retry).";
+    };
+    maxBudgetUsd = lib.mkOption {
+      type = lib.types.strMatching "[0-9]{1,2}(\\.[0-9]{1,2})?";
+      default = "1";
+      description = "Claude Code --max-budget-usd per invocation (client-side estimate).";
+    };
+    timeout = lib.mkOption {
+      type = lib.types.ints.between 30 900;
+      default = 300;
+      description = "Wall-clock seconds per invocation before the process group is killed.";
     };
   };
 }

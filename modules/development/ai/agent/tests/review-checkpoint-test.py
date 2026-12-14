@@ -194,7 +194,7 @@ class CheckpointTrialTests(unittest.TestCase):
             root = Path(directory)
             config = dict(reviewerUser='reviewer', builderUser='builder', target='metal',
                           operatorUid=1000, clientUid=2000, securityReviewState=str(root / 'checkpoints'))
-            public = dict(gateBwrap='/immutable/bwrap-gate', gateCodex='/immutable/codex-gate', offlineNix='/immutable/nix-offline')
+            public = dict(gateBwrap='/immutable/bwrap-gate', gateReviewer='/immutable/reviewer-gate', offlineNix='/immutable/nix-offline')
             review = SimpleNamespace(baseline_files=lambda _: {'README.md': 'baseline'},
                                      source_modes=lambda *_: {'README.md': '100644'})
             deploy = SimpleNamespace(trust_active=mock.Mock(), recheck_bound=mock.Mock(),
@@ -202,7 +202,7 @@ class CheckpointTrialTests(unittest.TestCase):
             calls = []
             def process(cfg, request, uid, pid, operator=False):
                 self.assertFalse(operator); self.assertEqual(uid, 2000)
-                self.assertEqual(cfg['codex'], public['gateCodex'])
+                self.assertEqual(cfg['claude'], public['gateReviewer'])
                 self.assertEqual(Path(cfg['configPath']).stat().st_mode & 0o777, 0o444)
                 self.assertEqual(request['files']['README.md'], 'baseline\n<!-- Isolated review integration acceptance; no configuration change. -->\n')
                 if not calls:

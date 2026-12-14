@@ -204,9 +204,9 @@ containment, decision and execution responsibilities.
   (`cq08hmp...`); use runtime/profile, activated provenance and root journal for
   the latest binding rather than treating this receipt as a moving generation.
   It reviews the frozen local diff and file/line index, with at most two controller
-  CLI invocations and one explicit context round (eight ranges, 128 KiB). Input
-  including policy/schema is capped at 1 MiB; output and execution are bounded.
-  Native CLI internal API requests and cumulative tokens are not hard capped.
+  Claude Code (`claude -p`, subscription login) invocations and one explicit
+  context round (eight ranges, 64 KiB). Input including policy/schema is capped
+  at 256 KiB; each invocation is capped by turns, estimated budget and timeout.
   The approximately 24,000-token diff warning is an estimate, not a gate.
   No automatic upstream dependency batches run; routine updates use zero AI.
   See

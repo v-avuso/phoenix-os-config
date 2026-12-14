@@ -37,8 +37,8 @@ let
     review = builtins.hashString "sha256" (builtins.readFile ./deploy-review.py);
     sourceManifest = builtins.hashString "sha256" (builtins.readFile ./source-manifest.py);
     prompt = builtins.hashString "sha256" (builtins.readFile ./authorization/command-review-policy.md);
-    provider = if cfg.securityReview.enable then toString reviewerCodexPackage else null;
-    inherit (cfg.securityReview) adapter model effort;
+    provider = if cfg.securityReview.enable then toString reviewerPackage else null;
+    inherit (cfg.securityReview) adapter model effort maxTurns maxBudgetUsd;
     reviewerUser = "phoenix-deploy-review";
     inherit (config.phoenix.agent) identity;
   });
@@ -88,9 +88,8 @@ let
   disruptionOverrideCommand = lib.optionals cfg.disruptionGuard.enable [
     "/run/wrappers/bin/pkexec" "--disable-internal-agent" (toString disruptionOverride)
   ];
-  # The privileged reviewer is a separate control-plane dependency. Everyday
-  # CLI freshness must not silently replace the code enforcing review isolation.
-  reviewerCodexPackage = pkgs.callPackage ./reviewer-codex.nix { };
+  # Protected reviewer CLI from publisher Nixpkgs; see reviewer-claude.nix.
+  reviewerPackage = pkgs.callPackage ./reviewer-claude.nix { inherit (pkgs) path; };
   reviewConfig = pkgs.writeText "phoenix-review.json" (
     builtins.toJSON {
       repo = user.repoDirectory;
@@ -108,7 +107,7 @@ let
       disruptionInfo = "/run/phoenix-deploy";
       notifySend = "${pkgs.libnotify}/bin/notify-send";
       reviewHome = "${user.homeDirectory}/.local/state/phoenix-agent-review";
-      codex = if cfg.securityReview.enable then "${reviewerCodexPackage}/bin/codex" else null;
+      claude = if cfg.securityReview.enable then "${reviewerPackage}/bin/claude" else null;
       git = "${pkgs.git}/bin/git";
       nix = "${pkgs.nix}/bin/nix";
       bwrap = "${pkgs.bubblewrap}/bin/bwrap";
@@ -116,9 +115,10 @@ let
       # Nix store binaries are not setuid; NixOS owns the privileged wrapper.
       pkexec = "/run/wrappers/bin/pkexec";
       policy = "${./review-policy.md}";
-      inherit (cfg.securityReview) adapter model effort;
+      inherit (cfg.securityReview) adapter model effort maxTurns maxBudgetUsd;
+      reviewTimeout = cfg.securityReview.timeout;
       baseline = "/etc/phoenix-agent/activated-source";
-      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated";
+      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated-claude";
       deploymentSocket = "/run/phoenix-deploy/control.sock";
     }
   );
@@ -150,26 +150,30 @@ let
   deployClient = pkgs.writeShellScriptBin "phoenix-deploy-review" ''
     exec ${pkgs.python3}/bin/python3 -I ${reviewScript} ${clientConfig} "$@"
   '';
+  # Interactive subscription login (never --console API billing) into a private
+  # operator directory; phoenix-deploy-bootstrap then moves the credentials to
+  # the protected reviewer home. API-key variables are cleared.
   reviewLoginCommand = pkgs.writeShellScript "phoenix-review-login-retained" ''
-    if [ -f /var/lib/phoenix-deploy/reviewer-migrated ]; then
-      echo 'Reviewer login belongs to the protected deployment controller; no OAuth login needed.'
+    if [ -f /var/lib/phoenix-deploy/reviewer-migrated-claude ]; then
+      echo 'Reviewer login belongs to the protected deployment controller; no login needed.'
       exit 0
     fi
     cd /
-    if [ "$#" -eq 0 ] && [ -f "$CODEX_HOME/auth.json" ]; then
-      exec ${reviewerCodexPackage}/bin/codex login status
+    unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+    if [ "$#" -eq 0 ] && [ -f "$CLAUDE_CONFIG_DIR/.credentials.json" ]; then
+      exec ${reviewerPackage}/bin/claude auth status
     fi
-    exec ${reviewerCodexPackage}/bin/codex login "$@"
+    exec ${reviewerPackage}/bin/claude auth login --claudeai "$@"
   '';
   reviewLogin = pkgs.writeShellScriptBin "phoenix-review-login" ''
-    export CODEX_HOME="${user.homeDirectory}/.local/state/phoenix-agent-review"
-    ${pkgs.coreutils}/bin/install -d -m 700 "$CODEX_HOME"
-    exec ${pkgs.util-linux}/bin/flock "$CODEX_HOME/migration.lock" ${reviewLoginCommand} "$@"
+    export CLAUDE_CONFIG_DIR="${user.homeDirectory}/.local/state/phoenix-agent-review"
+    ${pkgs.coreutils}/bin/install -d -m 700 "$CLAUDE_CONFIG_DIR"
+    exec ${pkgs.util-linux}/bin/flock "$CLAUDE_CONFIG_DIR/migration.lock" ${reviewLoginCommand} "$@"
   '';
   deploymentTools = import ./deployment-tools.nix {
     inherit pkgs;
     targetGuard = config.system.build.phoenixTarget;
-    reviewer = if cfg.securityReview.enable then reviewerCodexPackage else null;
+    reviewer = if cfg.securityReview.enable then reviewerPackage else null;
   };
   # Installed recipe, evaluated with only publisher Nixpkgs and fixed host fields.
   # These individual source references are immutable and covered by the recipe bytes.
@@ -185,7 +189,7 @@ let
           defaultTarget = target;
           script = builtins.readFile ${../../../../commands/phoenix-target};
         };
-        reviewer = pkgs.callPackage ${./reviewer-codex.nix} {};
+        reviewer = pkgs.callPackage ${./reviewer-claude.nix} { path = nixpkgs; };
       };
     }
   '';
@@ -220,7 +224,7 @@ let
       reviewerUser = "phoenix-deploy-review";
       builderUser = "phoenix-deploy-build";
       reviewHome = "/var/lib/phoenix-deploy-review";
-      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated";
+      migrationMarker = "/var/lib/phoenix-deploy/reviewer-migrated-claude";
       loginHome = "${user.homeDirectory}/.local/state/phoenix-agent-review";
       work = "/var/lib/phoenix-deploy/requests";
       baseline = "/etc/phoenix-agent/activated-source";
@@ -233,7 +237,8 @@ let
       });
       system = pkgs.stdenv.hostPlatform.system;
       policy = "${./review-policy.md}";
-      inherit (cfg.securityReview) adapter model effort;
+      inherit (cfg.securityReview) adapter model effort maxTurns maxBudgetUsd;
+      reviewTimeout = cfg.securityReview.timeout;
       activationLock = "/var/lib/phoenix-deploy/activation.lock";
       activationSpool = "/var/lib/phoenix-deploy/activation";
       activationEnvironment = {
