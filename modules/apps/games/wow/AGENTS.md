@@ -38,6 +38,13 @@
   supported upstream release to accumulating metadata compatibility patches.
   Search official publisher pages/TOCs too: catalogue absence does not establish
   source exclusivity (Wago projects may be missing from the catalogue).
+- Launch-time add-on patchers (`extraAddonPatchers`, OPie's `stage-opie.py`) must
+  survive routine updates: anchor each edit on a short distinctive code fragment
+  (prefer function/snippet headers), never line numbers or version/hash pins.
+  Require one match, verbatim then whitespace-tolerant; apply all edits or none,
+  detect already-patched files by markers, and on failure name version, file and
+  anchor while leaving stock files usable. Don't ship copied upstream functions.
+  Prove against the installed release and a moved/reindented copy.
 - Keep the scheduled network updater restricted to its AddOns and tool data paths.
   `ProtectSystem` alone limits writes but still permits reading unrelated home data;
   retain home masking and verify both updater success and unrelated-path denial.
