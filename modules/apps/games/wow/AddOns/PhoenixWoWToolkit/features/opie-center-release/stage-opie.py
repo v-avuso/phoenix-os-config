@@ -1,8 +1,11 @@
 """Stage the hide-active adapter by patching OPie at source landmarks.
 
-Each edit requires its anchor exactly once, so a changed OPie fails closed with
-the affected file instead of a silent partial patch."""
+Anchors are code fragments searched anywhere in the file, never line numbers.
+Each must match exactly once, first verbatim, then ignoring indentation and
+line-wrapping changes. A missing or ambiguous anchor fails closed with the
+affected file instead of a silent partial patch."""
 import argparse
+import re
 from pathlib import Path
 import shutil
 
@@ -21,11 +24,34 @@ class AnchorError(ValueError):
     """An expected OPie source landmark is missing or ambiguous."""
 
 
+def loose_pattern(anchor):
+    """Match anchor tokens exactly while tolerating reindentation and line wrapping."""
+    parts = []
+    for part in re.split(r"(\s+)", anchor):
+        if not part:
+            continue
+        if not part.isspace():
+            parts.append(re.escape(part))
+        elif "\n" in part:
+            parts.append(r"[ \t]*\n\s*")
+        elif parts:
+            parts.append(r"\s+")
+        else:
+            parts.append(r"[ \t]+")  # Leading indentation must stay on its line.
+    return re.compile("".join(parts))
+
+
 def replace_once(source, old, new):
     count = source.count(old)
-    if count != 1:
-        raise AnchorError(f"expected 1 anchor {old!r}, found {count}")
-    return source.replace(old, new, 1)
+    if count == 1:
+        return source.replace(old, new, 1)
+    if count == 0:
+        matches = list(loose_pattern(old).finditer(source))
+        if len(matches) == 1:
+            start, end = matches[0].span()
+            return source[:start] + new + source[end:]
+        count = len(matches)
+    raise AnchorError(f"expected 1 anchor {old!r}, found {count}")
 
 
 def patch_book(book):

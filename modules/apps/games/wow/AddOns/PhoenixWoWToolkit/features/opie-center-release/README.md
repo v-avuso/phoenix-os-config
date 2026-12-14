@@ -46,9 +46,10 @@ check a held ring, then release at center and in each direction. Repeat with a
 combat-usable macro in combat and confirm no taint or blocked-action errors.
 
 OPie updates replace the adapter; the next managed launch reapplies it. The
-staging tool patches at source landmarks rather than pinned hashes: every edit
-needs its anchor exactly once, and all three edits must succeed before anything
-is staged. A missing or duplicated anchor fails closed with the OPie version,
+staging tool patches at source landmarks rather than pinned hashes or line
+numbers: every edit needs its anchor exactly once anywhere in the file, matched
+verbatim or, failing that, ignoring indentation and line wrapping. All three
+edits must succeed before anything is staged. A missing or duplicated anchor fails closed with the OPie version,
 file and anchor, leaving stock OPie in place and the setting unavailable; update
 the anchors after reviewing the upstream change and rerun the fixture. Files
 with the adapter markers are treated as already patched; a partial mix fails.
