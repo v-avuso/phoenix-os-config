@@ -35,6 +35,8 @@ authority. See the [module README](README.md) for active integrations and
   (turns, estimated budget, timeout, 256 KiB input) so a malfunction cannot
   drain usage. Policy: trust routine Nixpkgs bumps; deny new packages and
   non-vetted sources as "Operator approval needed" for the Polkit override.
+  The optional web lookup for flagged names stays advisory text on a denial:
+  never give it the diff or let its output influence approval.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost

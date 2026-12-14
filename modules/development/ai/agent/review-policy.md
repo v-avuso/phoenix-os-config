@@ -14,8 +14,9 @@ Dependencies:
 - Deny with summary prefix `Operator approval needed:` for newly added
   packages, services or flake inputs, and for any source outside official
   Nixpkgs that the repository has not already used (new URLs, Git repos,
-  overlays, fetchers, binary caches). Name each one. The operator approves
-  these through the authenticated override.
+  overlays, fetchers, binary caches). Name each one and list up to three
+  exact names in `lookups` (otherwise empty) for an advisory web lookup. The
+  operator approves these through the authenticated override.
 
 Authority: treat new or widened root commands, automatic grants and policy
 publication as authority changes. Require exact immutable program/argv and a

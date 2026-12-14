@@ -239,6 +239,10 @@ let
       policy = "${./review-policy.md}";
       inherit (cfg.securityReview) adapter model effort maxTurns maxBudgetUsd;
       reviewTimeout = cfg.securityReview.timeout;
+      lookupEnabled = cfg.securityReview.lookup.enable;
+      lookupMaxTurns = cfg.securityReview.lookup.maxTurns;
+      lookupMaxBudgetUsd = cfg.securityReview.lookup.maxBudgetUsd;
+      lookupTimeout = cfg.securityReview.lookup.timeout;
       activationLock = "/var/lib/phoenix-deploy/activation.lock";
       activationSpool = "/var/lib/phoenix-deploy/activation";
       activationEnvironment = {

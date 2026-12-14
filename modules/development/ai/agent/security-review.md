@@ -181,6 +181,13 @@ Sign in once with `phoenix-review-login` (interactive `claude auth login
 protected home. A missing/expired login, limit hit or any failure fails closed;
 the authenticated Polkit override stays the manual approval path. Routine
 Nixpkgs updates may update the CLI as ordinary toolchain identity.
+Advisory lookup (`lookup.enable`, default on): when a denial flags new packages
+or sources, the reviewer may list up to three exact names. One extra run then
+gets only those names, read-only WebSearch and WebFetch limited by permission
+rules to search.nixos.org and github.com (`--permission-mode dontAsk`), with
+4 turns, $0.50 estimate and 180 s. Its sanitized text (at most 800 characters)
+is appended to the denial summary; it never sees the diff and can never approve.
+A failed lookup appends "unavailable" and leaves the denial unchanged.
 No sign-in or model call occurs when building or running the fixtures.
 
 Every deployment freezes permitted Git-visible tracked/new/deleted content and

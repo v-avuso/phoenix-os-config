@@ -100,7 +100,8 @@ def policy_digest(config):
             digest.update(key.encode() + b'\0' + authority_bytes(config, key) + b'\0')
     keys = ('adapter', 'clientUid', 'operatorUid', 'updaterUid', 'modelReviewEnabled',
             'reservations', 'disruptionGuard', 'activationEnvironment', 'model', 'effort',
-            'maxTurns', 'maxBudgetUsd', 'reviewTimeout', 'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
+            'maxTurns', 'maxBudgetUsd', 'reviewTimeout', 'lookupEnabled', 'lookupMaxTurns',
+            'lookupMaxBudgetUsd', 'lookupTimeout', 'reviewerUser', 'builderUser', 'target', 'system', 'commands', 'commandCurrentAuthority',
             'securityReviewState', 'reviewHome', 'work', 'baseline', 'activationLock', 'activationSpool',
             'commandState', 'disruptionState', 'disruptionInfo')
     settings = {key: config.get(key) for key in keys}

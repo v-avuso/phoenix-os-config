@@ -19,7 +19,7 @@ class Budget(unittest.TestCase):
                 calls.append(timeout)
                 verdict=dict(binding,approved=None if len(calls)==1 else True,summary='fixture')
                 if len(calls)==1:verdict['context']=[dict(source='candidate',path='definition.json',start=1,end=1)]
-                return json.dumps(dict(type='result',subtype='success',is_error=False,structured_output=verdict)).encode()
+                return json.dumps(dict(type='result',subtype='success',is_error=False,structured_output=dict(verdict,lookups=[]))).encode()
             review.run=run
             try:result=review.review(config,binding,{'definition.json':'fixed definition'},'fixed diff',root)
             finally:review.run=original

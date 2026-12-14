@@ -23,6 +23,7 @@ routine_spec.loader.exec_module(routine)
 
 def claude_result(verdict):
     """Claude Code -p --output-format json success envelope."""
+    verdict = dict(verdict, lookups=verdict.get('lookups', []))
     return json.dumps(dict(type='result', subtype='success', is_error=False, structured_output=verdict)).encode()
 
 
