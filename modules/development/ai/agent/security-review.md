@@ -190,6 +190,12 @@ is appended to the denial summary; it never sees the diff and can never approve.
 A failed lookup appends "unavailable" and leaves the denial unchanged.
 No sign-in or model call occurs when building or running the fixtures.
 
+Installation (2026-12-14): the Codex reviewer denied the administrator handover
+three times. Its final objection was that a hash identifies the closed-source
+binary but not its credential/data handling. The operator vouched for the change
+instead (`phoenix-switch` then `phoenix-review-trust-active`), then signed in with
+`phoenix-review-login` and `phoenix-deploy-bootstrap`.
+
 Every deployment freezes permitted Git-visible tracked/new/deleted content and
 file modes before building. That complete snapshot is source transport, not the
 AI prompt. The model receives the local security diff, exact binding and a
