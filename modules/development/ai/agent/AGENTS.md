@@ -56,6 +56,13 @@ authority. See the [module README](README.md) for active integrations and
   `phoenix-deploy-bootstrap` when reviewer auth changes). B is human authority,
   not review. Offer B only after A is denied on a point the operator accepts,
   and record the route used in `security-review.md`.
+- Never hand the operator commands to copy or output to paste back. Start
+  authorized human-route commands (handover helper, `phoenix-switch`,
+  `phoenix-review-trust-active`) in the operator's Terminal panel
+  (`run_in_terminal`) and read the result yourself; the operator only answers
+  the sudo/Polkit prompt. Claude Code auto mode blocks route B after a denial
+  until the operator writes an explicit go for that exact route in chat; ask
+  for it in one line rather than working around the block.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost
