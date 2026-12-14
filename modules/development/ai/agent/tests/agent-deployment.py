@@ -1591,6 +1591,8 @@ class DeploymentTests(unittest.TestCase):
             prompt.assert_called_once()
             details = dict(prompt.call_args.args[2])
             self.assertEqual(details['code'], pending['code'])
+            self.assertIn('flake.nix', details['files'])
+            self.assertNotIn('context.nix,', details['files'] + ',')
             self.assertEqual(details['task'], 'fixture-task')
             self.assertEqual(details['policy'].startswith('CHANGES'), case == 'policy-change')
             self.assertTrue(result['operatorVouched'])
@@ -1618,6 +1620,18 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaises(deploy.DeploymentFailure):
             deploy.require_policy_continuity(dict(config, effort='later-change'), bound['closure'],
                                              vouch=bound['operatorVouch'])
+
+    def test_changed_paths_are_bounded_and_printable(self):
+        review = mock.Mock()
+        before = {'same.nix': 'x', 'gone.nix': 'y', 'mode.sh': 'z'}
+        after = dict({'same.nix': 'x', 'mode.sh': 'z', 'bad\nname': 'q'}, **{'n%d.nix' % i: '' for i in range(7)})
+        review.baseline_files.side_effect = lambda path: before if path == Path('/base') else after
+        review.source_modes.side_effect = lambda path, files: {name: ('100755' if path != Path('/base') and name == 'mode.sh' else '100644') for name in files}
+        text = deploy.changed_paths(review, '/base', '/candidate')
+        self.assertTrue(text.endswith('(+4 more)'), text)
+        self.assertNotIn('same.nix', text)
+        self.assertIn('(unprintable path)', text)
+        self.assertNotIn('\n', text)
 
     def test_operator_session_requires_local_active_unlocked_graphical_session(self):
         config = dict(operatorUid=1000, clientUid=1000, systemctl='/nix/store/x-systemd/bin/systemctl')

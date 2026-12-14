@@ -693,8 +693,9 @@ def deployment_failure(result, config=None):
                   + display["pendingNonce"], file=sys.stderr)
         else:
             # One desktop Polkit approval, raised by the root controller; works from no_new_privs agents.
-            print("To ask the operator to vouch for and activate this exact candidate: phoenix-authorize --task TASK "
-                  "--reason PURPOSE -- phoenix-security-override " + display["pendingNonce"], file=sys.stderr)
+            print("Agents: report these reasons to the operator and discuss; prefer isolating the denied part into "
+                  "its own commit. Only after the operator explicitly approves it on purpose: phoenix-authorize "
+                  "--task TASK --reason PURPOSE -- phoenix-security-override " + display["pendingNonce"], file=sys.stderr)
             if display.get("pendingKind") != "transition":
                 print("From a native operator terminal: phoenix-deploy-review --security-override "
                       + display["pendingNonce"], file=sys.stderr)

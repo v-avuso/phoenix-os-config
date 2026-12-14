@@ -1196,10 +1196,23 @@ def polkit_authorize(config, session, details, nonce):
     return authorized is True
 
 
-def vouch_details(config, binding, code, task, installed_policy, successor_policy):
+def changed_paths(review, base, source, limit=6):
+    """Bounded display of paths whose content or mode differ from the approved base."""
+    before, after = review.baseline_files(Path(base)), review.baseline_files(Path(source))
+    before_modes, after_modes = review.source_modes(Path(base), before), review.source_modes(Path(source), after)
+    names = sorted(name for name in set(before) | set(after)
+                   if before.get(name) != after.get(name) or before_modes.get(name) != after_modes.get(name))
+    shown = [name if re.fullmatch(r'[A-Za-z0-9._/@+-]{1,120}', name) else '(unprintable path)'
+             for name in names[:limit]]
+    text = ', '.join(shown) or 'no file changes'
+    return text + (' (+%d more)' % (len(names) - limit) if len(names) > limit else '')
+
+
+def vouch_details(config, binding, code, task, installed_policy, successor_policy, files):
     """Fixed-format dialog fields; only validated identifiers, never caller prose."""
     closure_name = Path(binding['closure']).name
     return [
+        ('files', files),
         ('code', code),
         ('action', binding['action']),
         ('target', binding['target']),
@@ -1264,7 +1277,8 @@ def security_vouch(config, request, uid, pid):
             recheck()
             expected = successor_identity()
             details = vouch_details(config, binding, code if re.fullmatch(r'[a-z0-9-]{1,64}', code) else 'unknown',
-                                    task, installed_policy, expected[0])
+                                    task, installed_policy, expected[0],
+                                    changed_paths(review, binding.get('reviewBase', binding['base']), binding['source']))
             session = operator_session(config)
             print(json.dumps(dict(event='vouch-requested', uid=uid, pid=pid, source=binding['source'],
                                   closure=binding['closure'], code=code, session=session)), flush=True)

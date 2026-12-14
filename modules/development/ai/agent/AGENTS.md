@@ -56,16 +56,22 @@ authority. See the [module README](README.md) for active integrations and
   `phoenix-deploy-bootstrap` when reviewer auth changes). B is human authority,
   not review. Offer B only after A is denied on a point the operator accepts,
   and record the route used in `security-review.md`.
-- Once the operator accepts a denial (review, handover or transition) that
-  returned a pending nonce, run
-  `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-security-override NONCE`
-  yourself: the root controller shows the operator one CRITICAL Polkit dialog,
-  then vouches for and activates that exact candidate. This replaces route B;
-  a dismissal consumes the nonce, so do not retry without a new go. Claude
-  Desktop shells run with `no_new_privs`, so sudo/pkexec human-route commands
-  still fail there; for states without a nonce give the operator one native
-  command line and verify from system state. Auto mode needs the operator's
-  explicit go in chat before the override.
+- Denial flow (review, handover or transition denial with a pending nonce):
+  1. **Report**: give the operator every reason from the denial; never
+     auto-prompt or retry unchanged.
+  2. **Discuss** the reasons and the fix with the operator.
+  3. **Isolate**: prefer moving only the denied part into its own small commit
+     (split, amend or revert) so the rest passes review normally; then deploy
+     the isolated candidate to get its own nonce.
+  4. **Override** only after the operator explicitly says it is approved on
+     purpose: run `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-security-override NONCE`
+     yourself. The root controller shows one CRITICAL Polkit dialog listing
+     the changed files; approval activates that exact candidate with no
+     further review and records an operator-vouched checkpoint. A dismissal
+     consumes the nonce; do not retry without a new explicit approval.
+  This replaces route B. Claude Desktop shells run with `no_new_privs`, so
+  sudo/pkexec human-route commands still fail there; for states without a
+  nonce give the operator one native command line and verify from system state.
 - Review the frozen repository diff for security, not code quality or distributor
   package contents. Request only relevant bounded context; never automatically
   send the entire repository or create dependency-review batches. Define cost

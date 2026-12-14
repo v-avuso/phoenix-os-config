@@ -412,7 +412,7 @@ in
           <policyconfig>
             <action id="org.phoenix.security-review.vouch">
               <description>Vouch for and activate a rejected Phoenix deployment</description>
-              <message>CRITICAL SECURITY OVERRIDE requested by an agent. The security gate rejected this exact candidate ($(code)). Authenticating activates it now ($(action) on $(target)) and records it as operator-vouched instead of reviewed. Review policy: $(policy). Source $(source), system $(closure), agent task $(task). Cancel unless you asked for this.</message>
+              <message>CRITICAL SECURITY OVERRIDE requested by an agent. The security gate rejected this exact candidate ($(code)). Changed files: $(files). Authenticating activates it now ($(action) on $(target)) without further review and records it as operator-vouched. Review policy: $(policy). Source $(source), system $(closure), agent task $(task). Cancel unless you approved this on purpose.</message>
               <icon_name>dialog-warning</icon_name>
               <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
             </action>

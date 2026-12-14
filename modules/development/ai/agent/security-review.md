@@ -425,7 +425,11 @@ the operator's local, active, unlocked graphical logind session. It then asks
 polkitd (`org.phoenix.security-review.vouch`, fresh `auth_admin`, no exec path)
 to authenticate the operator in that session. The CRITICAL dialog names the
 denial code, action, target, source and closure fingerprints, whether review
-policy changes, and the bounded task label; never reviewer or caller prose.
+policy changes, the changed file paths against the approved review base (at
+most six, then a count), and the bounded task label; never reviewer or caller
+prose. Agents use it only after reporting the denial, discussing it and,
+preferably, isolating the denied part into its own commit, and only on the
+operator's explicit approval (see the module `AGENTS.md`).
 
 Dismissal, failure or a 240-second timeout denies and consumes the pending
 candidate, so one candidate raises at most one dialog. Approval rechecks every
