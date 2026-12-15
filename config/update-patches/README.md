@@ -199,5 +199,10 @@ The patch files above are build inputs. Executable source transformations keep
 their fixtures and runtime contracts with their modules. Examples include the
 [Codex Desktop bundle adapters](../../modules/development/ai/agent/gui.nix)
 and [OPie staging](../../modules/apps/games/wow/AddOns/PhoenixWoWToolkit/features/opie-center-release/README.md).
+The [ToxiUI Damage Meter adapter](../../modules/apps/games/wow/patchers/toxiui-damage-meter.py)
+skips Blizzard's secret `specIconID` values that made ToxiUI 7.6.4 raise on every
+meter refresh after WoW 12.1.x. It becomes a no-op once the installed skin carries
+upstream commit `56d76867` (`GetPlayerSpecID`); remove its wiring, script and
+test after that release is installed.
 Build-time substitutions for installed paths, desktop entries and generated
 configuration likewise live in their package recipes.

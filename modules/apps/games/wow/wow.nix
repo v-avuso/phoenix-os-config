@@ -83,6 +83,10 @@ let
         "${pkgs.python3}/bin/python3"
         "${./AddOns/PhoenixWoWToolkit/features/opie-center-release/stage-opie.py}"
       ];
+      ElvUI_ToxiUI = [
+        "${pkgs.python3}/bin/python3"
+        "${./patchers/toxiui-damage-meter.py}"
+      ];
     } // config.phoenix.wow.extraAddonPatchers))
   );
   battleNet = pkgs.writeShellApplication {
