@@ -206,7 +206,7 @@ def verify_distribution_toolchain(config, files, successor, run_builder):
     if hashlib.sha256(recipe.read_bytes()).hexdigest() != update.TOOLCHAIN_PROJECTION_HASH:
         raise ValueError('toolchain recipe differs from the installed controller binding')
     reference = frozen_github_reference('NixOS', 'nixpkgs', stable_ref)
-    metadata = json.loads(run_builder(['flake', 'metadata', '--json', '--no-write-lock-file', reference]))
+    metadata = publisher_source(run_builder([*PUBLISHER_FETCH, reference]))
     if any(metadata['locked'].get(key) != locked[key] for key in ('type', 'owner', 'repo', 'rev', 'narHash')):
         raise ValueError('stable toolchain lock differs from publisher head')
     publisher = store_path(metadata['path'], 'source')
@@ -297,6 +297,22 @@ def frozen_github_reference(owner, repo, branch=None, directory=None):
     if directory:
         reference += '?dir=' + quote(directory, safe='/')
     return reference
+
+
+PUBLISHER_FETCH = ['flake', 'prefetch', '--json', '--no-write-lock-file']
+
+
+def publisher_source(output):
+    """Normalize `nix flake prefetch --json` into locked metadata and a realized path.
+
+    `nix flake metadata` may resolve a GitHub input into Nix's Git cache without
+    copying it into the store (observed with Nix 2.35), so its `path` can be
+    absent. Prefetch always realizes the store path; its `hash` is the narHash.
+    """
+    data = json.loads(output)
+    locked = dict(data['locked'])
+    locked['narHash'] = data['hash']
+    return dict(locked=locked, path=data['storePath'])
 
 
 def verify_runtime_target(config):
@@ -562,8 +578,8 @@ def process_inner(config, request, uid, pid, state):
                         (branch is not None and not re.fullmatch(r'[A-Za-z0-9_./-]+', branch))):
                     raise update.PolicyError('changed input has no supported frozen GitHub source')
                 reference = frozen_github_reference(owner, repo, branch, original.get('dir'))
-                metadata = policy_check(update, 'publisher-head ' + str(alias) + ' revision=' + locked['rev'], lambda: json.loads(as_user(config, config['builderUser'],
-                    [config['nix'], 'flake', 'metadata', '--json', '--no-write-lock-file', reference],
+                metadata = policy_check(update, 'publisher-head ' + str(alias) + ' revision=' + locked['rev'], lambda: publisher_source(as_user(config, config['builderUser'],
+                    [config['nix'], *PUBLISHER_FETCH, reference],
                     policy_run, env=env, timeout=600)))
                 exact = metadata.get('locked', {})
                 if any(exact.get(key) != locked.get(key) for key in ('owner', 'repo', 'rev', 'narHash')):
@@ -578,8 +594,8 @@ def process_inner(config, request, uid, pid, state):
                 locked = node['locked']
                 reference = 'github:%s/%s/%s?narHash=%s' % (
                     locked['owner'], locked['repo'], locked['rev'], locked['narHash'])
-                metadata = json.loads(as_user(config, config['builderUser'],
-                    [config['nix'], 'flake', 'metadata', '--json', '--no-write-lock-file', reference],
+                metadata = publisher_source(as_user(config, config['builderUser'],
+                    [config['nix'], *PUBLISHER_FETCH, reference],
                     policy_run, env=env, timeout=600))
                 exact = metadata.get('locked', {})
                 if any(exact.get(key) != locked.get(key) for key in ('owner', 'repo', 'rev', 'narHash')):

@@ -64,6 +64,8 @@ DNS/network/TLS/HTTP categories are hints, not proof. Raw command output and
 credentials stay out of the controller audit log. Build output remains in the
 bounded updater log with its retained diagnostic tail. Unknown exceptions retain
 the check name and a static category rather than echoing arbitrary exception text.
+Publisher heads are resolved with `nix flake prefetch`, which realizes the source
+in the store; `nix flake metadata` may leave it only in Nix's Git cache.
 
 With `signCommits = true` (default) the update commit is signed with the operator's
 SSH signing key from `config/user.nix` and the operator is its committer, so GitHub

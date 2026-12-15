@@ -773,9 +773,10 @@ class DeploymentTests(unittest.TestCase):
                                   'import sys; print("building package",file=sys.stderr); print(' + repr(str(closure)) + ')')
                         return _run([sys.executable, '-c', script], **kwargs)
                     return str(closure).encode()
-                if argv[:3] == ['nix', 'flake', 'metadata']:
-                    locked = json.loads(candidate['flake.lock'])['nodes']['stable']['locked']
-                    return json.dumps(dict(locked=locked, path='/nix/store/' + 'f' * 32 + '-source')).encode()
+                if argv[:3] == ['nix', 'flake', 'prefetch']:
+                    locked = dict(json.loads(candidate['flake.lock'])['nodes']['stable']['locked'])
+                    return json.dumps(dict(hash=locked.pop('narHash'), locked=locked,
+                                           storePath='/nix/store/' + 'f' * 32 + '-source')).encode()
                 raise AssertionError('unexpected unprivileged command')
             config = dict(target='metal', work=directory, builderUser='builder', reviewerUser='reviewer',
                           reviewHome='/protected/auth', nix='nix', nixStore='nix-store', baseline='/etc/phoenix-agent/activated-source',
@@ -1015,6 +1016,15 @@ class DeploymentTests(unittest.TestCase):
                          'github:numtide/flake-utils')
         self.assertEqual(deploy.frozen_github_reference('NixOS', 'nixpkgs', 'nixos-26.05', 'nixos'),
                          'github:NixOS/nixpkgs/nixos-26.05?dir=nixos')
+
+    def test_publisher_lookup_realizes_source_and_keeps_nar_hash(self):
+        # `flake metadata` can report a store path that is only in Nix's Git cache.
+        self.assertEqual(deploy.PUBLISHER_FETCH[:2], ['flake', 'prefetch'])
+        output = json.dumps(dict(hash='sha256-x', storePath='/nix/store/' + 'a' * 32 + '-source',
+                                 locked=dict(type='github', owner='NixOS', repo='nixpkgs', rev='1' * 40)))
+        self.assertEqual(deploy.publisher_source(output.encode()),
+                         dict(path='/nix/store/' + 'a' * 32 + '-source',
+                              locked=dict(type='github', owner='NixOS', repo='nixpkgs', rev='1' * 40, narHash='sha256-x')))
 
     def test_boot_never_activates_or_rolls_back_the_running_desktop(self):
         config = dict(nixEnv='nix-env', activationEnvironment={})
@@ -1312,11 +1322,12 @@ class DeploymentTests(unittest.TestCase):
                         shutil.copytree(argv[3], frozen, symlinks=True)
                         frozen_sources[key] = frozen
                     return str(frozen_sources[key]).encode()
-                if mixed_toolchain and argv[:3] == ['nix', 'flake', 'metadata']:
+                if mixed_toolchain and argv[:3] == ['nix', 'flake', 'prefetch']:
                     self.assertEqual(user, 'builder')
                     self.assertEqual(argv[3:], ['--json', '--no-write-lock-file', 'github:NixOS/nixpkgs/nixos-26.11'])
                     projection_calls.append('publisher')
-                    return json.dumps(dict(locked=published, path=publisher_path)).encode()
+                    fetched = dict(published); nar = fetched.pop('narHash')
+                    return json.dumps(dict(hash=nar, locked=fetched, storePath=publisher_path)).encode()
                 if mixed_toolchain and argv[:2] == ['nix', 'eval'] and '--file' in argv:
                     self.assertEqual(user, 'builder')
                     self.assertEqual(argv[2:], ['--offline', '--json', '--option', 'allow-import-from-derivation', 'false',
