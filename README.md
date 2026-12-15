@@ -45,27 +45,28 @@ reference and a toolbox. It is not a ready-made distribution.
 ## 🗺️ How a change reaches the system
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "basis"}}}%%
 flowchart LR
-    A["🤖 Agent edits<br/>in a Git worktree"] --> B["🧪 Build and tests"]
-    B --> C["🛂 Broker<br/>(fixed commands only)"]
-    C --> D{"🛡️ AI security<br/>review of the diff"}
-    D -- pass --> E["👤 One Polkit popup"]
-    D -- block --> F["📝 Agent reports,<br/>human decides"]
+    A("🤖 Agent edits<br/>in a Git worktree") --> B("🧪 Build and tests")
+    B --> C("🛂 Broker<br/>(fixed commands only)")
+    C --> D("🛡️ AI security<br/>review of the diff")
+    D -- pass --> E("👤 One Polkit popup")
+    D -- block --> F("📝 Agent reports,<br/>human decides")
     F -- "approved on purpose" --> E
-    E --> G["📦 New system generation"]
-    G --> H["🌳 Merged to main"]
-    G -. "if broken" .-> R["⏪ Boot the previous generation"]
+    E --> G("📦 New system generation")
+    G --> H("🌳 Merged to main")
+    G -. "if broken" .-> R("⏪ Boot the previous generation")
 
     %% Colors follow each node's emoji: emoji-color 🤖=agent 🧪=tests ...
-    classDef agent fill:#e3e8f0,stroke:#677383,color:#1f2937
-    classDef tests fill:#ccf1e8,stroke:#328173,color:#1f2937
-    classDef broker fill:#dce9ff,stroke:#5772a1,color:#1f2937
-    classDef review fill:#cbeffa,stroke:#317c92,color:#1f2937
-    classDef human fill:#d8eaff,stroke:#4f749f,color:#1f2937
-    classDef report fill:#f8e5cb,stroke:#8d6b38,color:#1f2937
-    classDef generation fill:#fce3cd,stroke:#92673d,color:#1f2937
-    classDef main fill:#dfeed2,stroke:#627b48,color:#1f2937
-    classDef rollback fill:#fce3cd,stroke:#93673e,color:#1f2937
+    classDef agent fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef tests fill:#dff6f0,stroke:#578c81,color:#1f2937,stroke-width:1px
+    classDef broker fill:#e8f1ff,stroke:#6c81a5,color:#1f2937,stroke-width:1px
+    classDef review fill:#dff5fc,stroke:#568999,color:#1f2937,stroke-width:1px
+    classDef human fill:#e6f1ff,stroke:#6783a4,color:#1f2937,stroke-width:1px
+    classDef report fill:#faeede,stroke:#957c57,color:#1f2937,stroke-width:1px
+    classDef generation fill:#fdeddf,stroke:#9a795a,color:#1f2937,stroke-width:1px
+    classDef main fill:#ebf4e2,stroke:#748862,color:#1f2937,stroke-width:1px
+    classDef rollback fill:#fdeddf,stroke:#9a795b,color:#1f2937,stroke-width:1px
     class A agent
     class B tests
     class C broker
@@ -80,24 +81,25 @@ flowchart LR
 ## 🧱 What lives where
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "basis"}}}%%
 flowchart TB
     subgraph Repo["🌳 Git repository (single source of truth)"]
-        N["📌 flake.nix + flake.lock<br/>pinned inputs"]
-        M["🏛️ modules/ and hosts/<br/>system policy"]
-        H["🏠 home/<br/>user apps and desktop"]
-        P["🩹 config/update-patches/<br/>patch catalog"]
-        AG["📋 AGENTS.md<br/>rules for agents"]
+        N("📌 flake.nix + flake.lock<br/>pinned inputs")
+        M("🏛️ modules/ and hosts/<br/>system policy")
+        H("🏠 home/<br/>user apps and desktop")
+        P("🩹 config/update-patches/<br/>patch catalog")
+        AG("📋 AGENTS.md<br/>rules for agents")
     end
-    Repo --> Build["⚙️ Nix build<br/>(reproducible)"]
-    Build --> Gen["📦 System generations<br/>(roll back any time)"]
+    Repo --> Build("⚙️ Nix build<br/>(reproducible)")
+    Build --> Gen("📦 System generations<br/>(roll back any time)")
 
-    classDef pins fill:#ffe0da,stroke:#9b5f56,color:#1f2937
-    classDef policy fill:#e3e8f0,stroke:#677383,color:#1f2937
-    classDef home fill:#ffe0d4,stroke:#99624b,color:#1f2937
-    classDef patches fill:#e3e8f0,stroke:#677383,color:#1f2937
-    classDef rules fill:#fde2ce,stroke:#956640,color:#1f2937
-    classDef build fill:#cceefc,stroke:#347c94,color:#1f2937
-    classDef generation fill:#fce3cd,stroke:#92673d,color:#1f2937
+    classDef pins fill:#ffebe7,stroke:#a1736b,color:#1f2937,stroke-width:1px
+    classDef policy fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef home fill:#ffebe4,stroke:#a07563,color:#1f2937,stroke-width:1px
+    classDef patches fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef rules fill:#feede0,stroke:#9c785c,color:#1f2937,stroke-width:1px
+    classDef build fill:#dff4fd,stroke:#57889b,color:#1f2937,stroke-width:1px
+    classDef generation fill:#fdeddf,stroke:#9a795a,color:#1f2937,stroke-width:1px
     class N pins
     class M policy
     class H home
@@ -105,7 +107,7 @@ flowchart TB
     class AG rules
     class Build build
     class Gen generation
-    style Repo fill:none,stroke:#627b48,stroke-dasharray:4 3
+    style Repo fill:none,stroke:#748862,stroke-width:1px,stroke-opacity:0.6,stroke-dasharray:2 5,rx:14,ry:14
 ```
 
 ## ⏪ Rolling back
