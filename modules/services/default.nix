@@ -2,6 +2,7 @@
   imports = [
     ./backup
     ./dji-hibernate-wakeup.nix
+    ./yubikey-resume-probe.nix
     ./music.nix
     ./syncthing.nix
     ./updates/module.nix
