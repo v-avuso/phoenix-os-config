@@ -30,6 +30,9 @@ with tempfile.TemporaryDirectory(prefix='hue-portal-trial-') as directory:
     guarded_picker.write_text(text);guarded_picker.chmod(0o700)
     (config/'hypr/xdph.conf').write_text('screencopy {\n custom_picker_binary = '+str(guarded_picker)+'\n}\n')
     (config/'xdg-desktop-portal/portals.conf').write_text('[preferred]\ndefault=hyprland\n')
+    # Deployment installs this desktop ID; portal 1.21+ needs it to trust the scope app ID.
+    applications=root/'data/applications';applications.mkdir(parents=True)
+    (applications/(sources.APP_ID+'.desktop')).write_text('[Desktop Entry]\nType=Application\nName=Hue Sync\nExec=true\n')
     environment=dict(os.environ, XDG_CONFIG_HOME=str(config),XDG_DATA_HOME=str(root/'data'),XDG_CACHE_HOME=str(root/'cache'),XDG_CURRENT_DESKTOP='Hyprland',XDG_RUNTIME_DIR=str(runtime),WAYLAND_DISPLAY=wayland,PIPEWIRE_RUNTIME_DIR=original_runtime,XDG_DESKTOP_PORTAL_DIR=portal+'/share/xdg-desktop-portal/portals')
     with (root/'trial.log').open('wb') as log:
         try:

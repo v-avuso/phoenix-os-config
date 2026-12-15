@@ -8,6 +8,7 @@ let
   sources = pkgs.runCommand "phoenix-hue-control-sources" { } ''
     mkdir -p $out
     cp ${./control.py} $out/control.py
+    cp ${./bridge.py} $out/bridge.py
     cp ${./panel.html} $out/panel.html
     cp ${./edge-test.html} $out/edge-test.html
     cp ${./sources.py} $out/sources.py
@@ -69,7 +70,8 @@ in
         custom_picker_binary = ${picker}
       }
     '';
-    xdg.desktopEntries.phoenix-hue-control = {
+    # Portal 1.21+ trusts a host scope's app ID only with a matching desktop file.
+    xdg.desktopEntries."org.phoenix.HueSync" = {
       name = "Hue Sync";
       comment = "Sync on/off and one glow control for both Hue lamps";
       exec = "${launcher}/bin/phoenix-hue-control";

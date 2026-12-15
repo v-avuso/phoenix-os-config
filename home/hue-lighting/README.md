@@ -34,7 +34,16 @@ This does not promise to turn lamps off or restore a scene. Closing the browser
 tab leaves the panel/sync running; reopening the launcher returns to it.
 Stopping `phoenix-hue-control.service` stops its owned capture child. Logging out
 stops the panel; the next login starts it with Sync off. Inspect startup failures
-with `journalctl --user -u phoenix-hue-control.service`.
+with `journalctl --user -u phoenix-hue-control.service`; the capture log keeps
+only the latest run.
+
+Each start first checks that the paired bridge answers at Huenicorn's
+`bridgeAddress`. If it moved (new router, lease or subnet), the controller scans
+directly connected IPv4 networks no wider than /22, updates only `bridgeAddress`
+and records the bridge ID in its state directory. The paired username is sent
+only to that recorded bridge, or before one is recorded, to devices answering as
+a Hue bridge. If none is found, Sync reports it instead of starting. A DHCP
+reservation for the bridge avoids the scan.
 
 **Brightness** links gamma correction across every active channel in the selected
 Entertainment profile and saves it through Huenicorn's API. **0%** is neutral,
@@ -88,6 +97,7 @@ unverified; do not infer them from a successful build or handshake.
   patches, following its official flake recipe with Phoenix's locked package set.
   Upstream needs httplib 0.46 while Phoenix supplies 0.30, so only this dependency
   is pinned separately. Network dependency fetching during compilation is disabled.
+- `bridge.py` checks and rediscovers the paired bridge on connected networks.
 - `control.py` owns one child process and a loopback HTTP API. Exact Host/Origin
   checks protect panel mutations; no shell commands or caller-selected executables
   are accepted over HTTP. Logs go to `~/.local/state/phoenix-hue-control/` with
@@ -114,8 +124,9 @@ Hyprland portal 1.4.1 or 1.5.0. The small patch passes the existing request app 
 through as `XDPH_APP_ID`. Huenicorn runs in a fresh on-demand
 `app-org.phoenix.HueSync-RANDOM.scope`, following the [desktop application unit
 convention](https://systemd.io/DESKTOP_ENVIRONMENTS/); the [portal frontend's native
-host-app detection](https://github.com/flatpak/xdg-desktop-portal/blob/1.20.4/src/xdp-app-info-host.c)
-extracts that identity. `systemd-run --scope` executes the workload in the owned
+host-app detection](https://github.com/flatpak/xdg-desktop-portal/blob/1.22.1/src/xdp-app-info-host.c)
+extracts that identity. Since 1.21 it does so only when a desktop file with that
+ID exists, so the launcher entry is named `org.phoenix.HueSync.desktop`. `systemd-run --scope` executes the workload in the owned
 child process, preserving the controller's stop semantics. The capture engine
 still starts on demand; only the panel runs as a login service, with no engine fork.
 

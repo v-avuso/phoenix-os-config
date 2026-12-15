@@ -12,9 +12,12 @@ import urllib.error
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import bridge
 import sources
 
 NATIVE = "http://127.0.0.1:8215"
+CONFIG = ".config/huenicorn/config.json"
+STATE = ".local/state/phoenix-hue-control"
 PANEL = "127.0.0.1:8217"
 
 
@@ -33,6 +36,20 @@ def gamma_to_boost(gamma):
     if gamma <= 0:
         return gamma
     return 1 if gamma >= MAX_GAMMA else 1 - 2 ** (-2 * gamma)
+
+
+def write_private_json(path, value):
+    """Atomically replace a private JSON file, keeping mode 600 via the umask."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(value, output, indent=2)
+            output.write("\n")
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def native(path, data=None, method="GET"):
@@ -57,23 +74,44 @@ class Controller:
     def start(self):
         if self.running():
             return
-        config = json.loads((Path.home() / ".config/huenicorn/config.json").read_text())
+        config = json.loads((Path.home() / CONFIG).read_text())
         if config.get("boundBackendIP") != "127.0.0.1" or config.get("restServerPort") != 8215:
             raise ValueError("Huenicorn must bind to 127.0.0.1:8215 in its private config.")
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", 8215)) == 0:
                 raise ValueError("Another Huenicorn instance is running. Stop it in its control page first.")
+        directory = Path.home() / STATE
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.locate_bridge(config, directory / "bridge-id")
         environment = os.environ.copy()
         environment.update(OPENCV_FOR_THREADS_NUM="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
-        directory = Path.home() / ".local/state/phoenix-hue-control"
-        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with (directory / "huenicorn.log").open("ab") as log:
+        # Keep only the latest run: a disconnected stream logs an error per frame.
+        with (directory / "huenicorn.log").open("wb") as log:
             # App identity defaults the native remember checkbox, never consent.
             # --scope execs the workload in this child; process ownership stays here.
             command = [self.systemd_run, "--user", "--scope", "--quiet", "--unit",
                        "app-" + sources.APP_ID + "-" + uuid.uuid4().hex, "--", self.executable]
             self.process = subprocess.Popen(command, stdout=log, stderr=log,
                                             env=environment, start_new_session=True)
+
+    def locate_bridge(self, config, id_file):
+        # Huenicorn only times out when the bridge moves; follow it while stopped.
+        username = config.get("credentials", {}).get("username")
+        if not username:
+            raise ValueError("Pair Huenicorn with the Hue Bridge first.")
+        known = id_file.read_text().strip() if id_file.exists() else None
+        address = config.get("bridgeAddress")
+        if address and bridge.paired(address, username):
+            current = bridge.public_id(address)
+            if current and current != known:
+                id_file.write_text(current)
+            return
+        match = bridge.discover(username, known)
+        if match is None:
+            raise ValueError("Hue Bridge not found on this network. Check that it is powered and connected.")
+        config["bridgeAddress"] = match[0]
+        write_private_json(Path.home() / CONFIG, config)
+        id_file.write_text(match[1])
 
     def stop(self):
         if not self.running():
@@ -103,21 +141,12 @@ class Controller:
         self.start()
 
     def clear_restore_token(self):
-        path = Path.home() / ".config/huenicorn/config.json"
+        path = Path.home() / CONFIG
         config = json.loads(path.read_text())
         if "restoreToken" not in config:
             return
         config.pop("restoreToken", None)
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
-                temporary = Path(output.name)
-                json.dump(config, output, indent=2)
-                output.write("\n")
-            temporary.replace(path)
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
+        write_private_json(path, config)
 
     def set_level(self, value):
         if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or not -1 <= value <= 1:

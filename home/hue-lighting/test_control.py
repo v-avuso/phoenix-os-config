@@ -21,7 +21,8 @@ class Controls(unittest.TestCase):
             c = control.Controller('/fixed/huenicorn')
             with patch.object(control.Path, 'home', return_value=root), \
                     patch.object(control.socket, 'socket') as socket, \
-                    patch.object(control.subprocess, 'Popen') as launch:
+                    patch.object(control.subprocess, 'Popen') as launch, \
+                    patch.object(c, 'locate_bridge'):
                 socket.return_value.__enter__.return_value.connect_ex.return_value = 1
                 c.start()
                 self.assertEqual(json.loads(path.read_text())['restoreToken'], 'old-connector')
@@ -39,6 +40,69 @@ class Controls(unittest.TestCase):
             self.assertEqual(argv[:4], ['systemd-run', '--user', '--scope', '--quiet'])
             self.assertTrue(argv[5].startswith('app-org.phoenix.HueSync-'))
             self.assertEqual(argv[-2:], ['--', '/fixed/huenicorn'])
+
+    def bridge_config(self, root, address='192.168.2.181'):
+        path = root/'.config/huenicorn/config.json'
+        path.parent.mkdir(parents=True)
+        config = {'boundBackendIP': '127.0.0.1', 'restServerPort': 8215, 'bridgeAddress': address,
+                  'credentials': {'username': 'paired-user', 'clientkey': 'private'}, 'restoreToken': 'kept'}
+        path.write_text(json.dumps(config))
+        return path, config
+
+    def test_start_follows_paired_bridge_to_new_address(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, config = self.bridge_config(root)
+            c = control.Controller('/unused')
+            with patch.object(control.Path, 'home', return_value=root), \
+                    patch.object(control.socket, 'socket') as socket, \
+                    patch.object(control.subprocess, 'Popen') as launch, \
+                    patch.object(control.bridge, 'paired', return_value=False), \
+                    patch.object(control.bridge, 'discover', return_value=('192.168.178.20', 'BRIDGE1')) as discover:
+                socket.return_value.__enter__.return_value.connect_ex.return_value = 1
+                c.start()
+            discover.assert_called_once_with('paired-user', None)
+            launch.assert_called_once()
+            self.assertEqual(json.loads(path.read_text()), dict(config, bridgeAddress='192.168.178.20'))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual((root/'.local/state/phoenix-hue-control/bridge-id').read_text(), 'BRIDGE1')
+
+    def test_start_keeps_reachable_bridge_and_records_its_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, config = self.bridge_config(root)
+            c = control.Controller('/unused')
+            with patch.object(control.Path, 'home', return_value=root), \
+                    patch.object(control.socket, 'socket') as socket, \
+                    patch.object(control.subprocess, 'Popen'), \
+                    patch.object(control.bridge, 'paired', return_value=True), \
+                    patch.object(control.bridge, 'public_id', return_value='BRIDGE1'), \
+                    patch.object(control.bridge, 'discover') as discover:
+                socket.return_value.__enter__.return_value.connect_ex.return_value = 1
+                c.start()
+            discover.assert_not_called()
+            self.assertEqual(json.loads(path.read_text()), config)
+            self.assertEqual((root/'.local/state/phoenix-hue-control/bridge-id').read_text(), 'BRIDGE1')
+
+    def test_missing_bridge_reports_instead_of_starting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, config = self.bridge_config(root)
+            state = root/'.local/state/phoenix-hue-control'
+            state.mkdir(parents=True)
+            (state/'bridge-id').write_text('BRIDGE1\n')
+            c = control.Controller('/unused')
+            with patch.object(control.Path, 'home', return_value=root), \
+                    patch.object(control.socket, 'socket') as socket, \
+                    patch.object(control.subprocess, 'Popen') as launch, \
+                    patch.object(control.bridge, 'paired', return_value=False), \
+                    patch.object(control.bridge, 'discover', return_value=None) as discover:
+                socket.return_value.__enter__.return_value.connect_ex.return_value = 1
+                with self.assertRaisesRegex(ValueError, 'Hue Bridge not found'):
+                    c.start()
+            discover.assert_called_once_with('paired-user', 'BRIDGE1')
+            launch.assert_not_called()
+            self.assertEqual(json.loads(path.read_text()), config)
 
     def test_choose_screen_stops_before_resetting_only_restore_token(self):
         with tempfile.TemporaryDirectory() as directory:
