@@ -44,6 +44,10 @@ upstream behavior and commands.
   review meaningful changed keys, and update the Nix declaration **before**
   activating. Reassertion deliberately discards unpromoted changes.
 
+SourceGit's `preference.json` is app-owned state; Home Manager activation
+only pins `UseSystemWindowFrame` so Hyprland gaps are not doubled by its
+shadow margin (see `modules/development/tools-git.nix`).
+
 These rules cover registered settings files, not every mutable file. Static
 Hyprland configuration remains store-backed. VSCodium has its own Home Manager
 registration with writable settings/keybindings under its native `VSCodium`
