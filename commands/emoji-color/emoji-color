@@ -1,27 +1,66 @@
 #!/usr/bin/env python3
-"""Derive Mermaid node colors from an emoji's dominant hue.
+"""Emoji hues and theme colors for Mermaid diagrams.
 
-Renders the emoji with the color emoji font, finds the dominant OKLCH hue of
-its saturated opaque pixels, and places that hue at a fixed lightness and
-chroma per role so every node shares one tone family.
+Two separate concerns, composed only at the CLI edge:
+- emoji-hue: render an emoji and return its dominant OKLCH hue, or none
+  for a grey emoji. No theme knowledge, no fallback.
+- theme-color: a theme fixes perceived lightness and chroma per role (an
+  OKLCH ring per role), a fallback hue and optional named hues; any hue
+  then maps to that ring.
+- emoji-color: both together, printed as Mermaid classDef/style lines.
+The command name selects the entry point (one file, three links).
 """
 
 import argparse
+import json
 import math
 import os
 import sys
+from dataclasses import dataclass, field
 
-# Fixed (lightness, chroma) per role: a faint glass-like tint and a calm
-# border; only the hue comes from the emoji.
-FILL_LC = (0.955, 0.025)
-STROKE_LC = (0.60, 0.06)
-TEXT = "#1f2937"
-THEME_HUE = 85.0  # gold: main theme hue for grey emojis, on the same rings
 MIN_ALPHA = 128
 MIN_PIXEL_CHROMA = 0.04  # below this a pixel counts as grey
-MIN_CHROMATIC_SHARE = 0.15  # below this share of opaque pixels: neutral emoji
+MIN_CHROMATIC_SHARE = 0.15  # below this share of opaque pixels: grey emoji
 HUE_BINS = 36
 FONT_SIZE = 109  # Noto Color Emoji bitmap strike
+DEFAULT_FONT = os.environ.get("EMOJI_COLOR_FONT", "@emojiFont@")
+
+
+@dataclass(frozen=True)
+class Theme:
+    """A color space: fixed (lightness, chroma) per role; only hue varies."""
+
+    fill: tuple = (0.955, 0.025)  # faint glass-like tint
+    stroke: tuple = (0.60, 0.06)  # calm border, >= 3:1 on white and dark pages
+    text: str = "#1f2937"
+    fallback_hue: float = 85.0  # gold: main theme hue for hue-less input
+    palette: dict = field(default_factory=lambda: {"gold": 85.0})
+
+    def resolve(self, value):
+        """Hue from a number, a palette name, or none/None (fallback)."""
+        if value is None or value == "none":
+            return self.fallback_hue
+        if value in self.palette:
+            return float(self.palette[value])
+        return float(value) % 360
+
+    def colors(self, value):
+        hue = self.resolve(value)
+        return {"fill": oklch_to_hex(*self.fill, hue),
+                "stroke": oklch_to_hex(*self.stroke, hue),
+                "text": self.text}
+
+
+def load_theme(path):
+    """Theme from JSON with any of: fill, stroke ([L, C]), text, fallback_hue, palette."""
+    if not path:
+        return Theme()
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    for role in ("fill", "stroke"):
+        if role in data:
+            data[role] = tuple(data[role])
+    return Theme(**data)
 
 
 def srgb_to_linear(c):
@@ -81,7 +120,7 @@ def oklch_to_hex(lightness, chroma, hue):
 
 
 def dominant_hue(pixels):
-    """Return the dominant hue of RGBA pixels (0..255), or None if neutral."""
+    """Return the dominant hue of RGBA pixels (0..255), or None if grey."""
     opaque = 0
     bins = [0.0] * HUE_BINS
     samples = []
@@ -114,36 +153,76 @@ def render(emoji, font_path):
     return list(flat())
 
 
-def colors_for_hue(hue):
-    if hue is None:
-        hue = THEME_HUE
-    return oklch_to_hex(*FILL_LC, hue), oklch_to_hex(*STROKE_LC, hue)
+def emoji_hue(emoji, font_path=DEFAULT_FONT):
+    """Dominant OKLCH hue in degrees, or None for a grey emoji."""
+    return dominant_hue(render(emoji, font_path))
 
 
-def main(argv=None):
+def format_hue(hue):
+    return "none" if hue is None else f"{hue:.0f}"
+
+
+def main_emoji_hue(argv=None):
     parser = argparse.ArgumentParser(
+        prog="emoji-hue",
+        description="Print each emoji's dominant OKLCH hue in degrees, or `none` if grey.")
+    parser.add_argument("emojis", nargs="+", metavar="EMOJI")
+    parser.add_argument("--font", default=DEFAULT_FONT,
+                        help="color emoji font (default: packaged Noto Color Emoji)")
+    args = parser.parse_args(argv)
+    for emoji in args.emojis:
+        print(format_hue(emoji_hue(emoji, args.font)))
+    return 0
+
+
+def main_theme_color(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="theme-color",
+        description="Print a theme's fill, stroke and text colors for a hue.")
+    parser.add_argument("hues", nargs="+", metavar="HUE",
+                        help="degrees, a theme palette name, or `none` for the fallback hue")
+    parser.add_argument("--theme", help="JSON theme file (default: built-in glass theme)")
+    args = parser.parse_args(argv)
+    theme = load_theme(args.theme)
+    for value in args.hues:
+        colors = theme.colors(value)
+        print(" ".join(f"{role}={color}" for role, color in colors.items()))
+    return 0
+
+
+def main_emoji_color(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="emoji-color",
         description="Print Mermaid colors that follow each emoji's dominant hue.",
         epilog="Example: emoji-color 🤖=agent 🧪=check  |  emoji-color --style 🌳=Repo")
     parser.add_argument("emojis", nargs="+", metavar="EMOJI[=NAME]",
                         help="emoji, optionally with the classDef or node name")
     parser.add_argument("--style", action="store_true",
                         help="print `style NAME ...` node lines instead of classDef lines")
-    parser.add_argument("--font", default=os.environ.get("EMOJI_COLOR_FONT", "@emojiFont@"),
+    parser.add_argument("--theme", help="JSON theme file (default: built-in glass theme)")
+    parser.add_argument("--font", default=DEFAULT_FONT,
                         help="color emoji font (default: packaged Noto Color Emoji)")
     args = parser.parse_args(argv)
+    theme = load_theme(args.theme)
 
     for spec in args.emojis:
         emoji, _, name = spec.partition("=")
         name = name or "e" + "_".join(f"{ord(ch):x}" for ch in emoji if ord(ch) != 0xFE0F)
-        hue = dominant_hue(render(emoji, args.font))
-        fill, stroke = colors_for_hue(hue)
+        hue = emoji_hue(emoji, args.font)
+        colors = theme.colors(hue)
         keyword = "style" if args.style else "classDef"
-        hue_note = f"grey, theme hue {THEME_HUE:.0f}" if hue is None else f"hue {hue:.0f}"
+        note = f"hue {format_hue(hue)}" if hue is not None else (
+            f"grey, fallback hue {theme.fallback_hue:.0f}")
         # Mermaid comments must sit on their own line.
-        print(f"%% {emoji} {hue_note}")
-        print(f"{keyword} {name} fill:{fill},stroke:{stroke},color:{TEXT},stroke-width:1px")
+        print(f"%% {emoji} {note}")
+        print(f"{keyword} {name} fill:{colors['fill']},stroke:{colors['stroke']},"
+              f"color:{colors['text']},stroke-width:1px")
     return 0
 
 
+ENTRY_POINTS = {"emoji-hue": main_emoji_hue, "theme-color": main_theme_color,
+                "emoji-color": main_emoji_color}
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(ENTRY_POINTS.get(os.path.basename(sys.argv[0]), main_emoji_color)())

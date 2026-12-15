@@ -9,5 +9,7 @@ pkgs.runCommand "emoji-color" { meta.mainProgram = "emoji-color"; } ''
   substituteInPlace $out/bin/emoji-color \
     --replace-fail '#!/usr/bin/env python3' '#!${python}/bin/python3' \
     --replace-fail '@emojiFont@' '${font}'
+  ln -s emoji-color $out/bin/emoji-hue
+  ln -s emoji-color $out/bin/theme-color
   ${python}/bin/python3 ${./test.py} $out/bin/emoji-color ${font}
 ''

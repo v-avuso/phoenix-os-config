@@ -34,14 +34,18 @@ class ColorMath(unittest.TestCase):
 
     def test_roles_keep_fixed_lightness(self):
         for hue in range(0, 360, 30):
-            fill, stroke = ec.colors_for_hue(hue)
-            for hex_color, target in ((fill, ec.FILL_LC[0]), (stroke, ec.STROKE_LC[0])):
+            colors = ec.Theme().colors(hue)
+            for hex_color, target in ((colors["fill"], ec.Theme.fill[0]),
+                                      (colors["stroke"], ec.Theme.stroke[0])):
                 r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
                 self.assertAlmostEqual(ec.rgb_to_oklch(r, g, b)[0], target, delta=0.01)
 
 
-    def test_grey_emojis_use_theme_hue(self):
-        self.assertEqual(ec.colors_for_hue(None), ec.colors_for_hue(ec.THEME_HUE))
+    def test_theme_resolves_fallback_and_palette(self):
+        theme = ec.Theme(fallback_hue=85, palette={"sea": 200})
+        self.assertEqual(theme.colors(None), theme.colors(85))
+        self.assertEqual(theme.colors("none"), theme.colors("85"))
+        self.assertEqual(theme.colors("sea"), theme.colors(200))
 
 
 class DominantHue(unittest.TestCase):
@@ -59,7 +63,7 @@ class DominantHue(unittest.TestCase):
 @unittest.skipIf(FONT is None, "no color emoji font given")
 class RenderedEmoji(unittest.TestCase):
     def hue(self, emoji):
-        return ec.dominant_hue(ec.render(emoji, FONT))
+        return ec.emoji_hue(emoji, FONT)
 
     def test_known_emojis(self):
         self.assertLess(hue_distance(self.hue("🍎"), 25), 25)  # red
@@ -68,14 +72,27 @@ class RenderedEmoji(unittest.TestCase):
         self.assertIsNone(self.hue("⚪"))  # white circle
         self.assertIsNone(self.hue("🏛️"))  # grey building, with variation selector
 
-    def test_cli_prints_classdef(self):
+    def cli(self, entry, argv):
         import io
         from contextlib import redirect_stdout
 
         out = io.StringIO()
         with redirect_stdout(out):
-            ec.main(["--font", FONT, "🌳=source"])
-        line = out.getvalue().splitlines()[-1]
+            ec.ENTRY_POINTS[entry](argv)
+        return out.getvalue().splitlines()
+
+    def test_emoji_hue_has_no_theme_fallback(self):
+        lines = self.cli("emoji-hue", ["--font", FONT, "🌳", "⚪"])
+        self.assertTrue(lines[0].isdigit())
+        self.assertEqual(lines[1], "none")
+
+    def test_composed_matches_parts(self):
+        colors = ec.Theme().colors(ec.emoji_hue("🌳", FONT))
+        line = self.cli("emoji-color", ["--font", FONT, "🌳=source"])[-1]
+        self.assertIn(f"fill:{colors['fill']},stroke:{colors['stroke']}", line)
+
+    def test_cli_prints_classdef(self):
+        line = self.cli("emoji-color", ["--font", FONT, "🌳=source"])[-1]
         self.assertRegex(line, r"^classDef source fill:#[0-9a-f]{6},stroke:#[0-9a-f]{6},color:#1f2937,stroke-width:1px$")
 
 
