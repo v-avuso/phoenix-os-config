@@ -318,9 +318,6 @@
           };
         };
     };
-
-    # Polkit's socket-activated helper retains its existing HID access and
-    # read-only home sandbox adjustments from the NixOS module.
   } // lib.optionalAttrs config.services.desktopManager.plasma6.enable {
     # Plasma 6.6 lacks KScreenLocker's native `kde-u2f` authenticator. Use its
     # non-interactive fingerprint PAM channel only on hosts with Plasma enabled.
@@ -333,6 +330,22 @@
       fprintAuth = false;
       p11Auth = false;
     };
+  };
+
+  # The custom `polkit-1` rules above disable the generated U2F rule, which
+  # also disables the NixOS module's helper sandbox relaxation (it keys on
+  # `polkit-1.u2f.enable`). The socket-activated helper then keeps
+  # PrivateDevices=yes and ProtectHome=yes, so pam_u2f sees neither the key
+  # nor ~/.config/Yubico/u2f_keys and Polkit falls through to the password.
+  # Mirror the module's U2F adjustments; drop this if the module stops
+  # keying on the per-service flag.
+  systemd.services."polkit-agent-helper@".serviceConfig = {
+    PrivateDevices = false;
+    DeviceAllow = [
+      "/dev/urandom r"
+      "char-hidraw rw"
+    ];
+    ProtectHome = "read-only";
   };
 
   security.polkit = {

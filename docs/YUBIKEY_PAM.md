@@ -40,8 +40,9 @@ login; an encrypted home that is unlocked only after login cannot supply it.
 Interactive local PAM services include TTY login, KDE screen unlock, `sudo`,
 `sudo -i`, `su`, `su -`, and Polkit. SDDM's NixOS PAM stack includes `login`,
 so it uses the same U2F rule without adding a second module invocation. Polkit's
-`polkit-1` PAM stack also inherits the global U2F setting. NixOS adjusts its
-socket-activated helper sandbox when global U2F is enabled, giving it read-only
+`polkit-1` PAM stack uses a custom Bio→PIN→password U2F sequence. Because that
+disables the generated rule, Phoenix itself relaxes the socket-activated helper
+sandbox (NixOS only does so for the generated rule), giving it read-only
 home access for the mapping and HID access for the key.
 
 | Prompt | PAM service | `pam_u2f` cue visibility |
