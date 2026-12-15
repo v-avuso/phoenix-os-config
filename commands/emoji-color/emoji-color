@@ -16,9 +16,7 @@ import sys
 FILL_LC = (0.955, 0.025)
 STROKE_LC = (0.60, 0.06)
 TEXT = "#1f2937"
-NEUTRAL_HUE = 257.0  # slate
-NEUTRAL_FILL_C = 0.008
-NEUTRAL_STROKE_C = 0.025
+THEME_HUE = 85.0  # gold: main theme hue for grey emojis, on the same rings
 MIN_ALPHA = 128
 MIN_PIXEL_CHROMA = 0.04  # below this a pixel counts as grey
 MIN_CHROMATIC_SHARE = 0.15  # below this share of opaque pixels: neutral emoji
@@ -118,8 +116,7 @@ def render(emoji, font_path):
 
 def colors_for_hue(hue):
     if hue is None:
-        return (oklch_to_hex(FILL_LC[0], NEUTRAL_FILL_C, NEUTRAL_HUE),
-                oklch_to_hex(STROKE_LC[0], NEUTRAL_STROKE_C, NEUTRAL_HUE))
+        hue = THEME_HUE
     return oklch_to_hex(*FILL_LC, hue), oklch_to_hex(*STROKE_LC, hue)
 
 
@@ -141,7 +138,7 @@ def main(argv=None):
         hue = dominant_hue(render(emoji, args.font))
         fill, stroke = colors_for_hue(hue)
         keyword = "style" if args.style else "classDef"
-        hue_note = "neutral" if hue is None else f"hue {hue:.0f}"
+        hue_note = f"grey, theme hue {THEME_HUE:.0f}" if hue is None else f"hue {hue:.0f}"
         # Mermaid comments must sit on their own line.
         print(f"%% {emoji} {hue_note}")
         print(f"{keyword} {name} fill:{fill},stroke:{stroke},color:{TEXT},stroke-width:1px")

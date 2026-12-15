@@ -40,6 +40,10 @@ class ColorMath(unittest.TestCase):
                 self.assertAlmostEqual(ec.rgb_to_oklch(r, g, b)[0], target, delta=0.01)
 
 
+    def test_grey_emojis_use_theme_hue(self):
+        self.assertEqual(ec.colors_for_hue(None), ec.colors_for_hue(ec.THEME_HUE))
+
+
 class DominantHue(unittest.TestCase):
     def test_majority_color_wins_and_transparent_is_ignored(self):
         pixels = [(220, 40, 40, 255)] * 60 + [(40, 90, 220, 255)] * 30 + [(0, 200, 0, 0)] * 500

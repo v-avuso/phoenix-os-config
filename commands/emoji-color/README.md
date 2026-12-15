@@ -15,7 +15,7 @@ palette stays consistent without hand-picking hex values.
 - Readable in light and dark themes: text stays `#1f2937` on the pale fill
   (contrast ≥ 12:1), strokes keep ≥ 3.5:1 against white and GitHub's dark page.
 - Emojis that are mostly grey (fewer than 15% of opaque pixels with OKLCH
-  chroma ≥ 0.04) fall back to a neutral slate instead of an accent hue.
+  chroma ≥ 0.04) take the golden main theme hue (OKLCH 85) on the same fill and stroke rings.
 
 ## Usage
 

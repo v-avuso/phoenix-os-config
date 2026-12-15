@@ -58,7 +58,7 @@ flowchart LR
     G -. "if broken" .-> R("⏪ Boot the previous generation")
 
     %% Colors follow each node's emoji: emoji-color 🤖=agent 🧪=tests ...
-    classDef agent fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef agent fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
     classDef tests fill:#dff6f0,stroke:#578c81,color:#1f2937,stroke-width:1px
     classDef broker fill:#e8f1ff,stroke:#6c81a5,color:#1f2937,stroke-width:1px
     classDef review fill:#dff5fc,stroke:#568999,color:#1f2937,stroke-width:1px
@@ -94,9 +94,9 @@ flowchart TB
     Build --> Gen("📦 System generations<br/>(roll back any time)")
 
     classDef pins fill:#ffebe7,stroke:#a1736b,color:#1f2937,stroke-width:1px
-    classDef policy fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef policy fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
     classDef home fill:#ffebe4,stroke:#a07563,color:#1f2937,stroke-width:1px
-    classDef patches fill:#edf0f6,stroke:#77818f,color:#1f2937,stroke-width:1px
+    classDef patches fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
     classDef rules fill:#feede0,stroke:#9c785c,color:#1f2937,stroke-width:1px
     classDef build fill:#dff4fd,stroke:#57889b,color:#1f2937,stroke-width:1px
     classDef generation fill:#fdeddf,stroke:#9a795a,color:#1f2937,stroke-width:1px
