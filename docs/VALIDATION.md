@@ -29,12 +29,13 @@ User checks:
 1. **Settings:** change a harmless Caelestia setting and VSCodium
    setting/keybinding in their UIs; verify saving works. Confirm editor
    history/workspace state remains intact. Inspect only settings diffs.
-2. **Reboot and desktop:** reboot, then confirm SDDM offers Hyprland without
+2. **Reboot and desktop:** reboot, then confirm the ReGreet greeter offers Hyprland without
    Plasma on metal. The old login-manager process may retain old choices until
    reboot. Log in, confirm experiments persisted, and check monitors, Qt apps,
    network, audio, and location/night-light behavior. VM retains Plasma/X11.
-3. **Session:** graceful logout returns to SDDM; log in again and confirm
-   experiments persist. KeePassXC should not autostart.
+3. **Session:** graceful logout returns to the greeter; log in again and confirm
+   experiments persist. KeePassXC opens with the session and the keyring
+   is unlocked without a prompt.
    Check graphical authentication and lock/unlock with password fallback and
    the enrolled key.
 4. **Baseline reset when ready:** ask the agent to reassert the baseline through

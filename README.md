@@ -7,7 +7,7 @@ for one workstation, not a general-purpose distribution.
 
 ## Current system
 
-- **Metal:** Hyprland/Caelestia on Wayland, SDDM login, NVIDIA graphics, and
+- **Metal:** Hyprland/Caelestia on Wayland, greetd + ReGreet login ([login](modules/login/README.md)), NVIDIA graphics, and
   CoolerControl with a kernel-backed firmware fan fallback. Plasma is retained
   only on the VM target.
   Wi-Fi power saving is disabled on metal to prioritize connection reliability

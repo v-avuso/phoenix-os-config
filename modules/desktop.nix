@@ -13,7 +13,8 @@
 
   services.xserver.enable = true;
 
-  services.displayManager.sddm.enable = true;
+  # Plasma hosts keep SDDM; the Hyprland host uses greetd + ReGreet (./login).
+  services.displayManager.sddm.enable = config.services.desktopManager.plasma6.enable;
 
   # Phoenix Secret Service provider; its PAM hook only unlocks with a matching password.
   services.gnome.gnome-keyring.enable = lib.mkIf (config.networking.hostName == "phoenix") true;

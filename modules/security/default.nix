@@ -251,7 +251,7 @@
     # SSH authentication password-based; the Bio key is for local prompts.
     sshd.u2f.enable = lib.mkForce false;
 
-    # SDDM's PAM stack includes the `login` service.
+    # The greetd (and VM SDDM) PAM stacks include the `login` service.
     login.u2f.enable = true;
 
     # sudo-rs provides separate PAM services for regular and login shells.

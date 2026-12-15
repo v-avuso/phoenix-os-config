@@ -38,7 +38,7 @@ login; an encrypted home that is unlocked only after login cannot supply it.
 ## Services and cue visibility
 
 Interactive local PAM services include TTY login, KDE screen unlock, `sudo`,
-`sudo -i`, `su`, `su -`, and Polkit. SDDM's NixOS PAM stack includes `login`,
+`sudo -i`, `su`, `su -`, and Polkit. The greetd (metal) and SDDM (VM) PAM stacks include `login`,
 so it uses the same U2F rule without adding a second module invocation. Polkit's
 `polkit-1` PAM stack uses a custom Bio→PIN→password U2F sequence. Because that
 disables the generated rule, Phoenix itself relaxes the socket-activated helper
@@ -48,7 +48,7 @@ home access for the mapping and HID access for the key.
 | Prompt | PAM service | `pam_u2f` cue visibility |
 | --- | --- | --- |
 | Terminal `sudo` | `sudo` | Visible in the terminal's PAM conversation. |
-| SDDM | `sddm` → `login` | SDDM forwards PAM informational messages to the greeter; whether the active theme renders them is theme-dependent, so the cue is not guaranteed. |
+| Login (ReGreet) | `greetd` → `login` | PAM starts as soon as the user is selected; ReGreet shows the cue and offers the password after the key fails or is absent. See [login](../modules/login/README.md). |
 | KDE lock screen | `kde-fingerprint` | The non-interactive authenticator starts automatically. The user verified that a Bio touch immediately unlocks the screen. |
 | Polkit | `polkit-1` | KDE forwards PAM information; the operator reports no visible Bio hint in the current dialog. |
 

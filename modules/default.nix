@@ -7,6 +7,7 @@
     ./development
     ./home-manager.nix
     ./input/keyd
+    ./login
     ./security
     ./services
   ];
