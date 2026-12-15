@@ -353,4 +353,10 @@
     # Phoenix uses the native wrapper for operator-authenticated approvals.
     enablePkexecWrapper = true;
   };
+
+  # KeePassXC quick unlock asks Polkit for this action, but Home Manager
+  # installs KeePassXC only in the user profile, which polkitd never reads.
+  # Register just the action file rather than a second system-wide KeePassXC.
+  environment.etc."polkit-1/actions/org.keepassxc.KeePassXC.policy".source =
+    "${config.home-manager.users.${user.name}.programs.keepassxc.package}/share/polkit-1/actions/org.keepassxc.KeePassXC.policy";
 }
