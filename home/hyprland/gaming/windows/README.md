@@ -91,30 +91,26 @@ while retaining the previously prepared Kando work; do not reset the whole workt
 Only source preparation, non-deploying checks and an authorized local commit are
 performed; no activation, reload, restart or game interruption is used for validation.
 
-## World of Warcraft startup fullscreen workaround
+## World of Warcraft fullscreen pin
 
-WoW's Fullscreen (Windowed) mode can initially leave Caelestia visible until
-`Super + F` enables compositor fullscreen. A read-only sample on 2026-10-25 confirmed
-both `initialTitle = "World of Warcraft"` and `initialClass = "steam_app_default"`,
-alongside `xwayland = true` and the existing `game*` tag. Thus the identifying title
-is already available for a static rule; no title-change listener is needed.
+WoW's main window (exact title `World of Warcraft`, class `steam_app_default` on
+XWayland or `wow.exe` on native Wine Wayland) stays fullscreen on
+`phoenix.gameWindows.wowMonitor` (set to `HDMI-A-2` by the WoW module).
 
-The override requires that exact title, XWayland, and either `steam_app_default`
-or `wow.exe` (observed on 2026-12-02). It sets native `fullscreen = true` and suppresses client fullscreen and maximize requests.
-It does not match differently titled Battle.net,
-Wine dialogs or other applications sharing that class. Existing game tiling remains
-responsible for `floating = false`. Hyprland 0.56.2 applies static fullscreen once
-at mapping, so manual fullscreen exits remain possible; there is no recurring
-enforcement, input change or workspace/monitor assignment. Different/localized
-initial titles will retain manual `Super + F` behavior.
-
-Runtime validation is pending. After an authorized deployment, check the next
-natural WoW launch with `hyprctl -j activewindow`: expect `fullscreen: 2` and
-`floating: false`, the intended monitor, no visible panel and unaffected dialogs.
-Toggle `Super + F` off/on and confirm normal Kando/side-button behavior after
-Alt-Tab and clicking back. This static rule does not change an already open window;
-no WoW restart is required now, but verification needs a subsequent launch.
-To roll back only this workaround, revert its commit (preserving other work).
+- **Why:** WoW's D3D12 device recovery (`Device context was lost` in
+  `_retail_/Logs/gx.log`) can unfullscreen or remap the window. A remapped window
+  opened tiled on the monitor under the mouse; on 2026-12-15 it came back at
+  1837x2093. The earlier static rule also required `xwayland = true`, so it never
+  matched the native Wayland `wow.exe` window.
+- **Rules:** a static rule sets `fullscreen`, `monitor` and suppresses client
+  fullscreen/maximize requests at map. Handlers for `window.open`, `title`,
+  `class`, `fullscreen` and `update_rules` move only that window back without
+  following focus and set fullscreen again.
+- **Tradeoff:** `Super + F` can no longer leave WoW windowed; add its class to
+  `excludedClasses` to opt out. Dialogs and other titles are untouched.
+- **Runtime check:** on the next natural launch, `hyprctl -j activewindow` should show
+  `fullscreen: 2` on the pinned monitor, including after a device recovery.
+  The device-loss cause itself is in the [WoW docs](../../../../modules/apps/games/wow/docs.md#d3d12-device-loss).
 
 ## Persistent grabbing cursor: diagnosis pending
 

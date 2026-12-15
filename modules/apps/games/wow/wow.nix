@@ -294,6 +294,8 @@ in
     home-manager.users.${user.name} = { lib, ... }: {
       # Native Wine Wayland windows lack Caelestia's steam_app_default game tag.
       phoenix.gameWindows.extraClasses = [ "wow.exe" ];
+      # The 240 Hz centre monitor; WoW must never follow the mouse elsewhere.
+      phoenix.gameWindows.wowMonitor = "HDMI-A-2";
       home.activation.wowToolkit = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${toolkitDeploy}/bin/phoenix-wow-toolkit-deploy ${lib.escapeShellArg addonDir} ${lib.optionalString config.phoenix.wow.toolkit.enable "${toolkit}/PhoenixWoWToolkit"}
         run ${toolkitDeploy}/bin/phoenix-wow-toolkit-deploy ${lib.escapeShellArg foreverAddonDir} ${lib.optionalString config.phoenix.wow.toolkit.enable "${toolkit}/PhoenixWoWToolkit"}

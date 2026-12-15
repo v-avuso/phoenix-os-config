@@ -407,6 +407,28 @@ After WowUp is used, preserve its own app state and package export too; reassess
 restoration. No restore was performed. Personal backups remain private; sanitized portable exports
 and the [long-term UI vision](VISION.md) remain separate concerns.
 
+## D3D12 device loss
+
+Since early December 2026 Retail loses its D3D12 device about every half hour
+and runs `GxRestart`; on 2026-12-15 it then crashed. Evidence from `_retail_/Logs/gx.log`
+(GE-Proton11-19, Wine 11.0, vkd3d-proton, NVIDIA 595.99.02, RTX 5090):
+
+- **09:37:** `Failed to allocate a descriptor: RTV Heap`, then device lost. Wine
+  developers report WoW keeps descriptors of destroyed resources in its heaps
+  ([Blizzard thread](https://us.forums.blizzard.com/en/wow/t/dx12-crashing-after-failing-to-allocate-d3d12-descriptor/949151)).
+  Many dressing-room models, as in the transmog wardrobe and BetterWardrobe
+  (added 2026-11-29), create render targets; that link is plausible, not proven.
+- **13:31:** `Device Removed Reason: GPU Hung. Timeout when waiting for queue: Direct`.
+  No `NVRM: Xid` appeared in the kernel log, so the driver saw no GPU fault.
+  `graphicsLightMode "2"` matches a reported Linux/NVIDIA WoW GI-shader hang
+  ([Blizzard thread](https://us.forums.blizzard.com/en/wow/t/2359917)).
+- **Not the cause:** the Hyprland fullscreen rule only reacts to the lost device;
+  it changes no D3D state. A driver bump is not indicated by this evidence.
+- **Settings decision:** WTF settings stay player-owned. Candidate mitigations are
+  `SET gxApi "D3D11"` (DXVK, avoids vkd3d descriptor heaps and the hang) or
+  `graphicsLightMode "1"` with D3D12. Lutris `version: ge-proton` floats to the
+  newest GE-Proton (five updates 2026-11-29 to 12-15); pin it when bisecting.
+
 ## Validation and limits
 
 The previous BtWQuests work verified actual installation and targeted updates for all twelve modules; current versions reported

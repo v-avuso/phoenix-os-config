@@ -21,12 +21,19 @@ in
       default = [ ];
       description = "Exact classes exempt from Phoenix game handling, including game dialogs.";
     };
+    wowMonitor = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "HDMI-A-2";
+      description = "Monitor that keeps WoW's main window fullscreen; null only enforces fullscreen.";
+    };
   };
   config._module.args.phoenixGameWindowsHyprLua = ''
     local gameWindowOptions = {
       enable = ${if cfg.enable then "true" else "false"},
       extra_classes = ${luaList cfg.extraClasses},
       excluded_classes = ${luaList cfg.excludedClasses},
+      wow_monitor = ${if cfg.wowMonitor == null then "nil" else json cfg.wowMonitor},
       excluded_regex = ${json ("negative:(" + lib.concatMapStringsSep "|" lib.escapeRegex cfg.excludedClasses + ")")},
     }
     local phoenixIsGameWindow = dofile("${./classification.lua}")(gameWindowOptions)
