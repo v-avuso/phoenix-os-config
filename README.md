@@ -22,7 +22,9 @@ reference and a toolbox. It is not a ready-made distribution.
   rules live in [AGENTS.md](AGENTS.md), so any agent harness picks them up.
 - 🛂 **Privileged broker**: agents never get root. They ask a small broker
   (`phoenix-authorize`) to run a fixed set of commands, with a stated reason.
-  The human answers one native system popup (Polkit) instead of typing commands.
+  If the AI review passes, the deployment goes ahead with no popup. Only a
+  deliberate override of a blocked change asks the human for one user
+  authorization dialog, never for typed commands.
 - 🛡️ **AI security reviewer**: before an agent deployment goes live, a separate,
   locked-down Claude reviewer reads the exact diff and can block it. It has hard
   limits on context, turns and cost. Routine package updates from the NixOS
@@ -50,12 +52,14 @@ flowchart LR
     A("🤖 Agent edits<br/>in a Git worktree") --> B("🧪 Build and tests")
     B --> C("🛂 Broker<br/>(fixed commands only)")
     C --> D("🛡️ AI security<br/>review of the diff")
-    D -- pass --> E("👤 One Polkit popup")
-    D -- block --> F("📝 Agent reports,<br/>human decides")
-    F -- "approved on purpose" --> E
-    E --> G("📦 New system generation")
+    D -- "pass, no popup" --> G("📦 New system generation")
+    D -- block --> F("📝 Agent reports,<br/>you decide")
+    F -- "approved on purpose" --> E("👤 One user<br/>authorization dialog")
+    E --> G
+    B -- fail --> S("🛑 Nothing deployed,<br/>system stays as is")
+    F -- declined --> S
     G --> H("🌳 Merged to main")
-    G -. "if broken" .-> R("⏪ Boot the previous generation")
+    G -. "broken later" .-> R("⏪ Boot the previous generation")
 
     %% Colors follow each node's emoji: emoji-color 🤖=agent 🧪=tests ...
     classDef agent fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
@@ -66,6 +70,7 @@ flowchart LR
     classDef report fill:#faeede,stroke:#957c57,color:#1f2937,stroke-width:1px
     classDef generation fill:#fdeddf,stroke:#9a795a,color:#1f2937,stroke-width:1px
     classDef main fill:#ebf4e2,stroke:#748862,color:#1f2937,stroke-width:1px
+    classDef unchanged fill:#ffebe8,stroke:#a1736c,color:#1f2937,stroke-width:1px
     classDef rollback fill:#fdeddf,stroke:#9a795b,color:#1f2937,stroke-width:1px
     class A agent
     class B tests
@@ -75,13 +80,19 @@ flowchart LR
     class F report
     class G generation
     class H main
+    class S unchanged
     class R rollback
 ```
+
+- 🛑 **Failures change nothing**: a failed build, failed test or declined
+  override never creates a generation, so the running system stays as it was.
+  Booting the previous generation is only for a deployed generation that later
+  turns out to be broken.
 
 ## 🧱 What lives where
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "basis"}}}%%
+%%{init: {"flowchart": {"curve": "basis", "subGraphTitleMargin": {"top": 10, "bottom": 6}}}}%%
 flowchart TB
     subgraph Repo["🌳 Git repository (single source of truth)"]
         N("📌 flake.nix + flake.lock<br/>pinned inputs")
@@ -107,7 +118,7 @@ flowchart TB
     class AG rules
     class Build build
     class Gen generation
-    style Repo fill:none,stroke:#748862,stroke-width:1px,stroke-opacity:0.6,stroke-dasharray:2 5,rx:14,ry:14
+    style Repo fill:#ebf4e2,fill-opacity:0.2,stroke:#748862,stroke-width:1px,stroke-opacity:0.6,stroke-dasharray:2 5,rx:14,ry:14
 ```
 
 ## ⏪ Rolling back
@@ -125,9 +136,10 @@ matches what broke.
 - 💾 **Restore files from backups**: selected data (documents, synced notes,
   code and the Firefox session) has encrypted, versioned
   [Rustic backups](modules/services/backup/README.md), taken daily and kept for
-  28 days plus 8 weeks. There are no Btrfs snapshots of the root or home
-  filesystems, so anything outside those groups (app profiles, game data,
-  downloads) has no older version to return to.
+  28 days plus 8 weeks. The root and home filesystems use Btrfs, which allows
+  snapshots, but no snapshot tool is set up yet (planned). Until then,
+  anything outside those groups (app profiles, game data, downloads) has no
+  older version to return to.
 - ⚠️ **Config and data roll back separately**: generations and Git restore the
   system configuration, not the data that apps keep in your home folder or in
   `/var`. Booting an older system with newer app data usually works, but can
@@ -149,22 +161,26 @@ December 2026, based on Omarchy's public docs):
   of the exact diff before it goes live. I found no review or approval layer for
   agent changes in Omarchy's docs. Its agents act with the user's own rights.
 - 🛂 **No root for agents**: Phoenix agents reach privileged actions only through
-  a broker with a fixed command set and a native approval prompt.
+  a broker with a fixed command set and an AI review. A person approves only
+  deliberate overrides of a blocked change.
 - 🌳 **The whole OS in Git**: on NixOS the full system state is code, so every
   change is a commit with a reason and can be reviewed line by line. Omarchy
   keeps readable config files, but the system itself is still built up by
   package installs and scripts, which Git can only partly capture.
 - ⏪ **Rollback tied to changes**: both can boot an earlier state. Omarchy uses
-  Btrfs snapshots (Snapper) around updates. Each Phoenix generation is built
-  from an exact commit, so every rollback point maps to a reviewed change and
-  can be rebuilt on a fresh disk.
+  Btrfs snapshots (Snapper) around updates, which can also cover files on the
+  snapshotted filesystem. Phoenix generations roll back the system
+  configuration only, but each one is built from an exact commit, so every
+  rollback point maps to a reviewed change and can be rebuilt on a fresh disk.
+  Phoenix also runs on Btrfs by choice, so snapshots for app data are an
+  optional, planned addition. No snapshot tool is set up yet.
 - 🏁 **Where Omarchy is ahead**: a ready-to-install ISO, polished defaults for
   everyone, and a large community. Phoenix is one person's workstation config.
 
 | | Phoenix OS config | Omarchy | [Guix System](https://guix.gnu.org) | Plain NixOS |
 | --- | --- | --- | --- | --- |
 | Whole OS as code | ✅ | ❌ (config files on Arch) | ✅ | ✅ |
-| Boot an earlier state | ✅ generations | ✅ Btrfs snapshots | ✅ | ✅ |
+| Boot an earlier state | ✅ generations (Btrfs snapshots planned) | ✅ Btrfs snapshots | ✅ | ✅ |
 | Agents preinstalled | ✅ | ✅ | ❌ | ❌ |
 | Privileged broker for agents | ✅ | ❌ | ❌ | ❌ |
 | AI review before deploy | ✅ | ❌ | ❌ | ❌ |
