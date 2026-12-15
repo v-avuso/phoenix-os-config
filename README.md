@@ -75,7 +75,7 @@ an administrator's direct sudo route.
 | --- | --- |
 | `phoenix-dry-build` | Evaluate the build plan without building or activating |
 | `phoenix-build` | Build the system without activation |
-| `phoenix-gc` | Keep the 10 newest system generations, then collect unreachable Nix store paths |
+| `phoenix-gc` | Keep the 20 newest system generations, then collect unreachable Nix store paths |
 | `phoenix-test` | Build and activate now; leave the next-boot generation unchanged |
 | `phoenix-switch` | Build, activate now, and select the generation for next boot |
 | `phoenix-switch --trust-active` | Switch, show commit and changed files, then on `y` trust the running system for security review with the same sudo authentication |
@@ -90,9 +90,11 @@ PHOENIX_TARGET=metal phoenix-build
 phoenix-rebuild --print switch
 ```
 
-Run `phoenix-gc` manually when you want to reclaim Nix store space. It uses
-interactive `sudo`, removes older system generations beyond the newest 10, and
-then runs the Nix store garbage collector. No scheduled service is configured.
+The same cleanup runs automatically every Sunday at 21:00 Europe/Berlin through
+the upstream `nix-gc` timer ([module](modules/services/nix-gc.nix)). The timer is
+persistent, so a run missed while powered off happens at the next boot. Run
+`phoenix-gc` for an immediate cleanup: it uses interactive `sudo`, removes
+system generations beyond the newest 20, then collects unreachable store paths.
 
 `test` changes the live system; it is not an evaluation check. Activation needs
 authorization and interactive authentication where required. Agent workflow and

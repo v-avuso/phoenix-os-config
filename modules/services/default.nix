@@ -4,6 +4,7 @@
     ./dji-hibernate-wakeup.nix
     ./yubikey-resume-probe.nix
     ./music.nix
+    ./nix-gc.nix
     ./syncthing.nix
     ./updates/module.nix
   ];

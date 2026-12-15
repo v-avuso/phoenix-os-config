@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +10
+sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +20
 sudo nix-store --gc
