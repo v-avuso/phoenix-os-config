@@ -13,6 +13,15 @@ PROFILE
   '';
 in
 {
+  # The HDA driver mirrors the analog stream to S/PDIF whenever the S/PDIF PCM
+  # is closed ("IEC958 Default PCM"). The Speakers sink suspends when idle, so
+  # starting playback on Headphones (e.g. a browser video) leaked to the
+  # speakers at full digital volume, outside the Headphones volume control.
+  # The switch is kernel state: reapply it whenever the card (re)appears.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", KERNELS=="0000:10:00.6", RUN+="${pkgs.alsa-utils}/bin/amixer -q -c %n cset name='IEC958 Default PCM Playback Switch' off"
+  '';
+
   services.pipewire.wireplumber.extraConfig."51-ryzen-outputs" = {
     "monitor.alsa.rules" = [
       {
