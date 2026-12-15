@@ -40,6 +40,10 @@ class Controls(unittest.TestCase):
             self.assertEqual(argv[:4], ['systemd-run', '--user', '--scope', '--quiet'])
             self.assertTrue(argv[5].startswith('app-org.phoenix.HueSync-'))
             self.assertEqual(argv[-2:], ['--', '/fixed/huenicorn'])
+            grant_path = root/control.sources.GRANT
+            grant = json.loads(grant_path.read_text())
+            self.assertEqual((grant['mode'], grant['unit']), ('auto', argv[5]), 'grant names this exact scope')
+            self.assertEqual(grant_path.stat().st_mode & 0o777, 0o600)
 
     def bridge_config(self, root, address='192.168.2.181'):
         path = root/'.config/huenicorn/config.json'
@@ -127,6 +131,7 @@ class Controls(unittest.TestCase):
             self.assertEqual(json.loads(config_path.read_text()),
                              {k: v for k, v in config.items() if k != 'restoreToken'})
             self.assertEqual(config_path.stat().st_mode & 0o777, 0o600)
+            start.assert_called_once_with(manual=True)
 
     def test_off_cannot_reset_capture_permission(self):
         c = control.Controller('/unused')

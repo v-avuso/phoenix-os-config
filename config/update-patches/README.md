@@ -102,13 +102,13 @@ checks the exact source and wrapper.
 ### Hyprland screencopy portal
 
 - [portal-app-id.patch](xdg-desktop-portal-hyprland/portal-app-id.patch)
-  forwards the request's app ID to the picker so Hue alone can default the
-  restore-token checkbox. [The portal override](../../home/hue-lighting/portal.nix)
+  forwards the request's app ID to the picker so Hue alone can auto-pick its
+  screen by layout and default the restore-token checkbox. [The portal override](../../home/hue-lighting/portal.nix)
   applies it to inspected versions 1.4.1 and 1.5.0. Provenance is `1f9f810`
   and `762bd12`. Retire when a supported picker interface provides equivalent
   app identity and the [isolated consent check](../../home/hue-lighting/README.md#checks)
-  confirms the checkbox defaults only for Hue and both apps still need explicit
-  source approval.
+  confirms the checkbox defaults only for Hue and unrelated apps still need
+  explicit source approval.
 
 ## Session restore
 

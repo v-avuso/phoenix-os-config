@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory(prefix='hue-portal-trial-') as directory:
                 command=['systemd-run','--user','--scope','--quiet','--unit','app-'+app_id+'-'+uuid.uuid4().hex,'env', 'DBUS_SESSION_BUS_ADDRESS='+address, 'XDG_CONFIG_HOME='+str(config), 'XDG_DATA_HOME='+str(root/'data'), 'XDG_CACHE_HOME='+str(root/'cache'), 'XDG_RUNTIME_DIR='+str(runtime),python,'-B',str(Path(__file__).with_name('portal-probe.py'))]
                 subprocess.run(command,check=True,timeout=45)
                 assert json.loads(recorded.read_text()) == (['--allow-token'] if app_id == sources.APP_ID else [])
-            print('PASS: real portal routes Hue remember default; both identities require native source consent')
+            # The private runtime has no Hyprland socket, so Hue's auto-pick falls back to the native picker.
+            print('PASS: real portal routes Hue identity and remember default; unknown apps and unreadable layouts get the native picker')
         except Exception:
             log.flush()
             print('Isolated portal trial failed; bounded diagnostics:')

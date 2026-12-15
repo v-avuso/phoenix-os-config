@@ -1,5 +1,5 @@
-# Preserve the portal's normal consent UI. Supply app identity to its existing
-# custom-picker hook so Hue can default remembering without bypassing consent.
+# Auto-pick and remember hooks for Hue only. Other apps keep the native consent
+# UI. Supply app identity to the existing custom-picker hook (see hue README).
 { portal }:
 assert builtins.elem portal.version [ "1.4.1" "1.5.0" ];
 portal.overrideAttrs (old: {

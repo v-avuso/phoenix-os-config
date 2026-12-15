@@ -16,7 +16,8 @@ let
   '';
   picker = pkgs.writeShellScript "phoenix-hue-source-picker" ''
     exec ${pkgs.python3}/bin/python3 -B ${sources}/portal-picker.py \
-      --picker ${osConfig.programs.hyprland.portalPackage}/bin/hyprland-share-picker "$@"
+      --picker ${osConfig.programs.hyprland.portalPackage}/bin/hyprland-share-picker \
+      --systemctl ${pkgs.systemd}/bin/systemctl "$@"
   '';
   server = pkgs.writeShellApplication {
     name = "phoenix-hue-server";

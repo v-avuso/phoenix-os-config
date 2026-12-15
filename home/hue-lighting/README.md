@@ -4,8 +4,8 @@
 
 - Synchronize the selected source's narrow left/right edges to the corresponding
   lamps, with one on/off control and one linked glow adjustment.
-- Require initial native source consent, remember that choice across starts, and
-  keep the full source picker accessible for replacements.
+- Start without questions on usual layouts by auto-picking the screen, and keep
+  the full native picker available for any other choice, remembered across starts.
 - Keep Huenicorn unpatched, credentials/profile state private and writable, and
   control traffic on localhost. Start the panel with the graphical session;
   screen capture and light streaming remain explicitly enabled on demand.
@@ -15,18 +15,19 @@
 Launch **Hue Sync** from the application menu, or `phoenix-hue-control`.
 The panel starts at login as the user service `phoenix-hue-control.service`, tied
 to `hyprland-session.target`; it opens no browser automatically. The launcher starts
-or reuses that service and opens <http://127.0.0.1:8217>. Sync starts off. Enable **Sync**, then
-select your preferred screen, window or region in the system picker. **Allow a
-restore token** is checked by default for Hue; leave it checked to remember the
-source. Later starts reuse the saved choice while the portal considers it valid.
-Unchecking it intentionally asks again next time. Disconnected/changed displays
-or revoked permissions may require a new selection.
+or reuses that service and opens <http://127.0.0.1:8217>. Sync starts off. Enable **Sync**. Without a remembered
+source, Hue picks the screen by Hyprland layout (sorted by x): one monitor uses
+it, three use the middle one. Two monitors cannot be spanned by one portal stream,
+so two, four or more show the system picker. Auto-picks are not remembered, so
+each start follows the current layout. In the picker, **Allow a restore token** is
+checked by default for Hue; leave it checked to remember the source. Later starts
+reuse the saved choice while the portal considers it valid. Disconnected/changed
+displays or revoked permissions may require a new selection.
 
 **Source…**, first in the small action row at the bottom of the card, stops the owned capture, forgets only its saved source token, and opens the
-full Screen/Window/Region picker again. The replacement is remembered by the same
-native flow. **Huenicorn ↗** and **Edge test ↗** follow it. No monitor connector is hardcoded.
-A direct dropdown is omitted because Huenicorn exposes no monitor-list/switch API
-and the accepted remembered-source workflow retains system consent.
+full Screen/Window/Region picker again instead of auto-picking. The replacement
+is remembered by the same native flow and stays until the next **Source…** choice. **Huenicorn ↗** and **Edge test ↗** follow it. No monitor connector is hardcoded.
+A direct dropdown is omitted because Huenicorn exposes no monitor-list/switch API.
 
 Disable **Sync** to stop the owned process and release Entertainment streaming.
 This does not promise to turn lamps off or restore a scene. Closing the browser
@@ -107,8 +108,9 @@ unverified; do not infer them from a successful build or handshake.
   `live: true` (apply without `saveProfile`); release saves. Rarely needed notes sit
   behind small hover/focus info tips, and a spinner marks starting/stopping. The native UI remains available for setup while sync is running; `edge-test.html`
   supplies the isolated red/blue test from the same panel server.
-- `sources.py` supplies the native remember-checkbox default; `portal-picker.py`
-  always executes the original native picker, preserving other applications' args.
+- `sources.py` owns the auto-pick layout rule and the remember-checkbox default.
+  `portal-picker.py` answers Hue's requests with that pick, or executes the
+  original native picker with other applications' args unchanged.
 - `default.nix` supplies the login-owned panel service, launcher, desktop entry and custom-picker
   wiring. The metal host selects the portal from `portal.nix`, which applies the
   [caller identity patch](../../config/update-patches/README.md#hyprland-screencopy-portal).
@@ -132,10 +134,20 @@ ID exists, so the launcher entry is named `org.phoenix.HueSync.desktop`. `system
 child process, preserving the controller's stop semantics. The capture engine
 still starts on demand; only the panel runs as a login service, with no engine fork.
 
-Application IDs are forgeable UX hints, not authentication. Matching Hue only
-checks the native picker's **Allow a restore token** checkbox; it never returns a
-selection or grants capture. Every initial request still needs the user to select
-and approve a source. Other applications retain the original picker arguments.
+Application IDs are forgeable, not authentication. Auto-pick (an operator
+decision) therefore also requires a one-shot grant that the controller writes to
+its private state directory just before its own start. It names the exact scope
+unit, expires after 30 seconds and is consumed by the first picker request. The
+picker also requires that scope to be the only active Hue scope, so a second
+process claiming Hue's ID falls back to the dialog. Residual risk: a same-user
+process that can write the controller's state directory, or attach itself to
+Hue's scope during that window, could capture that one screen silently. Hyprland
+does not enforce its screencopy permissions here, so native Wayland clients can
+already capture without a dialog; sandboxed processes that only reach the screen
+through the portal keep the dialog unless they reach those paths. Auto-pick stays
+limited to Hue, whole outputs and no restore token. **Source…** writes a manual
+grant instead. Other applications always get the native picker with their
+original arguments.
 The native portal validates token restoration and Huenicorn saves replacement
 tokens in its private config. Normal starts never remove them. Revisit the small
 patch on portal upgrades; its reviewed-version allowlist is deliberate. Its narrow
@@ -153,12 +165,13 @@ node home/hue-lighting/test_panel.mjs
 ```
 
 Tests exercise linked updates/save, input bounds, owned-child stopping, unsafe
-binding rejection, token preservation and explicit reset, native picker routing,
+binding rejection, token preservation and explicit reset, native picker routing, auto-pick layout and grant checks,
 slider mapping and cross-origin/rebinding rejection with a disposable local server.
 
 `tests/portal-runtime.py` uses a private session bus and disposable configuration.
-Its native-picker stand-in records arguments and declines selection. Both Hue and
-an unrelated app must fail capture; only Hue receives the remember-checkbox flag.
+Its native-picker stand-in records arguments and declines selection. The private
+runtime has no Hyprland socket, so Hue's auto-pick falls back to the picker. Both
+Hue and an unrelated app must fail capture; only Hue receives the remember flag.
 It never changes live desktop services, Huenicorn state or lamps:
 
 ```sh
@@ -167,8 +180,8 @@ python3 -B home/hue-lighting/tests/portal-runtime.py \
   --picker-config "$picker_config" --probe-python "$gio_python"
 ```
 
-After deployment, select your preferred source once, toggle sync off/on, and
-confirm no picker appears. Change **Source…**, select a
+After deployment, with no remembered source and three monitors, enable sync and
+confirm the middle screen starts without a picker. Change **Source…**, select a
 replacement and repeat. Confirm the checkbox can still be unchecked and other
 applications retain their native picker. These are operator desktop acceptance
 checks, separate from build/isolated fixture results.

@@ -8,6 +8,7 @@ import signal
 import socket
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -71,7 +72,7 @@ class Controller:
     def running(self):
         return self.process is not None and self.process.poll() is None
 
-    def start(self):
+    def start(self, manual=False):
         if self.running():
             return
         config = json.loads((Path.home() / CONFIG).read_text())
@@ -86,11 +87,15 @@ class Controller:
         environment = os.environ.copy()
         environment.update(OPENCV_FOR_THREADS_NUM="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
         # Keep only the latest run: a disconnected stream logs an error per frame.
+        unit = "app-" + sources.APP_ID + "-" + uuid.uuid4().hex + ".scope"
+        # One-shot picker grant naming this exact scope; see sources.auto_pick.
+        write_private_json(Path.home() / sources.GRANT,
+                           {"mode": "manual" if manual else "auto", "unit": unit,
+                            "expires": time.time() + sources.GRANT_SECONDS})
         with (directory / "huenicorn.log").open("wb") as log:
-            # App identity defaults the native remember checkbox, never consent.
             # --scope execs the workload in this child; process ownership stays here.
             command = [self.systemd_run, "--user", "--scope", "--quiet", "--unit",
-                       "app-" + sources.APP_ID + "-" + uuid.uuid4().hex, "--", self.executable]
+                       unit, "--", self.executable]
             self.process = subprocess.Popen(command, stdout=log, stderr=log,
                                             env=environment, start_new_session=True)
 
@@ -138,7 +143,7 @@ class Controller:
         # restart. Never rewrite a config while its owner can still save it.
         self.stop()
         self.clear_restore_token()
-        self.start()
+        self.start(manual=True)
 
     def clear_restore_token(self):
         path = Path.home() / CONFIG
