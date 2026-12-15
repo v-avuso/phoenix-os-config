@@ -4,6 +4,7 @@
     ../common.nix
     ./backup.nix
     ./hardware-configuration.nix
+    ./secure-boot.nix
   ];
 
   # Use the existing 4 TB firmware entry; preserve the old SSD's boot priority.

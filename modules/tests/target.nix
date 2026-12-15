@@ -36,6 +36,10 @@ assert map (item: item.device) new.swapDevices == [ "/dev/mapper/luks-8c5388a9-c
 assert builtins.length (builtins.attrNames new.boot.initrd.luks.devices) == 2;
 assert new.boot.initrd.luks.devices."luks-d9756988-1532-4903-b6d9-6e89735248f7".device == "/dev/disk/by-uuid/d9756988-1532-4903-b6d9-6e89735248f7";
 assert new.boot.initrd.luks.devices."luks-8c5388a9-cb79-4c29-8de1-65cf542437e1".device == "/dev/disk/by-uuid/8c5388a9-cb79-4c29-8de1-65cf542437e1";
+assert new.boot.lanzaboote.enable && !new.boot.loader.systemd-boot.enable && !(old.boot ? lanzaboote);
+assert new.boot.lanzaboote.autoEnrollKeys.includeMicrosoftKeys && !new.boot.lanzaboote.autoEnrollKeys.autoReboot;
+assert new.boot.lanzaboote.settings.editor == false && new.boot.lanzaboote.settings.secure-boot-enroll == "force";
+assert builtins.all (d: d.crypttabExtraOpts == [ "tpm2-device=auto" ]) (builtins.attrValues new.boot.initrd.luks.devices);
 assert builtins.all (item: item.assertion) new.assertions;
 assert builtins.all (item: item.assertion) held.assertions;
 { passed = true; }

@@ -11,6 +11,9 @@ restore sources. The repository is not their backup.
   repair. VM retains Plasma/X11.
 - From a working session or TTY, inspect the relevant service journal and Git
   diff, correct the configuration, then build before authorizing activation.
+- The 4 TB SSD boots through signed Lanzaboote UKIs. For Secure Boot, TPM2
+  unlock and passphrase-fallback recovery, see
+  [Secure Boot and TPM2 disk unlock](../hosts/metal/ssd4tb/secure-boot.md).
 - An older system generation does not undo arbitrary application writes,
   firmware changes, or private-state loss. Restore damaged data from backups.
 
