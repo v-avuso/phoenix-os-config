@@ -56,19 +56,24 @@ flowchart LR
     G --> H["🌳 Merged to main"]
     G -. "if broken" .-> R["⏪ Boot the previous generation"]
 
-    classDef agent fill:#dbe6f2,stroke:#5a7ca3,color:#1f2937
-    classDef check fill:#d6ebe8,stroke:#4a8a80,color:#1f2937
-    classDef gate fill:#f2e4c4,stroke:#a8843a,color:#1f2937
-    classDef human fill:#e4ddf0,stroke:#7a6a9c,color:#1f2937
-    classDef source fill:#dfe9d6,stroke:#6a8a52,color:#1f2937
-    classDef deploy fill:#e2e5ea,stroke:#687280,color:#1f2937
-    classDef rollback fill:#f1dada,stroke:#a65f5f,color:#1f2937
+    %% Colors follow each node's emoji: emoji-color 🤖=agent 🧪=tests ...
+    classDef agent fill:#e3e8f0,stroke:#677383,color:#1f2937
+    classDef tests fill:#ccf1e8,stroke:#328173,color:#1f2937
+    classDef broker fill:#dce9ff,stroke:#5772a1,color:#1f2937
+    classDef review fill:#cbeffa,stroke:#317c92,color:#1f2937
+    classDef human fill:#d8eaff,stroke:#4f749f,color:#1f2937
+    classDef report fill:#f8e5cb,stroke:#8d6b38,color:#1f2937
+    classDef generation fill:#fce3cd,stroke:#92673d,color:#1f2937
+    classDef main fill:#dfeed2,stroke:#627b48,color:#1f2937
+    classDef rollback fill:#fce3cd,stroke:#93673e,color:#1f2937
     class A agent
-    class B check
-    class C,D gate
-    class E,F human
-    class G deploy
-    class H source
+    class B tests
+    class C broker
+    class D review
+    class E human
+    class F report
+    class G generation
+    class H main
     class R rollback
 ```
 
@@ -86,13 +91,21 @@ flowchart TB
     Repo --> Build["⚙️ Nix build<br/>(reproducible)"]
     Build --> Gen["📦 System generations<br/>(roll back any time)"]
 
-    classDef check fill:#d6ebe8,stroke:#4a8a80,color:#1f2937
-    classDef source fill:#dfe9d6,stroke:#6a8a52,color:#1f2937
-    classDef deploy fill:#e2e5ea,stroke:#687280,color:#1f2937
-    class N,M,H,P,AG source
-    class Build check
-    class Gen deploy
-    style Repo fill:none,stroke:#6a8a52,stroke-dasharray:4 3
+    classDef pins fill:#ffe0da,stroke:#9b5f56,color:#1f2937
+    classDef policy fill:#e3e8f0,stroke:#677383,color:#1f2937
+    classDef home fill:#ffe0d4,stroke:#99624b,color:#1f2937
+    classDef patches fill:#e3e8f0,stroke:#677383,color:#1f2937
+    classDef rules fill:#fde2ce,stroke:#956640,color:#1f2937
+    classDef build fill:#cceefc,stroke:#347c94,color:#1f2937
+    classDef generation fill:#fce3cd,stroke:#92673d,color:#1f2937
+    class N pins
+    class M policy
+    class H home
+    class P patches
+    class AG rules
+    class Build build
+    class Gen generation
+    style Repo fill:none,stroke:#627b48,stroke-dasharray:4 3
 ```
 
 ## ⏪ Rolling back
