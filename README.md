@@ -28,7 +28,8 @@ reference and a toolbox. It is not a ready-made distribution.
   limits on context, turns and cost. Routine package updates from the NixOS
   channels skip the AI and cost nothing.
 - ⏪ **Rollback at boot**: each deployment creates a new system generation. If
-  something breaks, pick the previous one from the boot menu.
+  something breaks, pick the previous one from the boot menu. See
+  [rolling back](#-rolling-back) for what this does and does not restore.
 - 🩹 **Patch catalog**: local fixes for upstream bugs live in one
   [catalog](config/update-patches/README.md), each with its reason, upstream
   link and removal condition. Nix rebuilds the patched package from source, so
@@ -49,27 +50,75 @@ flowchart LR
     B --> C["🛂 Broker<br/>(fixed commands only)"]
     C --> D{"🛡️ AI security<br/>review of the diff"}
     D -- pass --> E["👤 One Polkit popup"]
-    D -- block --> F["Agent reports,<br/>human decides"]
+    D -- block --> F["📝 Agent reports,<br/>human decides"]
     F -- "approved on purpose" --> E
     E --> G["📦 New system generation"]
     G --> H["🌳 Merged to main"]
     G -. "if broken" .-> R["⏪ Boot the previous generation"]
+
+    classDef agent fill:#dbe6f2,stroke:#5a7ca3,color:#1f2937
+    classDef check fill:#d6ebe8,stroke:#4a8a80,color:#1f2937
+    classDef gate fill:#f2e4c4,stroke:#a8843a,color:#1f2937
+    classDef human fill:#e4ddf0,stroke:#7a6a9c,color:#1f2937
+    classDef source fill:#dfe9d6,stroke:#6a8a52,color:#1f2937
+    classDef deploy fill:#e2e5ea,stroke:#687280,color:#1f2937
+    classDef rollback fill:#f1dada,stroke:#a65f5f,color:#1f2937
+    class A agent
+    class B check
+    class C,D gate
+    class E,F human
+    class G deploy
+    class H source
+    class R rollback
 ```
 
 ## 🧱 What lives where
 
 ```mermaid
 flowchart TB
-    subgraph Repo["Git repository (single source of truth)"]
-        N["flake.nix + flake.lock<br/>pinned inputs"]
-        M["modules/ and hosts/<br/>system policy"]
-        H["home/<br/>user apps and desktop"]
-        P["config/update-patches/<br/>patch catalog"]
-        AG["AGENTS.md<br/>rules for agents"]
+    subgraph Repo["🌳 Git repository (single source of truth)"]
+        N["📌 flake.nix + flake.lock<br/>pinned inputs"]
+        M["🏛️ modules/ and hosts/<br/>system policy"]
+        H["🏠 home/<br/>user apps and desktop"]
+        P["🩹 config/update-patches/<br/>patch catalog"]
+        AG["📋 AGENTS.md<br/>rules for agents"]
     end
-    Repo --> Build["Nix build<br/>(reproducible)"]
-    Build --> Gen["System generations<br/>(roll back any time)"]
+    Repo --> Build["⚙️ Nix build<br/>(reproducible)"]
+    Build --> Gen["📦 System generations<br/>(roll back any time)"]
+
+    classDef check fill:#d6ebe8,stroke:#4a8a80,color:#1f2937
+    classDef source fill:#dfe9d6,stroke:#6a8a52,color:#1f2937
+    classDef deploy fill:#e2e5ea,stroke:#687280,color:#1f2937
+    class N,M,H,P,AG source
+    class Build check
+    class Gen deploy
+    style Repo fill:none,stroke:#6a8a52,stroke-dasharray:4 3
 ```
+
+## ⏪ Rolling back
+
+Recovery has three layers. They restore different things, so pick the one that
+matches what broke.
+
+- 🥾 **Boot an earlier generation**: every deployment adds a system generation,
+  and the boot menu keeps the last 20 (weekly cleanup prunes older ones). A
+  `phoenix-test` deployment does not change the boot default, so a plain reboot
+  returns to the last `phoenix-switch`.
+- 🌳 **Rebuild any past configuration from Git**: check out an older commit and
+  build it. `flake.lock` pins every input, so the same commit produces the same
+  system, as long as its sources can still be downloaded or are cached.
+- 💾 **Restore files from backups**: selected data (documents, synced notes,
+  code and the Firefox session) has encrypted, versioned
+  [Rustic backups](modules/services/backup/README.md), taken daily and kept for
+  28 days plus 8 weeks. There are no Btrfs snapshots of the root or home
+  filesystems, so anything outside those groups (app profiles, game data,
+  downloads) has no older version to return to.
+- ⚠️ **Config and data roll back separately**: generations and Git restore the
+  system configuration, not the data that apps keep in your home folder or in
+  `/var`. Booting an older system with newer app data usually works, but can
+  occasionally fail, for example when an app has already migrated its database
+  to a newer format. Then restore that app's data from a backup, or move
+  forward to a fixed configuration instead.
 
 ---
 
@@ -132,7 +181,8 @@ December 2026, based on Omarchy's public docs):
   built into Claude Code and Codex. Stronger sandboxing for agents and apps is
   planned. Outbound network monitoring (OpenSnitch) records without blocking.
 - 💾 **Rollback covers the system, not your files**: documents and app data
-  need the separate [backups](modules/services/backup/README.md).
+  need the separate [backups](modules/services/backup/README.md), which cover
+  selected folders only. See [rolling back](#-rolling-back).
 - 🔁 **Some changes need a reboot**: desktop and graphics changes are staged for
   the next boot rather than applied live.
 
