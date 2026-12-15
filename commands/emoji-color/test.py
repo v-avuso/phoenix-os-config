@@ -35,7 +35,7 @@ class ColorMath(unittest.TestCase):
     def test_roles_keep_fixed_lightness(self):
         for hue in range(0, 360, 30):
             fill, stroke = ec.colors_for_hue(hue)
-            for hex_color, target in ((fill, 0.93), (stroke, 0.55)):
+            for hex_color, target in ((fill, ec.FILL_LC[0]), (stroke, ec.STROKE_LC[0])):
                 r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
                 self.assertAlmostEqual(ec.rgb_to_oklch(r, g, b)[0], target, delta=0.01)
 
@@ -72,7 +72,7 @@ class RenderedEmoji(unittest.TestCase):
         with redirect_stdout(out):
             ec.main(["--font", FONT, "🌳=source"])
         line = out.getvalue().splitlines()[-1]
-        self.assertRegex(line, r"^classDef source fill:#[0-9a-f]{6},stroke:#[0-9a-f]{6},color:#1f2937$")
+        self.assertRegex(line, r"^classDef source fill:#[0-9a-f]{6},stroke:#[0-9a-f]{6},color:#1f2937,stroke-width:1px$")
 
 
 if __name__ == "__main__":

@@ -5,11 +5,15 @@ palette stays consistent without hand-picking hex values.
 
 ## Intentions
 
-- One tone family: every fill shares OKLCH lightness 0.93 and chroma 0.04,
-  every stroke 0.55 and 0.08; only the hue comes from the emoji. Chroma is
-  reduced where needed to stay inside sRGB.
+- One tone family, like tinted glass: every fill shares OKLCH lightness 0.955
+  and chroma 0.025, every 1px stroke 0.60 and 0.06; only the hue comes from
+  the emoji.
+- sRGB gamut: a screen cannot show every OKLCH color, and near white some
+  hues run out of room. Rather than clip RGB (which shifts hue and
+  lightness), the tool lowers chroma just enough to fit, so lightness and
+  hue stay exact and those hues look slightly greyer.
 - Readable in light and dark themes: text stays `#1f2937` on the pale fill
-  (contrast ≥ 11:1), strokes keep ≥ 3:1 against white and GitHub's dark page.
+  (contrast ≥ 12:1), strokes keep ≥ 3.5:1 against white and GitHub's dark page.
 - Emojis that are mostly grey (fewer than 15% of opaque pixels with OKLCH
   chroma ≥ 0.04) fall back to a neutral slate instead of an accent hue.
 

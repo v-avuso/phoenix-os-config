@@ -11,12 +11,14 @@ import math
 import os
 import sys
 
-FILL_LC = (0.93, 0.04)
-STROKE_LC = (0.55, 0.08)
+# Fixed (lightness, chroma) per role: a faint glass-like tint and a calm
+# border; only the hue comes from the emoji.
+FILL_LC = (0.955, 0.025)
+STROKE_LC = (0.60, 0.06)
 TEXT = "#1f2937"
 NEUTRAL_HUE = 257.0  # slate
-NEUTRAL_FILL_C = 0.012
-NEUTRAL_STROKE_C = 0.03
+NEUTRAL_FILL_C = 0.008
+NEUTRAL_STROKE_C = 0.025
 MIN_ALPHA = 128
 MIN_PIXEL_CHROMA = 0.04  # below this a pixel counts as grey
 MIN_CHROMATIC_SHARE = 0.15  # below this share of opaque pixels: neutral emoji
@@ -62,7 +64,14 @@ def in_gamut(rgb, eps=1e-6):
 
 
 def oklch_to_hex(lightness, chroma, hue):
-    """Convert to hex, reducing chroma until the color fits sRGB."""
+    """Convert to hex, reducing chroma until the color fits sRGB.
+
+    Screens cannot show every OKLCH point: near white (and for some hues,
+    such as blue at high lightness) the sRGB gamut is narrow, so the target
+    chroma would need RGB values above 1. Clipping RGB would shift the hue
+    and lightness; instead we binary-search the largest chroma that fits,
+    keeping lightness and hue exact. Those hues just look slightly greyer.
+    """
     if not in_gamut(oklch_to_linear_rgb(lightness, chroma, hue)):
         lo, hi = 0.0, chroma
         for _ in range(30):
@@ -135,7 +144,7 @@ def main(argv=None):
         hue_note = "neutral" if hue is None else f"hue {hue:.0f}"
         # Mermaid comments must sit on their own line.
         print(f"%% {emoji} {hue_note}")
-        print(f"{keyword} {name} fill:{fill},stroke:{stroke},color:{TEXT}")
+        print(f"{keyword} {name} fill:{fill},stroke:{stroke},color:{TEXT},stroke-width:1px")
     return 0
 
 
