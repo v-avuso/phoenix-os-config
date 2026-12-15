@@ -8,3 +8,5 @@
 - Verify portal routing with `tests/portal-runtime.py` on an isolated bus and
   private state. Confirm both Hue and unrelated apps still need native consent;
   do not restart shared desktop services merely to test changes.
+- Panel copy: short sentences, no semicolons or em dashes. Status shows short
+  states only. Guidance belongs in the info tips.

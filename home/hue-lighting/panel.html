@@ -4,55 +4,129 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hue Sync</title>
 <style>
-:root{color-scheme:dark;font:18px system-ui}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#10111b;color:#f4f3ff}main{width:min(480px,85vw);padding:32px;border:1px solid #454260;border-radius:22px;background:#1c1c2d;box-shadow:0 0 90px #6655cc22}h1{font-size:1.7rem;margin-top:0}.switch{display:flex;align-items:center;justify-content:space-between;font-size:1.3rem}input[type=checkbox]{width:28px;height:28px;accent-color:#b7a1ff}input[type=range]{width:100%;margin:24px 0 8px;accent-color:#b7a1ff}#status{min-height:3em;color:#c4bddb;font-size:.9rem}.ends{position:relative;display:flex;justify-content:space-between;color:#c4bddb;font-size:.8rem}button{font:inherit;color:inherit;background:#34304c;border:1px solid #756a9a;border-radius:10px;padding:10px 14px}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}small{display:block;color:#c4bddb;line-height:1.6;margin-top:20px}a{color:#cbbaff}.links{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}.links a{display:inline-block;padding:10px 14px;border:1px solid #756a9a;border-radius:10px;text-decoration:none}.test-link{flex-basis:100%}label[for=level]{display:block;margin-top:24px}output{float:right}label{cursor:pointer}
+:root{color-scheme:dark;--bg:#07080d;--card:#10121bcc;--line:#ffffff14;--text:#eef0ff;--dim:#8d90aa;--accent:#9d8cff;--accent2:#5ee0ff;--ok:#5ef0b0;font:15px/1.4 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;color:var(--text);background:radial-gradient(60vmax 40vmax at 15% 50%,#5a48ff1f,transparent 70%),radial-gradient(60vmax 40vmax at 85% 50%,#22c8ff17,transparent 70%),var(--bg)}
+main{position:relative;width:min(380px,90vw);padding:22px 22px 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);backdrop-filter:blur(14px);box-shadow:0 20px 60px #0008,inset 0 1px #ffffff0d}
+main::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(120deg,var(--accent),transparent 35%,transparent 65%,var(--accent2));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.45;pointer-events:none}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:.8rem;font-weight:600;letter-spacing:.28em;text-transform:uppercase}
+.switch{display:flex;cursor:pointer}
+#sync{appearance:none;margin:0;width:42px;height:24px;border-radius:12px;background:#ffffff14;border:1px solid var(--line);position:relative;cursor:pointer;transition:background .25s,box-shadow .25s}
+#sync::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--dim);transition:transform .25s,background .25s}
+#sync:checked{background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 14px #8f7cff66}
+#sync:checked::after{transform:translateX(18px);background:#fff}
+#sync:disabled{opacity:.55;cursor:progress}
+#sync:focus-visible,button:focus-visible,a:focus-visible,#level:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.state{display:flex;align-items:center;gap:8px;min-height:2.6em;margin:10px 0 6px;color:var(--dim);font-size:.82rem}
+#dot{flex:none;width:8px;height:8px;border-radius:50%;background:#555a70}
+#dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#dot.wait{width:12px;height:12px;background:none;border:2px solid #ffffff22;border-top-color:var(--accent2);border-right-color:var(--accent);animation:spin .8s linear infinite}
+#dot.error{background:#ff6b8b;box-shadow:0 0 8px #ff6b8b}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){#dot.wait{animation-duration:2.4s}}
+.row{display:flex;align-items:center;gap:6px}
+.label{font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+output{margin-left:auto;font:600 1.05rem ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#level{appearance:none;width:100%;height:4px;margin:14px 0 8px;border-radius:2px;background:linear-gradient(90deg,#2a2c3c,var(--accent) 25%,var(--accent2));cursor:pointer}
+#level::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #9d8cff40,0 0 12px #9d8cff;cursor:grab}
+#level::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #9d8cff40,0 0 12px #9d8cff;cursor:grab}
+#level:disabled{opacity:.35;cursor:default}
+.ends{display:flex;justify-content:space-between;color:var(--dim);font-size:.68rem;letter-spacing:.08em}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+button,nav a{font:inherit;font-size:.75rem;color:var(--text);background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;cursor:pointer;transition:border-color .2s,background .2s}
+button:hover:not(:disabled),nav a:hover{border-color:#9d8cff88;background:#9d8cff14}
+button:disabled{opacity:.4;cursor:default}
+.tip{position:relative;display:inline-flex}
+.tip>button{width:18px;height:18px;padding:0;border-radius:50%;font:600 .65rem ui-monospace,monospace;color:var(--text);border-color:#9d8cff88;background:#9d8cff14}
+kbd{font:600 .7rem ui-monospace,monospace;padding:1px 5px;border:1px solid #ffffff26;border-radius:4px;background:#ffffff0d;color:var(--text);white-space:nowrap}
+.tip>span{position:absolute;z-index:1;top:calc(100% + 8px);left:50%;width:260px;transform:translate(-50%,4px);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#181a26f2;color:#c9cbe0;font-size:.74rem;line-height:1.5;letter-spacing:0;text-transform:none;box-shadow:0 10px 30px #000a;opacity:0;visibility:hidden;transition:opacity .15s,transform .15s,visibility .15s}
+.tip:hover>span,.tip:focus-within>span{opacity:1;visibility:visible;transform:translate(-50%,0)}
+nav .tip{margin-left:auto;align-self:center}
+nav .tip>span{left:auto;right:0;top:auto;bottom:calc(100% + 8px);transform:translateY(-4px)}
+nav .tip:hover>span,nav .tip:focus-within>span{transform:none}
 </style>
 <main>
-  <h1>Hue Sync</h1>
-  <label class="switch" for="sync">Sync <input id="sync" type="checkbox"></label>
-  <p id="status" role="status">Connecting…</p>
-  <label for="level">Brightness <output id="value"></output></label>
+  <header>
+    <h1>Hue Sync</h1>
+    <label class="switch" for="sync"><input id="sync" type="checkbox" role="switch" aria-label="Sync"></label>
+  </header>
+  <div class="state"><span id="dot" aria-hidden="true"></span><span id="status" role="status">Connecting…</span></div>
+  <div class="row">
+    <label class="label" for="level">Brightness</label>
+    <span class="tip"><button type="button" aria-label="About brightness">i</button><span role="tooltip">One level for both lamps and every segment. Lamps follow while you drag. The value saves when you let go.<br><br>0% is neutral. 100% sends full brightness for anything not black. Black stays black. Strong boost flattens differences in the image.</span></span>
+    <output id="value"></output>
+  </div>
   <input id="level" type="range" min="0" max="100" step="1" disabled>
-  <div class="ends"><span>Dimmer</span><span>Brighter</span></div>
-  <small>One level for both lamps and all their segments. Changes save automatically.<br>0% is neutral. 100% sends full brightness for non-black samples; black stays black. Strong boost reduces brightness differences in the image.</small>
-  <small>Only the selected source’s left/right 8% strips.<br>Choose a source once; remembering it is enabled by default. Use Lighting source settings to change it.</small>
-  <nav class="links" aria-label="Related pages">
-    <button id="screen" type="button" disabled title="Choose a display, window, or region">Lighting source settings…</button>
-    <a href="http://127.0.0.1:8215/" target="_blank" rel="noopener">Huenicorn settings</a>
-    <div class="test-link"><a href="/edge-test" target="_blank" rel="noopener">Edge color test</a></div>
+  <div class="ends"><span>DIM</span><span>BRIGHT</span></div>
+  <nav aria-label="Related pages">
+    <button id="screen" type="button" disabled title="Choose a display, window, or region">Source…</button>
+    <a href="http://127.0.0.1:8215/" target="_blank" rel="noopener">Huenicorn ↗</a>
+    <a href="/edge-test" target="_blank" rel="noopener">Edge test ↗</a>
+    <span class="tip"><button type="button" aria-label="About the lighting source">i</button><span role="tooltip">The lamps follow the left and right 8% edges of the source.<br><br>Pick a source once when the picker appears. Keep <kbd>Allow a restore token</kbd> checked to remember it.<br><br>Use <kbd>Source…</kbd> to choose a different screen, window or region.</span></span>
   </nav>
 </main>
 <script>
-const sync=document.querySelector('#sync'),screen=document.querySelector('#screen'),level=document.querySelector('#level'),status=document.querySelector('#status'),value=document.querySelector('#value');
-let busy=false,editing=false,error='';
+const sync=document.querySelector('#sync'),screen=document.querySelector('#screen'),level=document.querySelector('#level'),status=document.querySelector('#status'),value=document.querySelector('#value'),dot=document.querySelector('#dot');
+let busy=false,editing=false,error='',starting=false,livePending=null,liveRun=null;
+const LIVE_INTERVAL=100; // At most ~10 live brightness updates per second.
 // Neutral sits at 25%; the remaining three quarters control positive boost.
 function toGlow(position){return position<=25?position/25-1:(position-25)/75}
 function toPosition(glow){return glow<=0?(glow+1)*25:25+glow*75}
 function glowLabel(glow){const percent=Math.round(Math.abs(glow)*100);return (glow<0?'−':'')+(glow>0&&glow<1?Math.min(99,percent):percent)+'%'}
+function indicate(s){dot.className=error?'error':starting||(s&&s.enabled&&!s.ready)?'wait':s&&s.ready?'on':''}
+function stateText(s){return s.enabled?(s.ready?'Sync on':'Starting…'):'Sync off'}
 function show(s){
   sync.checked=s.enabled;
   screen.disabled=busy||!s.enabled;
   level.disabled=busy||!s.ready;
   if(!editing){
-    if(s.level!==null){level.value=toPosition(s.level);value.textContent=glowLabel(s.level);level.setAttribute('aria-valuetext',value.textContent+' brightness')}
-    else value.textContent=s.enabled?'Mixed':'—';
+    if(s.ready&&s.level!==null){level.value=toPosition(s.level);value.textContent=glowLabel(s.level);level.setAttribute('aria-valuetext',value.textContent+' brightness')}
+    else value.textContent='';
   }
-  status.textContent=error||s.message;
+  status.textContent=error||stateText(s);
+  indicate(s);
 }
 async function refresh(){
   if(busy)return;
   try{const r=await fetch('/api/state');if(!r.ok)throw Error('Panel unavailable');const s=await r.json();if(!busy)show(s)}
-  catch(e){status.textContent='Control panel unavailable — relaunch Hue edge lighting.';sync.disabled=true;screen.disabled=true;level.disabled=true}
+  catch(e){status.textContent='Panel unavailable. Relaunch Hue Sync.';sync.disabled=true;screen.disabled=true;level.disabled=true;dot.className='error'}
 }
-async function change(path,data){
+async function post(path,data){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),s=await r.json();
+  if(!r.ok)throw Error(s.error);
+  return s;
+}
+async function change(path,data,progress){
   busy=true;sync.disabled=true;screen.disabled=true;level.disabled=true;error='';
-  try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),s=await r.json();if(!r.ok)throw Error(s.error);show(s)}
-  catch(e){error=e.message;status.textContent=error}
-  finally{busy=false;sync.disabled=false;await refresh()}
+  if(progress){starting=true;status.textContent=progress;indicate()}
+  try{show(await post(path,data))}
+  catch(e){error=e.message;status.textContent=error;indicate()}
+  finally{busy=false;starting=false;sync.disabled=false;await refresh()}
 }
-screen.addEventListener('click',()=>change('/api/screen',{}));
-sync.addEventListener('change',()=>change('/api/sync',{enabled:sync.checked}));
-level.addEventListener('input',()=>{editing=true;value.textContent=glowLabel(toGlow(Number(level.value)));level.setAttribute('aria-valuetext',value.textContent+' brightness')});
-level.addEventListener('change',async()=>{await change('/api/level',{level:toGlow(Number(level.value))});editing=false});
+// Latest-value-wins: one live request in flight, spaced by LIVE_INTERVAL.
+function sendLive(glow){
+  livePending=glow;
+  liveRun??=(async()=>{
+    while(livePending!==null){
+      const g=livePending,started=Date.now();livePending=null;
+      try{await post('/api/level',{level:g,live:true})}catch(e){}
+      await new Promise(done=>setTimeout(done,Math.max(0,LIVE_INTERVAL-(Date.now()-started))));
+    }
+    liveRun=null;
+  })();
+}
+screen.addEventListener('click',()=>change('/api/screen',{},'Opening picker…'));
+sync.addEventListener('change',()=>change('/api/sync',{enabled:sync.checked},sync.checked?'Starting…':'Stopping…'));
+level.addEventListener('input',()=>{
+  editing=true;const glow=toGlow(Number(level.value));
+  value.textContent=glowLabel(glow);level.setAttribute('aria-valuetext',value.textContent+' brightness');
+  sendLive(glow);
+});
+level.addEventListener('change',async()=>{
+  livePending=null;await liveRun; // The saved value must land after any live update.
+  await change('/api/level',{level:toGlow(Number(level.value))});editing=false;
+});
 refresh();setInterval(refresh,2000);
 </script>
 </html>

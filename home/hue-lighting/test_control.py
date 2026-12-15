@@ -150,6 +150,11 @@ class Controls(unittest.TestCase):
         self.assertEqual(len(updates), 6)
         self.assertTrue(all(x[1] == {'gammaFactor': .5} for x in updates))
         self.assertEqual(calls[-1][0], '/api/saveProfile')
+        calls.clear()
+        with patch.object(control, 'native', side_effect=api):
+            c.set_level(.25, save=False)
+        self.assertNotIn('/api/saveProfile', [x[0] for x in calls], 'live drag must not rewrite the profile')
+        self.assertEqual(len([x for x in calls if 'setChannelGammaFactor' in x[0]]), 6)
 
     def test_boost_reaches_full_native_brightness_without_lighting_black(self):
         # Native Huenicorn uses float brightness ** (2 ** (-2 * gamma)).

@@ -22,10 +22,9 @@ source. Later starts reuse the saved choice while the portal considers it valid.
 Unchecking it intentionally asks again next time. Disconnected/changed displays
 or revoked permissions may require a new selection.
 
-**Lighting source settings…**, before Huenicorn settings at the bottom of the
-card, stops the owned capture, forgets only its saved source token, and opens the
+**Source…**, first in the small action row at the bottom of the card, stops the owned capture, forgets only its saved source token, and opens the
 full Screen/Window/Region picker again. The replacement is remembered by the same
-native flow. Edge color test has its own row. No monitor connector is hardcoded.
+native flow. **Huenicorn ↗** and **Edge test ↗** follow it. No monitor connector is hardcoded.
 A direct dropdown is omitted because Huenicorn exposes no monitor-list/switch API
 and the accepted remembered-source workflow retains system consent.
 
@@ -46,7 +45,9 @@ a Hue bridge. If none is found, Sync reports it instead of starting. A DHCP
 reservation for the bridge avoids the scan.
 
 **Brightness** links gamma correction across every active channel in the selected
-Entertainment profile and saves it through Huenicorn's API. **0%** is neutral,
+Entertainment profile through Huenicorn's API. While dragging it applies at most
+about ten updates per second (latest value wins, no profile save); release saves
+the final value. **0%** is neutral,
 negative values darken and positive values brighten. **100%** sends maximum
 streamed brightness for every non-black sample; black remains black. This is a
 boost setting, not a lamp-output percentage at intermediate positions. Saturated
@@ -102,8 +103,9 @@ unverified; do not infer them from a successful build or handshake.
   checks protect panel mutations; no shell commands or caller-selected executables
   are accepted over HTTP. Logs go to `~/.local/state/phoenix-hue-control/` with
   restrictive permissions. It never signals arbitrary/external Huenicorn instances.
-- `panel.html` presents sync, screen selection and glow controls and saves completed slider
-  changes. The native UI remains available for setup while sync is running; `edge-test.html`
+- `panel.html` presents sync, screen selection and glow controls. Slider drags post
+  `live: true` (apply without `saveProfile`); release saves. Rarely needed notes sit
+  behind small hover/focus info tips, and a spinner marks starting/stopping. The native UI remains available for setup while sync is running; `edge-test.html`
   supplies the isolated red/blue test from the same panel server.
 - `sources.py` supplies the native remember-checkbox default; `portal-picker.py`
   always executes the original native picker, preserving other applications' args.
@@ -166,7 +168,7 @@ python3 -B home/hue-lighting/tests/portal-runtime.py \
 ```
 
 After deployment, select your preferred source once, toggle sync off/on, and
-confirm no picker appears. Change **Lighting source settings…**, select a
+confirm no picker appears. Change **Source…**, select a
 replacement and repeat. Confirm the checkbox can still be unchecked and other
 applications retain their native picker. These are operator desktop acceptance
 checks, separate from build/isolated fixture results.

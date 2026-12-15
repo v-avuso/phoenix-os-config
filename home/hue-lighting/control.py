@@ -148,7 +148,7 @@ class Controller:
         config.pop("restoreToken", None)
         write_private_json(path, config)
 
-    def set_level(self, value):
+    def set_level(self, value, save=True):
         if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or not -1 <= value <= 1:
             raise ValueError("Glow level must be between -1 and 1.")
         if not self.running():
@@ -159,7 +159,9 @@ class Controller:
                             {"gammaFactor": boost_to_gamma(value)}, "PUT")
             if not result.get("succeeded"):
                 raise ValueError("Huenicorn rejected a channel update. Retry to apply to all segments.")
-        native("/api/saveProfile", None, "POST")
+        # Live drag updates only apply; the value on release persists the profile.
+        if save:
+            native("/api/saveProfile", None, "POST")
         self.level = value
 
     def state(self):
@@ -170,10 +172,10 @@ class Controller:
             values = {round(c["gammaFactor"], 4) for c in channels}
             self.level = gamma_to_boost(next(iter(values))) if len(values) == 1 else None
             return {"enabled": True, "ready": True, "level": self.level,
-                    "message": "Sync on" if self.level is not None else "Sync on — segments have different levels; move slider to link them"}
+                    "message": "Sync on"}
         except (OSError, ValueError, KeyError):
             return {"enabled": True, "ready": False, "level": self.level,
-                    "message": "Starting — choose a source if prompted; remembering it is enabled by default"}
+                    "message": "Starting…"}
 
 
 def handler_for(controller):
@@ -219,8 +221,8 @@ def handler_for(controller):
                     raise ValueError("Expected a JSON object")
                 if self.path == "/api/sync" and type(data.get("enabled")) is bool:
                     controller.start() if data["enabled"] else controller.stop()
-                elif self.path == "/api/level":
-                    controller.set_level(data.get("level"))
+                elif self.path == "/api/level" and type(data.get("live", False)) is bool:
+                    controller.set_level(data.get("level"), save=not data.get("live", False))
                 elif self.path == "/api/screen" and data == {}:
                     controller.choose_screen()
                 else:
@@ -228,7 +230,7 @@ def handler_for(controller):
                 self.reply(200, controller.state())
             except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
                 # Do not expose native responses/config contents or credentials.
-                message = str(error) if isinstance(error, ValueError) else "Huenicorn is unavailable; check its local setup or try again."
+                message = str(error) if isinstance(error, ValueError) else "Huenicorn is unavailable. Check its local setup and try again."
                 self.reply(400, {"error": message})
     return Handler
 
