@@ -1,12 +1,7 @@
 { user, ... }:
 
 let
-  # Dedicated passphrase-free SSH key that only signs commits and tags, so
-  # signing needs no YubiKey touch or prompt (native agent commits included).
-  # The private key is local state; see docs/OPERATIONS.md for rotation.
-  gitEmail = "12031173+v-avuso@users.noreply.github.com";
-  gitSigningKey = "${user.homeDirectory}/.ssh/id_ed25519_git_signing.pub";
-  gitSigningPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPe5kmUDtA1d52lP7xgq+sfqlw5MG3wkc2PqgLw4EGJc";
+  git = user.git;
 in
 {
   imports = [
@@ -29,9 +24,8 @@ in
     enable = true;
     settings = {
       user = {
-        name = "V";
-        email = gitEmail;
-        signingkey = gitSigningKey;
+        inherit (git) name email;
+        signingkey = git.signingKey;
       };
 
       gpg = {
@@ -50,5 +44,5 @@ in
   };
 
   # Lets `git log --show-signature` and `git verify-commit/tag` trust the key.
-  xdg.configFile."git/allowed_signers".text = "${gitEmail} ${gitSigningPublicKey}\n";
+  xdg.configFile."git/allowed_signers".text = "${git.email} ${git.signingPublicKey}\n";
 }

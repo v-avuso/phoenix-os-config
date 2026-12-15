@@ -49,6 +49,11 @@ let
     targetGuard = "${config.system.build.phoenixTarget}/bin/phoenix-target";
     baseline = "/etc/phoenix-agent/activated-source";
     systemProfile = "/nix/var/nix/profiles/system";
+    signing = if cfg.signCommits then {
+      inherit (user.git) name email;
+      key = user.git.signingKey;
+      program = "${pkgs.openssh}/bin/ssh-keygen";
+    } else null;
   });
 
   runner = pkgs.writeText "phoenix-update-runner.py" (builtins.readFile ./runner.py);
@@ -70,6 +75,8 @@ in
       description = "Update every N hours from the baseline; must divide 24."; };
     cleanupBranches = lib.mkOption { type = lib.types.bool; default = true;
       description = "Delete completed/discarded updater branches; disable for debugging."; };
+    signCommits = lib.mkOption { type = lib.types.bool; default = true;
+      description = "Sign update commits with the operator SSH signing key (user.git) so GitHub verifies them; the service author stays the commit author."; };
   };
 
   config = {

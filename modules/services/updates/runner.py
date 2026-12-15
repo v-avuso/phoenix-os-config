@@ -122,6 +122,23 @@ def compare_version(config, c, version, threshold):
     return int(c._run([config['nix'], 'eval', '--json', '--expr', expression], env=nix_env(config), progress=emit_progress)) >= 0
 
 
+SERVICE_AUTHOR = 'Phoenix Update Service <phoenix-updates@localhost>'
+
+
+def commit_options(config):
+    """Git options for the update commit; signs as the operator when configured.
+
+    The author stays the service (stale-branch cleanup matches its email); a signed
+    commit's committer is the operator so GitHub can verify the signature.
+    """
+    signing = config.get('signing')
+    if not signing:
+        return ['-c', 'user.name=Phoenix Update Service', '-c', 'user.email=phoenix-updates@localhost'], []
+    return ['-c', 'user.name=' + signing['name'], '-c', 'user.email=' + signing['email'],
+            '-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=' + signing['program'],
+            '-c', 'user.signingkey=' + signing['key'], '-c', 'commit.gpgsign=true'], ['--author=' + SERVICE_AUTHOR]
+
+
 def nix_env(config):
     return dict(HOME=config['nixHome'], PATH=config['path'],
                 NIX_CONFIG='accept-flake-config = false\n',
@@ -492,8 +509,8 @@ def run(config, c):
         if not paths or not paths <= ALLOWED:
             raise ValueError('update changed unexpected files')
         c.git(config['git'], tree, home, 'add', '--', *sorted(paths))
-        c.git(config['git'], tree, home, '-c', 'user.name=Phoenix Update Service', '-c', 'user.email=phoenix-updates@localhost',
-              'commit', '-m', 'chore(updates): update service - refresh supported package sources', '-m',
+        identity, author = commit_options(config)
+        c.git(config['git'], tree, home, *identity, 'commit', *author, '-m', 'chore(updates): update service - refresh supported package sources', '-m',
               'Advance published channels and verified stable application releases without a local cooldown.\n'
               'Respect exact holds; remove only satisfied resume thresholds.\n'
               'Deployment must pass deterministic source and build checks before boot staging; keep the running system unchanged.')

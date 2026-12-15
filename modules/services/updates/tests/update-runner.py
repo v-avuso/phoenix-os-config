@@ -329,6 +329,24 @@ else:
         self.assertEqual(self.git('show','--format=','--name-only','HEAD').strip().splitlines(),
                          ['config/updates.json','flake.lock'])
 
+    def test_signed_update_commit_verifies_as_operator_and_keeps_service_author(self):
+        self.setup_pipeline(hold=True)
+        keygen = shutil.which('ssh-keygen')
+        if not keygen:
+            self.skipTest('ssh-keygen unavailable')
+        key = self.root / 'signing'
+        subprocess.run([keygen, '-q', '-t', 'ed25519', '-N', '', '-f', str(key)], check=True)
+        email = 'operator@example.invalid'
+        self.config['signing'] = dict(name='Operator', email=email, key=str(key) + '.pub', program=keygen)
+        signers = self.root / 'allowed_signers'
+        signers.write_text(email + ' ' + ' '.join((self.root / 'signing.pub').read_text().split()[:2]) + '\n')
+        with patch.object(runner,'revision',return_value='2'*40), patch.object(runner,'community',return_value='26.930.31730'), \
+             patch.object(runner,'fetch',side_effect=self.public_fetch), \
+             patch.object(runner,'controller',return_value=dict(ok=True,action='boot',source='/reviewed/source')):
+            self.assertEqual(runner.run(self.config,candidate)['status'],'staged')
+        shown = self.git('-c', 'gpg.ssh.allowedSignersFile=' + str(signers), 'show', '-s', '--format=%G?|%ae|%ce', 'HEAD').strip()
+        self.assertEqual(shown, 'G|phoenix-updates@localhost|' + email)
+
     def test_committed_changes_request_review_without_including_local_edits(self):
         self.setup_pipeline(hold=True)
         self.config['reviewCommittedChanges'] = True

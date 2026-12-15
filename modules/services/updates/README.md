@@ -65,6 +65,12 @@ credentials stay out of the controller audit log. Build output remains in the
 bounded updater log with its retained diagnostic tail. Unknown exceptions retain
 the check name and a static category rather than echoing arbitrary exception text.
 
+With `signCommits = true` (default) the update commit is signed with the operator's
+SSH signing key from `config/user.nix` and the operator is its committer, so GitHub
+shows it as Verified and a signed-commits ruleset accepts it. The author stays
+`phoenix-updates@localhost`, which branch cleanup relies on. The service reads the
+key read-only, so it must run as the operator (`updaterUser`, the default).
+
 The latest failed committed candidate remains until the next run under `codex/updates/` with its
 commit, branch and failure details in `failed-candidate.json`. Temporary worktrees
 are removed. A later failure replaces that retained candidate; successful staging
