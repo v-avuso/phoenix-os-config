@@ -1,165 +1,196 @@
-# Project PhoeNix OS
+# 🔥 Phoenix OS config
 
-A personal NixOS workstation configuration. Nix files describe the current
-system; this README provides orientation, not a second specification. Private
-data and credentials are restored separately. This is a reference configuration
-for one workstation, not a general-purpose distribution.
+**A NixOS workstation that AI agents can safely maintain.** Every part of the
+operating system is described in code, versioned in Git, reviewed before it goes
+live, and can be rolled back in one step. Agents do the work. A human approves
+with a single system prompt.
 
-## Current system
+This is the daily-driver configuration of a single workstation, published as a
+reference and a toolbox. It is not a ready-made distribution.
 
-- **Metal:** Hyprland/Caelestia on Wayland, greetd + ReGreet login ([login](modules/login/README.md)), NVIDIA graphics, and
-  CoolerControl with a kernel-backed firmware fan fallback. Plasma is retained
-  only on the VM target.
-  Wi-Fi power saving is disabled on metal to prioritize connection reliability
-  during investigation of recurring WCN7850 stalls; an experimental
-  [receive-buffer backport and bounded diagnostic capture](hosts/metal/wifi/README.md)
-  target the held kernel.
-  Neither mitigation is a confirmed fix.
-  [Game window policy](home/hyprland/gaming/windows/README.md) keeps classified games tiled;
-  direct pointer release until click remains a proposed compositor extension.
-- **VM:** historical Plasma/X11 setup, currently untested. Its tracked hardware
-  file is a structural placeholder: evaluation can succeed, but deployment
-  requires a real generated hardware snapshot.
-- **Home Manager:** integrated into NixOS; owns user packages and selected
-  settings. Some settings permit live experiments; see
-  [configuration and state](docs/CONFIGURATION_STATE.md).
-- **Desktop activation:** a [native pre-switch check](modules/desktop.md) stops
-  compositor-changing live activations while Hyprland is running. Build success
-  alone does not establish live-session safety; stage those updates for reboot.
-- **Security:** inbound firewall, AppArmor, and ClamAV scanning of Downloads.
-  OpenSnitch currently allows outbound connections and records them for review;
-  it does **not** enforce an outbound allowlist. Audit/auditd are disabled.
+---
 
-## Where changes belong
+## ✨ What makes it different
 
-| Path | Responsibility |
-| --- | --- |
-| `flake.nix`, `flake.lock` | Host outputs and pinned dependencies; `default` aliases `metal` |
-| `config/` | Shared user identity, canonical checkout path, and shared facts |
-| `hosts/metal/`, `hosts/vm/` | Host entrypoints, hardware snapshots, host-specific behavior |
-| `modules/` | Shared system services and policies |
-| `home/` | User packages, desktop integration, and application settings |
-| `commands/`, `home/commands.nix` | Packaged executables and user PATH registration |
-| [`config/update-patches/`](config/update-patches/README.md) | Dependency diffs and their retirement conditions |
+- 📜 **Declarative OS (NixOS)**: the whole system (packages, services, desktop,
+  security policy) is written as code. The machine is what the repository says,
+  so there is no hidden drift.
+- 🌳 **Git as the system history**: every change is a reviewed commit with a
+  written reason. You can see who changed what, when and why, for the entire OS.
+- 🤖 **Agent-first workflow**: coding agents (Claude Code, Codex) work in their
+  own Git worktrees, test their change, and deploy it themselves. Repository
+  rules live in [AGENTS.md](AGENTS.md), so any agent harness picks them up.
+- 🛂 **Privileged broker**: agents never get root. They ask a small broker
+  (`phoenix-authorize`) to run a fixed set of commands, with a stated reason.
+  The human answers one native system popup (Polkit) instead of typing commands.
+- 🛡️ **AI security reviewer**: before an agent deployment goes live, a separate,
+  locked-down Claude reviewer reads the exact diff and can block it. It has hard
+  limits on context, turns and cost. Routine package updates from the NixOS
+  channels skip the AI and cost nothing.
+- ⏪ **Rollback at boot**: each deployment creates a new system generation. If
+  something breaks, pick the previous one from the boot menu.
+- 🩹 **Patch catalog**: local fixes for upstream bugs live in one
+  [catalog](config/update-patches/README.md), each with its reason, upstream
+  link and removal condition. Nix rebuilds the patched package from source, so
+  the fix is part of the system, not a manual tweak.
+- 🔄 **Self-updating, safely**: a scheduled updater refreshes packages in an
+  isolated worktree, builds them, and stages them for the next boot. It never
+  rewrites history or touches your unfinished work.
+- 🧪 **Tested like software**: modules ship with their own tests, including
+  disposable virtual machines for risky changes (boot, services, rollback).
 
-[Hue edge lighting](home/hue-lighting/README.md) provides a login-started control
-panel with an on-demand sync toggle and linked glow control for the selected source.
+---
 
-The [architecture guide](docs/ARCHITECTURE.md) describes reusable module boundaries
-and colocated tests. Keep modules small enough to understand; introduce abstractions
-when actual repetition warrants them. Comments and commit bodies preserve local rationale;
-there is no exhaustive decision ledger to maintain.
+## 🗺️ How a change reaches the system
 
-The [agent operating guide](docs/AGENT_SANDBOX.md) describes containment,
-launchers and reviewed deployment; [acceptance](docs/AGENT_SANDBOX_ACCEPTANCE.md)
-records installation and runtime status separately.
-
-## Everyday commands
-
-Home Manager installs commands on the user's PATH for Bash, Fish, agents,
-scripts, and keybinds. `config/user.nix` defines `repoDirectory`; override the
-checkout temporarily with `PHOENIX_REPO_ROOT`. `phoenix-target --info` explains
-automatic selection from the root filesystem UUID. `PHOENIX_TARGET=metal`,
-`metal-4tb` or `vm` can confirm the selection; conflicts and unknown physical
-roots stop the command.
-Command implementations are packaged with the system generation; rebuilds use
-the selected live checkout as their flake source.
-
-Human `phoenix-test`/`phoenix-switch`/`phoenix-boot` use `nixos-rebuild --sudo`,
-retaining terminal sudo/fingerprint authentication and rebuild progress. Agents
-use the separate [reasoned broker interface](modules/development/ai/agent/authorization/README.md#command-interface)
-for immutable authenticated deployment. Broker review/reservations do not govern
-an administrator's direct sudo route.
-
-| Command | Effect |
-| --- | --- |
-| `phoenix-dry-build` | Evaluate the build plan without building or activating |
-| `phoenix-build` | Build the system without activation |
-| `phoenix-gc` | Keep the 20 newest system generations, then collect unreachable Nix store paths |
-| `phoenix-test` | Build and activate now; leave the next-boot generation unchanged |
-| `phoenix-switch` | Build, activate now, and select the generation for next boot |
-| `phoenix-switch --trust-active` | Switch, show commit and changed files, then on `y` trust the running system for security review with the same sudo authentication |
-| `phoenix-boot` | Build and select the generation for next boot; leave the running system unchanged |
-| `insomnia` | Inhibit sleep until interrupted |
-| `phoenix-logout` | Leave the supported active desktop session |
-
-`phoenix-rebuild <action>` is the dispatcher. For example:
-
-```sh
-PHOENIX_TARGET=metal phoenix-build
-phoenix-rebuild --print switch
+```mermaid
+flowchart LR
+    A["🤖 Agent edits<br/>in a Git worktree"] --> B["🧪 Build and tests"]
+    B --> C["🛂 Broker<br/>(fixed commands only)"]
+    C --> D{"🛡️ AI security<br/>review of the diff"}
+    D -- pass --> E["👤 One Polkit popup"]
+    D -- block --> F["Agent reports,<br/>human decides"]
+    F -- "approved on purpose" --> E
+    E --> G["📦 New system generation"]
+    G --> H["🌳 Merged to main"]
+    G -. "if broken" .-> R["⏪ Boot the previous generation"]
 ```
 
-The same cleanup runs automatically every Sunday at 21:00 Europe/Berlin through
-the upstream `nix-gc` timer ([module](modules/services/nix-gc.nix)). The timer is
-persistent, so a run missed while powered off happens at the next boot. Run
-`phoenix-gc` for an immediate cleanup: it uses interactive `sudo`, removes
-system generations beyond the newest 20, then collects unreachable store paths.
+## 🧱 What lives where
 
-`test` changes the live system; it is not an evaluation check. Activation needs
-authorization and interactive authentication where required. Agent workflow and
-privilege rules are in [AGENTS.md](AGENTS.md).
+```mermaid
+flowchart TB
+    subgraph Repo["Git repository (single source of truth)"]
+        N["flake.nix + flake.lock<br/>pinned inputs"]
+        M["modules/ and hosts/<br/>system policy"]
+        H["home/<br/>user apps and desktop"]
+        P["config/update-patches/<br/>patch catalog"]
+        AG["AGENTS.md<br/>rules for agents"]
+    end
+    Repo --> Build["Nix build<br/>(reproducible)"]
+    Build --> Gen["System generations<br/>(roll back any time)"]
+```
 
-## Hardware and recovery
+---
 
-Hardware snapshots are intentionally tracked. After reinstalling or changing
-storage, generate a snapshot for that installation, review filesystem UUIDs,
-boot devices, encryption and swap, then include it in Git. Temporary USB,
-bind, network, and VM shared-folder mounts must not accidentally become boot
-requirements. Helpers do not bootstrap missing hardware files.
+## 🧭 Why Phoenix over Omarchy
 
-See the [recovery runbook](docs/RECOVERY_RUNBOOK.md) for generation rollback,
-fresh installation, and private-state restoration. A NixOS rollback restores
-system configuration; it does not restore documents, databases, credentials,
-or all mutable settings.
+[Omarchy](https://omarchy.org) (by DHH) is a popular
+Linux distribution with AI agents built in. It is Arch-based, polished, and
+ships launchers for Claude, Codex and other agents. Phoenix takes a different
+path, focused on letting agents change the system **safely** (checked
+December 2026, based on Omarchy's public docs):
 
-The prepared [4 TB SSD migration](hosts/metal/storage-migration/README.md) retains
-`metal`/`default` for rollback and adds `metal-4tb`. Its QUICKSTART uses one portable
-live-USB launcher, with separate restore/install approvals. Root UUID guards bind
-commands, updater and agent deployment to the correct installed target.
-Updates and Syncthing remain held on the migration target
-until their documented acceptance checks pass.
+- 🛡️ **Reviewed autonomy**: every agent deployment passes an AI security review
+  of the exact diff before it goes live. I found no review or approval layer for
+  agent changes in Omarchy's docs. Its agents act with the user's own rights.
+- 🛂 **No root for agents**: Phoenix agents reach privileged actions only through
+  a broker with a fixed command set and a native approval prompt.
+- 🌳 **The whole OS in Git**: on NixOS the full system state is code, so every
+  change is a commit with a reason and can be reviewed line by line. Omarchy
+  keeps readable config files, but the system itself is still built up by
+  package installs and scripts, which Git can only partly capture.
+- ⏪ **Rollback tied to changes**: both can boot an earlier state. Omarchy uses
+  Btrfs snapshots (Snapper) around updates. Each Phoenix generation is built
+  from an exact commit, so every rollback point maps to a reviewed change and
+  can be rebuilt on a fresh disk.
+- 🏁 **Where Omarchy is ahead**: a ready-to-install ISO, polished defaults for
+  everyone, and a large community. Phoenix is one person's workstation config.
 
-[Media viewers](modules/apps/README.md): local audio/video in mpv and images in swayimg.
+| | Phoenix OS config | Omarchy | [Guix System](https://guix.gnu.org) | Plain NixOS |
+| --- | --- | --- | --- | --- |
+| Whole OS as code | ✅ | ❌ (config files on Arch) | ✅ | ✅ |
+| Boot an earlier state | ✅ generations | ✅ Btrfs snapshots | ✅ | ✅ |
+| Agents preinstalled | ✅ | ✅ | ❌ | ❌ |
+| Privileged broker for agents | ✅ | ❌ | ❌ | ❌ |
+| AI review before deploy | ✅ | ❌ | ❌ | ❌ |
+| Ready to install for anyone | ❌ | ✅ | ✅ | ✅ |
 
-## Operational guides
+- 🐧 **Why declarative at all**: on a traditional distribution, the system
+  state is the sum of every command ever run. A declarative system makes the
+  full state reviewable, which is what makes it safe to let agents change it.
+- 📦 **Why NixOS and not Guix**: both are declarative. NixOS has a much larger
+  package collection and community, and Guix leaves out non-free drivers by
+  default, which matters for NVIDIA hardware.
+- 🧩 **Other NixOS agent projects**: tools like
+  [Agentix](https://discourse.nixos.org/t/agentic-control-layer-for-nixos-that-proposes-patches-instead-of-mutating-directly/77419)
+  let an agent propose patches for human approval. Phoenix adds the broker, the
+  AI review gate and the test fixtures around that idea.
 
-- [Automatic updates](docs/UPDATES.md): scheduled checks, source selection,
-  conditional holds, safe Git integration and next-boot staging.
-- [Dependency patches](config/update-patches/README.md) records each local diff,
-  why it exists and what would allow its removal.
-- [Rustic backups](modules/services/backup/README.md): local snapshots, retention,
-  integrity checks, and recovery.
-- [Fan control](docs/FAN_CONTROL.md): safety ownership, hardware discovery,
-  reconciliation, and fallback checks.
-- [YubiKey PAM](docs/YUBIKEY_PAM.md): enrollment, local authentication, and
-  password fallback.
-- [Configuration and state](docs/CONFIGURATION_STATE.md): declarative baselines,
-  live experiments, and settings persistence.
-- [Cryptography audit](docs/CRYPTOGRAPHY_AUDIT.md): observed algorithms,
-  configuration owners, and recheck points for future migrations.
-- [Media workflow](modules/apps/media/MEDIA_WORKFLOW.md): fallback-tagged yt-dlp downloads,
-  conservative AcoustID/MusicBrainz matching, and Picard review.
-- [Validation](docs/VALIDATION.md): build checks and one combined manual
-  acceptance pass after authorized activation.
+---
 
-OpenSnitch observation is deliberately permissive to avoid repeated connection
-prompts. Review local events with
-`journalctl -t opensnitchd --since '30 days ago' --all -o json`. Journald's
-`MESSAGE` may be a byte array; JSON output preserves its bytes for CLI analysis.
-Logs contain private process/network information. Retention is capped at
-30 days and 1 GB,
-so volume can shorten the available history. Review traffic and test essential
-workflows before designing enforcement rules.
+## ⚖️ Honest limitations
 
-## Why Phoenix?
+- 🖥️ **One machine, one person**: tuned for one NVIDIA workstation running
+  Hyprland. Reusing it means adapting hardware files, user settings and some
+  hardware-specific fixes.
+- 📚 **Nix has a learning curve**: agents handle most of it, but debugging still
+  benefits from Nix knowledge.
+- 🔍 **AI review is a filter, not a guarantee**: it lowers risk from agent
+  mistakes. It does not replace your own judgment or prove a change is safe.
+- 🧱 **Sandboxing is still basic**: at runtime, agents rely on the sandboxes
+  built into Claude Code and Codex. Stronger sandboxing for agents and apps is
+  planned. Outbound network monitoring (OpenSnitch) records without blocking.
+- 💾 **Rollback covers the system, not your files**: documents and app data
+  need the separate [backups](modules/services/backup/README.md).
+- 🔁 **Some changes need a reboot**: desktop and graphics changes are staged for
+  the next boot rather than applied live.
 
-The long-term aim is a secure, recoverable workstation with explicit ownership,
-backups, and stronger application isolation. Those are goals, not claims that
-all are implemented. [Vision](docs/VISION.md) keeps future direction separate
-from current operation; move concrete work into the backlog when ready.
+---
 
-Media commands (`dlm`, `dlv`) and their codec, staging and metadata policies are
-documented in [Media workflow](modules/apps/media/MEDIA_WORKFLOW.md). Video defaults to AV1/Opus
-WebM with selective stream copying and NVIDIA encoding; unsuccessful optimization
-retains the validated source. `--original` bypasses conversion.
+## 🚀 Getting started
+
+**Explore** (no install needed): read [AGENTS.md](AGENTS.md) and the
+[operations guide](docs/OPERATIONS.md), or point your coding agent at this
+repository and ask it what it can reuse.
+
+**Reuse a module**: most features sit in self-contained folders under
+`modules/` and `home/` with their own README and tests. Import the folder into
+your own flake.
+
+**Install on your own machine** (NixOS required, expect to adapt):
+
+1. Boot the NixOS installer, partition the disks, then run
+   `nixos-generate-config --root /mnt`.
+2. Clone this repository and set your user name and checkout path in
+   [`config/user.nix`](config/user.nix).
+3. Copy `/mnt/etc/nixos/hardware-configuration.nix` into
+   `hosts/metal/` and commit it. Review disks, encryption and drivers.
+4. Install:
+   `sudo nixos-install --root /mnt --flake /path/to/phoenix-os-config#metal`
+5. After reboot, use `phoenix-build` and `phoenix-switch` for changes, or let
+   your agent use the broker.
+
+Full steps, including restoring private data: [recovery runbook](docs/RECOVERY_RUNBOOK.md).
+
+---
+
+## 🔮 Where it is heading
+
+**Phoenix** stands for a system that can always be renewed instead of slowly
+aging. Planned next steps:
+
+- 📦 **App capsules**: each app gets its own sandbox and its own folder for
+  everything it creates. Uninstalling moves the capsule to an archive, so the
+  home folder stays clean.
+- 🔐 **Zero-trust by default**: apps only see the files that concern them, and
+  agents run in sandboxes wherever it helps.
+- 🧹 **Cleanup tool**: one place to clear caches of archived apps, old system
+  generations and similar leftovers.
+- 🧩 **Reusable modules**: proven parts move into their own repositories, and
+  this config becomes the integration layer.
+
+Details: [VISION.md](docs/VISION.md).
+
+---
+
+## 📚 Documentation map
+
+- 🛠️ [Operations guide](docs/OPERATIONS.md): current system, commands, layout
+- 🤖 [AGENTS.md](AGENTS.md): rules for agents working in this repository
+- 🛂 [Agent containment and deployment](modules/development/ai/agent/README.md)
+- 🔄 [Automatic updates](docs/UPDATES.md)
+- 🩹 [Patch catalog](config/update-patches/README.md)
+- 🧱 [Module boundaries](docs/ARCHITECTURE.md)
+- 🚑 [Recovery runbook](docs/RECOVERY_RUNBOOK.md)
+- 🔮 [Vision](docs/VISION.md)

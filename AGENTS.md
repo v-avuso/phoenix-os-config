@@ -2,8 +2,9 @@
 
 ## Repository map and ownership
 
-- Nix files describe current configuration. The [README](README.md) provides
-  orientation and the [vision](docs/VISION.md) describes future direction.
+- Nix files describe current configuration. The [README](README.md) is the
+  overview, the [operations guide](docs/OPERATIONS.md) covers current operation
+  and the [vision](docs/VISION.md) describes future direction.
   Preserve cooling, authentication, and recovery constraints in the operational guides.
 - Keep reusable component sources separate from NixOS/Home Manager wiring;
   deployment should reference those sources rather than maintain copies.
@@ -27,7 +28,7 @@
   Registered Caelestia/VSCodium experiments survive boot. Explicit `switch` and
   `test` reassert baselines. Promote reviewed settings to Nix beforehand.
 - Keep [fan-policy reconciliation](docs/FAN_CONTROL.md) specialized and preserve hardware safety.
-- Update current operation in README/recovery/state guides and future direction
+- Update current operation in the operations guide/recovery/state guides and future direction
   in VISION; component READMEs/design docs own local architecture and rationale.
 
 ## Local review and integration
