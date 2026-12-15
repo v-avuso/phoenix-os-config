@@ -119,6 +119,20 @@ commands, updater and agent deployment to the correct installed target.
 Updates and Syncthing remain held on the migration target
 until their documented acceptance checks pass.
 
+## Git commit signing
+
+Home Manager signs every commit and tag with the dedicated SSH key
+`~/.ssh/id_ed25519_git_signing` (no passphrase, signing only, never a GitHub
+authentication key), so humans and native agents sign without prompts or a
+YubiKey. Its public key is a GitHub *Signing Key* and is trusted locally via
+`~/.config/git/allowed_signers`. The private key is unencrypted local state:
+anyone running as the user can sign. If it leaks or is lost, remove it from
+GitHub, generate a new key with
+`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_git_signing`, update the
+public key in [home/default.nix](../home/default.nix) and add it to GitHub.
+Commits made by the contained `phoenix-agent` user are not signed by this key.
+The signed `trust-baseline-2026-12-15` tag vouches for the unsigned history before it.
+
 [Media viewers](../modules/apps/README.md): local audio/video in mpv and images in swayimg.
 
 ## Operational guides
