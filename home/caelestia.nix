@@ -16,6 +16,12 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   hyprlandPackages = (import ../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland;
   desktopScale = import ../config/desktop-scale.nix;
+  # Center monitor: Hyprland falls back to its preferred 60 Hz mode when the
+  # 4K high-refresh modes fail on resume from standby; see ./refresh-guard.
+  centerMonitor = {
+    output = "HDMI-A-2";
+    mode = "3840x2160@240";
+  };
   # The CLI owns palette generation. Its custom patchPhase skips the standard
   # patch hooks, so append explicitly and use this same CLI in both launch paths.
   caelestiaCli =
@@ -205,8 +211,8 @@ let
     })
 
     hl.monitor({
-      output = "HDMI-A-2",
-      mode = "3840x2160@240",
+      output = "${centerMonitor.output}",
+      mode = "${centerMonitor.mode}",
       position = "2400x0",
       scale = ${toString desktopScale},
     })
@@ -250,6 +256,7 @@ in
   imports = [
     inputs.caelestia-shell.homeManagerModules.default
     ./hypr-persist/default.nix
+    ./refresh-guard
     ./integrations/firefox-window-identity
     ./kando
     ./workspaces
@@ -259,6 +266,7 @@ in
   ];
 
   phoenix.kando.enable = true;
+  phoenix.refreshGuard = centerMonitor;
   phoenix.workspaces.monitors = {
     "DP-1".first = 1;
     "HDMI-A-2".first = 6;
