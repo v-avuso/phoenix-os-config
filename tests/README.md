@@ -40,6 +40,7 @@ python3 -B modules/development/ai/agent/tests/agent-gui-http.py
 node modules/development/ai/agent/tests/agent-gui-http-hook.cjs
 python3 -B modules/development/ai/agent/tests/agent-gui-connection.py
 nix build --impure --file commands/tests/commands-packaging.nix --no-link
+nix build --impure --expr 'import ./commands/emoji-color { pkgs = (builtins.getFlake "git+file://${toString ./.}").inputs.nixpkgs.legacyPackages.x86_64-linux; }' --no-link
 nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
 nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
 nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link

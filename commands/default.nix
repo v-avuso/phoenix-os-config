@@ -54,6 +54,8 @@ let
     text = builtins.readFile ./insomnia;
   };
 
+  emojiColor = import ./emoji-color { inherit pkgs; };
+
   phoenixLogout = pkgs.writeShellApplication {
     name = "phoenix-logout";
     runtimeInputs = [
@@ -77,5 +79,5 @@ pkgs.symlinkJoin {
     (rebuildAction "phoenix-boot" "boot")
     (rebuildAction "phoenix-build" "build")
     (rebuildAction "phoenix-dry-build" "dry-build")
-  ] ++ pkgs.lib.optionals includeDesktopCommands [ insomnia phoenixLogout ];
+  ] ++ pkgs.lib.optionals includeDesktopCommands [ insomnia phoenixLogout emojiColor ];
 }
