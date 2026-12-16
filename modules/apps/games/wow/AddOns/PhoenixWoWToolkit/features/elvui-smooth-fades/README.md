@@ -6,7 +6,7 @@
   from one private manager frame that steps only every 0.05 s, so fades look choppy
   (about 20 fps). This is ElvUI's design, not a setting.
 - Outcome: fades animate every rendered frame with unchanged durations. On by
-  default (Extensions page).
+  default (Add-on overrides → ElvUI).
 - Constraints: no ElvUI file edits or copied code; leave ElvUI untouched if its
   internals no longer match.
 

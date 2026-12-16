@@ -8,7 +8,7 @@
 - Outcome: with that rule on, the player health bar stays visible until health is
   full; everything else fades exactly as ElvUI decides (animation, portrait, and
   ToxiUI's Cooldown Manager, which it parents to the player frame). On by default
-  (General page).
+  (Add-on overrides → ElvUI).
 - Constraints: never read, compare or store secret health; keep the frame's own alpha
   plain (ElvUI's fade animation and 3D portrait do arithmetic on it); don't change
   ElvUI settings, parents, attributes or secure handlers.

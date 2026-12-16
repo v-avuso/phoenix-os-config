@@ -1,7 +1,7 @@
 -- Adapted from ElvUI HoldToCastFix 1.9.0, MIT; see LICENSE in this directory.
 local _, Toolkit = ...
 local feature = {
-    id = "elvuiHoldToCast", section = "ElvUI", optionsTab = "Extensions",
+    id = "elvuiHoldToCast", overrides = 'ElvUI', section = "ElvUI", optionsTab = 'Overrides',
     defaults = { enabled = false }, dependencies = { "ElvUI", "HoldToCastFix" },
 }
 local main = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")

@@ -8,7 +8,7 @@ the user wants the bar visible or change unrelated WoW-Pro settings.
 
 ## Behavior and validation
 
-`/pwt` → **Extensions** → **Fix hidden WoW-Pro button bar** defaults on. When
+`/pwt` → **Add-on overrides** → **WoW-Pro** → **Fix hidden WoW-Pro button bar** defaults on. When
 WoW-Pro's profile explicitly disables its bar, the feature asks WoW-Pro's
 `HideAndSeek` method to hide it and applies the same layout refresh as WoW-Pro's
 settings callback. It checks on activation, world entry, after WoW-Pro's guide-load

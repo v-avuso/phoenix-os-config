@@ -7,7 +7,7 @@
   viewers to ElvUI's player frame, so they only inherit its alpha and stay mouse-enabled.
 - Outcome: hovering an invisible cooldown icon shows no tooltip; visible icons keep
   theirs, and a tooltip still open when the icons fade out disappears with them.
-  On by default (Tooltip page).
+  On by default (Add-on overrides → Blizzard UI).
 - Constraints: never Show/Hide, reparent or change mouse handling of the Blizzard
   viewers. ToxiUI documents that touching them from add-on code taints viewer data.
 

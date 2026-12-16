@@ -1,7 +1,7 @@
 local _, Toolkit = ...
 local drag = CreateFrame('Frame')
 drag:Hide()
-local feature = {id = 'unitFrameCameraDrag', section = 'Unit frames', defaults = {enabled = true}}
+local feature = {id = 'unitFrameCameraDrag', overrides = 'Blizzard UI', section = 'Unit frames', defaults = {enabled = true}}
 
 -- Distance in UI units the cursor must travel before a held right button turns the
 -- camera. Smaller movements stay a click, so the unit menu still opens.

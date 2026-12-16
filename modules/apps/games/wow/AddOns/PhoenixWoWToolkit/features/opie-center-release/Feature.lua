@@ -1,7 +1,7 @@
 local _, Toolkit = ...
 local feature = {
     id = "opieHideActive",
-    section = "OPie Quick Actions",
+    overrides = 'OPie', section = "OPie Quick Actions",
     defaults = {enabled = true},
     dependencies = {"OPie"},
 }

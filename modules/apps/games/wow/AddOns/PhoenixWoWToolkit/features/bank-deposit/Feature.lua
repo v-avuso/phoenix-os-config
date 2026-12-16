@@ -1,6 +1,6 @@
 local _, Toolkit = ...
 local Model = Toolkit.BankDepositModel
-local feature = {id = 'bankDeposit', section = 'Bank', defaults = {enabled = true},
+local feature = {id = 'bankDeposit', overrides = 'Blizzard UI', section = 'Bank', defaults = {enabled = true},
     dependencies = {'ElvUI'}}
 
 local hooked = setmetatable({}, {__mode = 'k'})

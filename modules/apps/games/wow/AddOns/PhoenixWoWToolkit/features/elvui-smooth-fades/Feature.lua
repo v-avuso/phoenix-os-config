@@ -1,5 +1,5 @@
 local _, Toolkit = ...
-local feature = {id = 'elvuiSmoothFades', section = 'ElvUI', optionsTab = 'Extensions',
+local feature = {id = 'elvuiSmoothFades', overrides = 'ElvUI', section = 'Fades', optionsTab = 'Overrides',
     defaults = {enabled = true}, dependencies = {'ElvUI'}}
 
 -- ElvUI steps every fade (unit frame fader, mouseover bars...) from one private

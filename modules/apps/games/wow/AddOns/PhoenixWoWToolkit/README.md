@@ -19,9 +19,10 @@ with the compatibility or safety constraint that requires it.
 ## Install and use
 
 Copy or symlink this directory as `Interface/AddOns/PhoenixWoWToolkit`. `/pwt` opens
-**Options → AddOns → Phoenix WoW Toolkit**. **General** contains tracker/OPie
-options; **Tooltip** contains appearance, preview and comparison options; **Combat**
-contains configurable combat indicators and class/spec presets. Preferences live in WoW-owned
+**Options → AddOns → Phoenix WoW Toolkit**. **Tooltip** contains appearance, preview
+and comparison options; **Combat** contains configurable combat indicators and
+class/spec presets; **Add-on overrides** has one sub-tab per changed add-on (Blizzard
+UI, ElvUI, OPie, WoW-Pro) with a checkbox per feature, so each change's scope is visible. Preferences live in WoW-owned
 `PhoenixWoWToolkitDB.features.<id>`; removing the add-on does not delete them.
 
 Retail loads the Retail features listed below. Forever loads the objective tracker,
@@ -69,8 +70,10 @@ may require a client restart. A restart cannot expose an undeployed package.
 
 - `Core.lua`: versioned feature registration, saved preferences, lifecycle, dependency
   refresh and `/pwt`. It knows no OPie, tracker or tooltip implementation details.
-- `Options.lua`: a scrollable native Settings canvas with General, Tooltip, Combat and Extensions pages.
-  Features may set `optionsTab` to one of those names; omitted/unknown values use General.
+- `Options.lua`: a scrollable native Settings canvas with Tooltip, Combat and Add-on overrides
+  tabs. Features may set `optionsTab` (`Tooltip`, `Combat`, `Overrides`); omitted, unknown,
+  `General` and `Extensions` use Add-on overrides, where `overrides` (else the section)
+  names the sub-tab of the changed add-on. A page omits a heading equal to its sub-tab.
   Each section has one heading; contributors on the same page share named sections. Checkbox descriptions use a
   smaller indented font beneath their labels. Compatibility/implementation essays
   belong in module docs, not in the player's settings flow.

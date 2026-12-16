@@ -1,5 +1,5 @@
 local _, Toolkit = ...
-local feature = {id = 'wowProButtonBar', section = 'WoW-Pro', optionsTab = 'Extensions',
+local feature = {id = 'wowProButtonBar', overrides = 'WoW-Pro', section = 'WoW-Pro', optionsTab = 'Overrides',
     defaults = {enabled = true}, dependencies = {'WoWPro'}}
 
 function feature:GetAvailability()

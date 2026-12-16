@@ -1,5 +1,5 @@
 local _, Toolkit = ...
-local feature = {id = 'hiddenCooldownTooltips', section = 'Cooldown Manager', optionsTab = 'Tooltip',
+local feature = {id = 'hiddenCooldownTooltips', overrides = 'Blizzard UI', section = 'Cooldown Manager', optionsTab = 'Overrides',
     defaults = {enabled = true}}
 
 -- Blizzard's Cooldown Manager viewers. Fading UIs (ToxiUI parents them to the faded

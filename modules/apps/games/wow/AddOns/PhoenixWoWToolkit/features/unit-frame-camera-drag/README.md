@@ -7,7 +7,7 @@
   the way it does over empty world space.
 - Outcome: right-press and move over any unit frame turns the camera and character
   like world mouselook; a plain right-click still opens the unit menu. On by default
-  (General page).
+  (Add-on overrides → Blizzard UI).
 - Constraints: no changes to secure unit buttons, their click registration or
   attributes, bindings or CVars. Only uses unprotected mouselook APIs.
 

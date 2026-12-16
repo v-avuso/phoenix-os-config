@@ -2,7 +2,7 @@ local _, Toolkit = ...
 local forever = WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 local feature = {
     id = "opieVisualDelay",
-    section = "OPie Visual Delay",
+    overrides = 'OPie', section = "OPie Visual Delay",
     dependencies = { "OPie" },
     defaults = { enabled = not forever, delayMs = 50, fadeMs = 100 },
 }

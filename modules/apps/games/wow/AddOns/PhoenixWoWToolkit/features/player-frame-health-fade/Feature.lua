@@ -1,5 +1,5 @@
 local _, Toolkit = ...
-local feature = {id = 'playerFrameHealthFade', section = 'Unit frames', defaults = {enabled = true},
+local feature = {id = 'playerFrameHealthFade', overrides = 'ElvUI', section = 'Unit frames', defaults = {enabled = true},
     dependencies = {'ElvUI'}}
 
 -- ElvUI's player fader has a "Health" rule (stay visible below full health), but it

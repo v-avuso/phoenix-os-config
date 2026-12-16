@@ -60,10 +60,11 @@ end
 if arg[2] == 'extensions' then
     local f = feature('extension', 'ElvUI'); f.optionsTab = 'Extensions'
     frames[1].scripts.OnEvent(frames[1], 'ADDON_LOADED', 'PhoenixWoWToolkit')
-    assert(toolkit.selectedOptionsTab == 'Extensions')
-    assert(toolkit.content.labels[1].text == 'ElvUI')
-    assert(toolkit.contents.General.labels[1].text == 'No options available yet.')
-    print('Core: extension-only settings select the populated tab')
+    assert(toolkit.selectedOptionsTab == 'Overrides', 'legacy Extensions maps to add-on overrides')
+    assert(toolkit.content == toolkit.contents['Overrides:ElvUI'] and toolkit.selectedOverride == 'ElvUI')
+    assert(#toolkit.content.labels == 0, 'an add-on page does not repeat its name as a heading')
+    assert(toolkit.contents.Tooltip.labels[1].text == 'No options available yet.')
+    print('Core: override-only settings select the populated add-on page')
     return
 end
 local a = feature('a', 'Shared section')
@@ -76,23 +77,35 @@ local b = feature('b', 'Shared section') -- External registration after core ini
 assert(b.active and b.starts == 1 and toolkit.optionsDirty)
 category.panel.OnRefresh()
 local sectionCount = 0
-for _, label in ipairs(toolkit.content.labels) do if label.text == 'Shared section' then sectionCount = sectionCount + 1 end end
-assert(sectionCount == 1, 'Contributors to one section must share a heading')
-assert(toolkit.contents.Tooltip.hidden and not toolkit.content.hidden)
+local d = feature('d', 'Shared section'); d.overrides = 'Blizzard UI'
+local e = feature('e', 'Other section'); e.overrides = 'Blizzard UI'
+category.panel.OnRefresh()
+for _, label in ipairs(toolkit.contents['Overrides:Blizzard UI'].labels) do
+    if label.text == 'Shared section' or label.text == 'Other section' then sectionCount = sectionCount + 1 end
+end
+assert(sectionCount == 2, 'sections inside an add-on page keep one heading each')
+-- Features without a tab are overrides, one page per overridden add-on.
+local shared = toolkit.contents['Overrides:Shared section']
+assert(shared and toolkit.content == shared, 'open on the first tab that had features')
+assert(toolkit.contents.Tooltip.hidden)
+assert(not toolkit.subTabButtons['Shared section'].hidden)
 toolkit.tabButtons.Tooltip.scripts.OnClick()
-assert(toolkit.content==toolkit.contents.Tooltip and toolkit.contents.General.hidden)
+assert(toolkit.content==toolkit.contents.Tooltip and shared.hidden)
+assert(toolkit.subTabButtons['Shared section'].hidden, 'sub-tabs only on the overrides tab')
 assert(toolkit.content.labels[1].text=='Tooltips','tooltip features have their own page')
-toolkit.tabButtons.General.scripts.OnClick()
-assert(toolkit.content==toolkit.contents.General)
 local combatFeature=feature('combat','Combat Tracking'); combatFeature.optionsTab='Combat'
 category.panel.OnRefresh()
 toolkit.tabButtons.Combat.scripts.OnClick()
-assert(toolkit.content==toolkit.contents.Combat and toolkit.contents.General.hidden)
+assert(toolkit.content==toolkit.contents.Combat and toolkit.contents.Tooltip.hidden)
 assert(toolkit.content.labels[1].text=='Combat Tracking')
 local extension=feature('extension','ElvUI'); extension.optionsTab='Extensions'
 category.panel.OnRefresh()
-toolkit.tabButtons.Extensions.scripts.OnClick()
-assert(toolkit.content.labels[1].text=='ElvUI')
+toolkit.tabButtons.Overrides.scripts.OnClick()
+assert(toolkit.content == toolkit.contents['Overrides:Shared section'], 'remember the last add-on page')
+toolkit.subTabButtons.ElvUI.scripts.OnClick()
+assert(toolkit.content == toolkit.contents['Overrides:ElvUI'])
+toolkit.tabButtons.Combat.scripts.OnClick(); toolkit.tabButtons.Overrides.scripts.OnClick()
+assert(toolkit.content == toolkit.contents['Overrides:ElvUI'])
 a.settings.enabled = true; toolkit:RefreshFeatures()
 b.settings.enabled = false; toolkit:RefreshFeatures()
 assert(a.active and not b.active and a.starts == 1 and b.stops == 1)

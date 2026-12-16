@@ -1,7 +1,7 @@
 local _, Toolkit = ...
 local feature = {
     id = "objectiveTracker",
-    section = "Objective Tracker",
+    overrides = 'Blizzard UI', section = "Objective Tracker",
     defaults = { enabled = true, hideGlobalHeader = true, hideSectionMinimizeButtons = true },
     elements = {},
     containers = {},

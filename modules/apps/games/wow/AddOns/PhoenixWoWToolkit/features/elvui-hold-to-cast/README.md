@@ -8,7 +8,7 @@ standalone Retail fix; do not simulate repeated input or make persistent key cha
 
 ## Usage and limits
 
-Enable Blizzard's **Press and Hold Casting**, then `/pwt` → **Extensions** →
+Enable Blizzard's **Press and Hold Casting**, then `/pwt` → **Add-on overrides** → **ElvUI** →
 **Fix ElvUI hold-to-cast**. The default is off. This first version is only loaded
 on Forever and yields if the separate `HoldToCastFix` add-on is loaded. Retail
 continues to use that add-on independently.
