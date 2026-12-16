@@ -353,6 +353,20 @@ remains an upstream option, not a new local framework. Private ElvUI exports can
 bindings/CVars and account-specific data need the personal backup. Shared presets require supported,
 sanitized exports and disposable-profile acceptance, not complete WTF in Git.
 
+### Blizzard damage meter visibility
+
+The per-character `damageMeterEnabled` CVar decides whether Blizzard's meter shows. ElvUI_ToxiUI
+7.6.4's Damage Meter skin (`Modules/Skins/DamageMeter.lua`) sets it back to `1` and calls
+`DamageMeter:Show()` whenever `Blizzard_DamageMeter` loads, so unticking Blizzard's **Enable
+damage meter** lasts only until the next reload or login. To keep the meter off, disable ToxiUI's
+skin (`/tx` → Skins → Damage Meter → Enable, ElvUI-profile setting `TXUI.addons.damageMeter.enabled`)
+and accept its reload prompt, then untick Blizzard's option. DamageMeterKeybind toggles the same CVar, so it shares this limit.
+The skin is then inactive; re-enable it only when the meter should be on. Its late `Show()` is a
+plausible cause of the meter opening away from its Edit Mode position, which re-entering Edit Mode
+corrects; Blizzard Edit Mode has also had position reports. Neither cause is proven at runtime.
+WindTools' Damage Meter layout module stays disabled. No toolkit override is used, because ToxiUI
+offers the setting and suppressing its CVar write would need a hook into ToxiUI internals.
+
 ### BtWQuests and OPie skin compatibility
 
 All twelve additions declare Retail TOC 120105 and require the installed BtWQuests core. BC/Wrath
