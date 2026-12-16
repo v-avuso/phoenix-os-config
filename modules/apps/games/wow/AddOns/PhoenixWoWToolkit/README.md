@@ -42,6 +42,8 @@ may require a client restart. A restart cannot expose an undeployed package.
 
 - [WoW-Pro button bar](features/wowpro-button-bar/README.md): respect WoW-Pro's hidden-bar preference after initialization.
 
+- [Smart bank deposit](features/bank-deposit/README.md): right-click sends a bag item to the bank tab that already holds it, else to the open tab; in-game acceptance remains.
+
 - [ElvUI hold-to-cast](features/elvui-hold-to-cast/README.md): opt-in Forever binding adapter for supported ElvUI bars; in-game acceptance remains.
 
 - [Objective Tracker](features/objective-tracker/README.md): hide the global header and independently make section buttons invisible but clickable.
