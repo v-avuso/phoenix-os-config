@@ -27,12 +27,17 @@ CreateFrame = function()
     return f
 end
 local hides = 0
+local focus
+GetMouseFoci = function() return {focus} end
+hooksecurefunc = function(t, name, fn) local orig = t[name]; t[name] = function(...) orig(...); fn(...) end end
 GameTooltip = {shown = false, scripts = {}}
 function GameTooltip:HookScript(name, fn) self.scripts[name] = fn end
 function GameTooltip:GetOwner() return self.owner end
 function GameTooltip:IsShown() return self.shown end
 function GameTooltip:Hide() self.shown = false; hides = hides + 1 end
 function GameTooltip:Show(owner) self.owner = owner; self.shown = true; self.scripts.OnShow(self) end
+function GameTooltip:SetOwner(owner) self.owner = owner end
+function GameTooltip:Reown(owner) self:SetOwner(owner) end
 
 local playerFrame = frame(nil, 0)
 EssentialCooldownViewer = frame(playerFrame)
@@ -82,6 +87,16 @@ local secretIcon = frame(EssentialCooldownViewer)
 function secretIcon:GetEffectiveAlpha() return setmetatable({}, SECRET) end
 GameTooltip:Show(secretIcon)
 assert(not GameTooltip.shown, 'secret alpha (health-driven fade) counts as hidden')
+f:Disable()
+
+f:Enable()
+icon.alpha = 1; playerFrame.alpha = 0
+focus = icon; GameTooltip:Show(UIParentStub or {})
+assert(not GameTooltip.shown, 'tooltip anchored elsewhere over a hidden icon is hidden')
+focus = nil
+GameTooltip:Show(bar); assert(GameTooltip.shown)
+GameTooltip:SetOwner(icon)
+assert(not GameTooltip.shown, 'moving an already shown tooltip to a hidden icon hides it')
 f:Disable()
 
 local forbidden = frame(EssentialCooldownViewer, 0)

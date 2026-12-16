@@ -4,15 +4,11 @@ local feature = {id = 'playerFrameHealthFade', section = 'Unit frames', defaults
 
 -- ElvUI's player fader has a "Health" rule (stay visible below full health), but it
 -- skips the rule when UnitHealth is a Midnight secret value, so the frame fades out
--- anyway. When ElvUI fades the frame with that rule on and health is secret, apply
--- the same alpha through a step curve on UnitHealthPercent: below full health the
--- frame keeps ElvUI's visible alpha, at full health it keeps ElvUI's faded alpha.
---
--- ToxiUI fades Blizzard's Cooldown Manager by parenting it to this frame. Those
--- attached viewers get the inverse curve, so they keep exactly the fade they would
--- have had without this feature: only the unit frame stays visible while hurt.
-local ATTACHED = {'EssentialCooldownViewer', 'UtilityCooldownViewer',
-    'BuffIconCooldownViewer', 'BuffBarCooldownViewer'}
+-- anyway. While ElvUI fades the frame with that rule on and health is secret, only
+-- the health bar gets a secret alpha: it ignores the frame's alpha and follows a step
+-- curve on UnitHealthPercent (visible below full health, the frame's current fade
+-- value at full health). The frame itself keeps ElvUI's plain alpha, so its fade
+-- animation, portrait and attached frames (ToxiUI's Cooldown Manager) are untouched.
 
 function feature:GetAvailability()
     return not not (_G.ElvUI and type(hooksecurefunc) == 'function' and type(issecretvalue) == 'function'
@@ -20,94 +16,48 @@ function feature:GetAvailability()
         and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Step)
 end
 
--- Step curve over health fraction: `hurt` below 100%, `full` at 100%.
-local curves = {}
-local function curve(key, hurt, full)
-    local c = curves[key]
-    if not c then
-        c = C_CurveUtil.CreateCurve()
-        c:SetType(Enum.LuaCurveType.Step)
-        curves[key] = c
+function feature:Curve(hurt, full)
+    if not self.curve then
+        self.curve = C_CurveUtil.CreateCurve()
+        self.curve:SetType(Enum.LuaCurveType.Step)
     end
-    c:ClearPoints()
-    c:AddPoint(0, hurt)
-    c:AddPoint(1, full)
-    return UnitHealthPercent('player', false, c)
-end
-
--- Attached viewers: remember their own (plain) alpha so it can be restored, and
--- follow writes from their owners while compensated.
-feature.base = {}
-function feature:Attached()
-    local list = {}
-    for _, name in ipairs(ATTACHED) do
-        local viewer = _G[name]
-        if type(viewer) == 'table' and viewer.GetParent and viewer:GetParent() == self.frame
-            and not (viewer.IsForbidden and viewer:IsForbidden()) then
-            list[#list + 1] = viewer
-            if not self.hookedViewers[viewer] then
-                self.hookedViewers[viewer] = true
-                hooksecurefunc(viewer, 'SetAlpha', function(v, alpha) feature:OnViewerAlpha(v, alpha) end)
-            end
-        end
-    end
-    return list
-end
-
-function feature:OnViewerAlpha(viewer, alpha)
-    if self.applying or issecretvalue(alpha) or not self.base[viewer] then return end
-    self.base[viewer] = alpha
-    self:Compensate(viewer)
-end
-
-function feature:Compensate(viewer)
-    local base, state = self.base[viewer], self.state
-    if not base or not state then return end
-    -- Effective = frame * viewer. Hurt: frame = visible, so viewer = faded*base/visible.
-    -- Full: frame = faded, so viewer = base.
-    self.applying = true
-    viewer:SetAlpha(curve(viewer, state.faded * base / state.visible, base))
-    self.applying = false
+    self.curve:ClearPoints()
+    self.curve:AddPoint(0, hurt)
+    self.curve:AddPoint(1, full)
+    return UnitHealthPercent('player', false, self.curve)
 end
 
 function feature:Release()
-    for viewer, base in pairs(self.base) do
-        self.applying = true
-        viewer:SetAlpha(base)
-        self.applying = false
-        self.base[viewer] = nil
-    end
-    self.state = nil
+    local bar, saved = self.bar, self.saved
+    if not bar or not saved then return end
+    bar:SetIgnoreParentAlpha(saved.ignore)
+    bar:SetAlpha(saved.alpha)
+    self.saved = nil
 end
 
 function feature:OnAlpha(frame, alpha)
-    if self.applying or not self.running or self.failed or issecretvalue(alpha) then return end
-    local fader = frame.Fader
+    if not self.running or self.failed or issecretvalue(alpha) then return end
+    local fader, bar = frame.Fader, frame.Health
     local visible = type(fader) == 'table' and tonumber(fader.MaxAlpha) or 1
-    -- Readable health or a visible frame: ElvUI's own rules already decided.
+    -- Visible frame or readable health: ElvUI's own rules already decided.
     if type(fader) ~= 'table' or not fader.Health or frame.isForced or type(alpha) ~= 'number'
-        or alpha >= visible or visible <= 0 or not issecretvalue(UnitHealth('player')) then
-        if self.state then self:Release() end
+        or alpha >= visible or type(bar) ~= 'table' or type(bar.SetIgnoreParentAlpha) ~= 'function'
+        or not issecretvalue(UnitHealth('player')) then
+        self:Release()
         return
     end
     local ok, err = pcall(function()
-        self.state = {visible = visible, faded = alpha}
-        self.applying = true
-        frame:SetAlpha(curve(frame, visible, alpha))
-        self.applying = false
-        for _, viewer in ipairs(self:Attached()) do
-            if not self.base[viewer] then
-                local own = viewer:GetAlpha()
-                self.base[viewer] = issecretvalue(own) and 1 or own
-            end
-            self:Compensate(viewer)
+        if not self.saved then
+            local own = bar:GetAlpha()
+            self.bar = bar
+            self.saved = {ignore = bar:IsIgnoringParentAlpha(), alpha = issecretvalue(own) and 1 or own}
+            bar:SetIgnoreParentAlpha(true)
         end
+        bar:SetAlpha(self:Curve(visible * self.saved.alpha, alpha * self.saved.alpha))
     end)
-    self.applying = false
     if not ok then
         self.failed = tostring(err)
         self:Release()
-        frame:SetAlpha(alpha)
     end
 end
 
@@ -117,7 +67,7 @@ function feature:Attach()
         or (frame.IsForbidden and frame:IsForbidden()) then
         return
     end
-    self.frame, self.hookedViewers = frame, {}
+    self.frame = frame
     hooksecurefunc(frame, 'SetAlpha', function(f, alpha) feature:OnAlpha(f, alpha) end)
     self:Refresh()
 end
@@ -127,26 +77,35 @@ function feature:Refresh()
     if fader and type(fader.ForceUpdate) == 'function' then pcall(fader.ForceUpdate, fader) end
 end
 
+-- ElvUI does not write the frame alpha again when health changes while faded, so
+-- re-evaluate the curve on health events.
 local events = CreateFrame('Frame')
-events:SetScript('OnEvent', function() feature:Attach() end)
+events:SetScript('OnEvent', function(_, event)
+    if event == 'PLAYER_ENTERING_WORLD' then
+        feature:Attach()
+    elseif feature.frame then
+        feature:OnAlpha(feature.frame, feature.frame:GetAlpha())
+    end
+end)
 
 function feature:Enable()
     self.running = true
     events:RegisterEvent('PLAYER_ENTERING_WORLD')
+    events:RegisterUnitEvent('UNIT_HEALTH', 'player')
+    events:RegisterUnitEvent('UNIT_MAXHEALTH', 'player')
     self:Attach()
     self:Refresh()
 end
 function feature:Disable()
     self.running = false
     events:UnregisterAllEvents()
-    -- ElvUI writes a plain alpha again when its current alpha is secret.
-    if self.state then self:Release(); self:Refresh() end
+    self:Release()
 end
 
 function feature:RegisterSettings(panel, y)
-    self.checkbox = Toolkit.Options.Checkbox(panel, 'Keep player frame while hurt', y,
+    self.checkbox = Toolkit.Options.Checkbox(panel, 'Keep health bar while hurt', y,
         self.settings, 'enabled', function() Toolkit:RefreshFeatures() end,
-        "Makes ElvUI's Fader Health option work again: the player frame stays until health is full.")
+        "Makes ElvUI's Fader Health option work again: your health bar stays until health is full.")
     return y - 64
 end
 function feature:RefreshSettings()

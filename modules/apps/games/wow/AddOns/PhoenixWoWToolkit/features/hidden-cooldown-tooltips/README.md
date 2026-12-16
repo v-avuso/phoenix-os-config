@@ -13,7 +13,8 @@
 
 ## Behavior
 
-A `GameTooltip` `OnShow` hook checks whether the owner sits inside one of the four
+A `GameTooltip` `OnShow` hook (and a `SetOwner` hook for a tooltip that moves while
+shown) checks whether the owner, or else the hovered frame, sits inside one of the four
 viewers (`EssentialCooldownViewer`, `UtilityCooldownViewer`, `BuffIconCooldownViewer`,
 `BuffBarCooldownViewer`). If the owner's effective alpha is at most 0.05 the tooltip is
 hidden at once. Otherwise a small watcher hides it if the owner later fades out, and
@@ -31,5 +32,5 @@ their tooltip opens and fade in afterwards.
   no tooltip.
 - With the icons visible (combat, or hovering the player frame), tooltips appear.
 - Hovering an icon as it fades out removes the tooltip.
-- A secret effective alpha comes from [Player frame health fade](../player-frame-health-fade/README.md),
-  which then keeps the viewers at their faded alpha, so it counts as hidden.
+
+A secret effective alpha counts as hidden, since it cannot be compared.

@@ -17,26 +17,32 @@ local function usable(frame)
     return type(frame) == 'table' and not (frame.IsForbidden and frame:IsForbidden())
 end
 
--- Returns the owner when it belongs to a Cooldown Manager viewer.
-function feature:CooldownOwner(tooltip)
-    local owner = tooltip.GetOwner and tooltip:GetOwner()
-    if not usable(owner) then return nil end
+local function inViewer(start)
+    if not usable(start) then return nil end
     local viewers = {}
     for _, name in ipairs(VIEWERS) do
         local viewer = _G[name]
         if viewer then viewers[viewer] = true end
     end
-    local frame = owner
+    local frame = start
     for _ = 1, MAX_DEPTH do
-        if viewers[frame] then return owner end
+        if viewers[frame] then return start end
         frame = frame.GetParent and frame:GetParent()
         if not usable(frame) then return nil end
     end
     return nil
 end
 
--- A secret alpha (Midnight) can't be compared. Here it only comes from the player
--- frame health fade, which keeps the viewers faded then, so treat it as hidden.
+-- The Cooldown Manager frame behind the tooltip: its owner, or the hovered frame
+-- when the tooltip is anchored elsewhere (default/cursor anchors).
+function feature:CooldownOwner(tooltip)
+    local owner = inViewer(tooltip.GetOwner and tooltip:GetOwner())
+    if owner then return owner end
+    local foci = GetMouseFoci and GetMouseFoci()
+    return inViewer(foci and foci[1])
+end
+
+-- A secret alpha (Midnight) can't be compared; treat it as hidden.
 local function invisible(frame)
     local alpha = frame.GetEffectiveAlpha and frame:GetEffectiveAlpha()
     if issecretvalue and issecretvalue(alpha) then return true end
@@ -49,7 +55,7 @@ local watcher = CreateFrame('Frame')
 watcher:Hide()
 watcher:SetScript('OnUpdate', function(self)
     local tooltip, owner = self.tooltip, self.owner
-    if not feature.running or not tooltip or not tooltip:IsShown() or tooltip:GetOwner() ~= owner then
+    if not feature.running or not tooltip or not tooltip:IsShown() or tooltip:GetOwner() ~= self.anchor then
         self.tooltip, self.owner = nil, nil
         self:Hide()
     elseif invisible(owner) then
@@ -66,7 +72,7 @@ function feature:Check(tooltip)
     if invisible(owner) then
         tooltip:Hide()
     else
-        watcher.tooltip, watcher.owner = tooltip, owner
+        watcher.tooltip, watcher.owner, watcher.anchor = tooltip, owner, tooltip:GetOwner()
         watcher:Show()
     end
 end
@@ -76,6 +82,10 @@ function feature:Enable()
     if not self.hooked then
         self.hooked = true
         GameTooltip:HookScript('OnShow', function(tooltip) feature:Check(tooltip) end)
+        -- A tooltip moving between icons can stay shown without a new OnShow.
+        hooksecurefunc(GameTooltip, 'SetOwner', function(tooltip)
+            if tooltip:IsShown() then feature:Check(tooltip) end
+        end)
     end
 end
 function feature:Disable()
