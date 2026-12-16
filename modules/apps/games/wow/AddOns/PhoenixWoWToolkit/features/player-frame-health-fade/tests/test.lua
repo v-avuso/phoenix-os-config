@@ -46,6 +46,15 @@ function player:SetAlpha(a) self.alpha = a end
 local elvTarget = 0
 function player.Fader:ForceUpdate() updates = updates + 1; player:SetAlpha(elvTarget) end
 local function shown() local a = player.alpha; if issecretvalue(a) then a = a.value end; return a end
+local function plain(a) if issecretvalue(a) then return a.value end; return a end
+-- A Cooldown Manager viewer ToxiUI parented to the player frame, at 80% own opacity.
+local viewer = {alpha = 0.8}
+function viewer:GetParent() return player end
+function viewer:IsForbidden() return false end
+function viewer:GetAlpha() return self.alpha end
+function viewer:SetAlpha(a) self.alpha = a end
+EssentialCooldownViewer = viewer
+local function cdm() return plain(player.alpha) * plain(viewer.alpha) end
 
 assert(loadfile(root .. '/features/player-frame-health-fade/Feature.lua'))('PWT', T)
 local f = T.feature
@@ -55,19 +64,28 @@ f:Enable()
 assert(not f.frame, 'wait for ElvUI to create the player frame')
 ElvUF_Player = player
 events.handler(events, 'PLAYER_ENTERING_WORLD')
-assert(f.frame == player and #hooks == 1)
+assert(f.frame == player and #hooks == 2, 'frame and attached viewer hooked')
 assert(shown() == 1, 'hurt with secret health: stay visible')
+assert(cdm() == 0, 'attached cooldown viewers keep their fade while hurt')
 
 health = 100; player.Fader:ForceUpdate()
 assert(shown() == 0, 'full health: ElvUI fade applies')
+assert(plain(viewer.alpha) == 0.8 and cdm() == 0, 'full health: viewers keep their own opacity')
 
 health = 40; player:SetAlpha(0.5)
 assert(shown() == 1, 'mid-fade ticks follow health')
 health = 100; player:SetAlpha(0.5)
 assert(shown() == 0.5, 'full health keeps the fade animation value')
+assert(math.abs(cdm() - 0.4) < 1e-9, 'viewers fade with ElvUI')
+health = 40; player:SetAlpha(0.5)
+assert(math.abs(cdm() - 0.4) < 1e-9, 'viewers fade with ElvUI while hurt too')
+viewer:SetAlpha(0.6)
+assert(math.abs(cdm() - 0.3) < 1e-9, 'a new owner opacity is followed')
 
 player:SetAlpha(1)
 assert(player.alpha == 1, 'ElvUI showing the frame is untouched')
+assert(viewer.alpha == 0.6, 'viewers get their own plain opacity back')
+health = 100; viewer:SetAlpha(0.8)
 
 healthSecret = false; health = 50; player:SetAlpha(0)
 assert(player.alpha == 0, 'readable health is left to ElvUI')
@@ -76,11 +94,12 @@ healthSecret = true; player.Fader.Health = false; player:SetAlpha(0)
 assert(player.alpha == 0, 'respect a disabled ElvUI Health rule')
 player.Fader.Health = true
 
-player:SetAlpha(0); assert(shown() == 1)
+health = 50; player:SetAlpha(0); assert(shown() == 1)
 local before = updates
 f:Disable()
 assert(updates == before + 1 and player.alpha == 0, 'disable hands alpha back to ElvUI')
+assert(viewer.alpha == 0.8, 'disable restores viewer opacity')
 player:SetAlpha(0); assert(player.alpha == 0, 'disabled hook is inert')
 f:Enable()
-assert(#hooks == 1, 'hook once')
-print('Player frame health fade: secret health, fade ticks, readable health, ElvUI rule and disable passed')
+assert(#hooks == 2, 'hook once')
+print('Player frame health fade: secret health, attached viewer compensation, fade ticks, readable health, ElvUI rule and disable passed')

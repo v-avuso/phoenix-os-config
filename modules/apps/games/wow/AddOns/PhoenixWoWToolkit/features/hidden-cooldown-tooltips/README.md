@@ -31,6 +31,5 @@ their tooltip opens and fade in afterwards.
   no tooltip.
 - With the icons visible (combat, or hovering the player frame), tooltips appear.
 - Hovering an icon as it fades out removes the tooltip.
-- A secret effective alpha (from [Player frame health fade](../player-frame-health-fade/README.md)
-  while the player frame is meant to be faded) counts as hidden, so tooltips stay
-  suppressed out of combat even while hurt.
+- A secret effective alpha comes from [Player frame health fade](../player-frame-health-fade/README.md),
+  which then keeps the viewers at their faded alpha, so it counts as hidden.
