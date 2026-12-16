@@ -51,6 +51,10 @@ may require a client restart. A restart cannot expose an undeployed package.
 - [OPie Visual Delay](features/opie-visual-delay/README.md): experimental version-pinned visual delay, without intentional action latency. Local proof passes; client/combat acceptance remains.
 - [OPie hidden quick actions](features/opie-center-release/README.md): opt-in slices with `hide-active`, using a private local OPie adapter.
 
+- [Hidden cooldown tooltips](features/hidden-cooldown-tooltips/README.md): no tooltips from faded-out Cooldown Manager icons; in-game acceptance remains.
+
+- [Unit frame camera drag](features/unit-frame-camera-drag/README.md): right-drag over a unit frame turns the camera, a plain right-click still opens the menu; in-game acceptance remains.
+
 - [Item Tooltips](features/universal-item-tooltips/README.md): choose the current UI with compact replacement deltas or Dialogue UI's actual renderer and overlapping 3D preview; preserves item information and annotations.
 
 - [Comparison Cleanup](features/comparison-cleanup/README.md): independently hide the verified native equipped-item stat footer, with conservative fallbacks.

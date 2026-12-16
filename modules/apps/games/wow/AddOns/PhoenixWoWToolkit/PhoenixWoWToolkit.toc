@@ -27,3 +27,5 @@ features/combat-tracking/Options.lua
 features/wowpro-button-bar/Feature.lua
 features/bank-deposit/Model.lua
 features/bank-deposit/Feature.lua
+features/hidden-cooldown-tooltips/Feature.lua
+features/unit-frame-camera-drag/Feature.lua
