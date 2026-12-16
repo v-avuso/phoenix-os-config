@@ -30,3 +30,4 @@ features/bank-deposit/Feature.lua
 features/hidden-cooldown-tooltips/Feature.lua
 features/unit-frame-camera-drag/Feature.lua
 features/player-frame-health-fade/Feature.lua
+features/elvui-smooth-fades/Feature.lua
