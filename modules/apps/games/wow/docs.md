@@ -356,16 +356,14 @@ sanitized exports and disposable-profile acceptance, not complete WTF in Git.
 ### Blizzard damage meter visibility
 
 The per-character `damageMeterEnabled` CVar decides whether Blizzard's meter shows. ElvUI_ToxiUI
-7.6.4's Damage Meter skin (`Modules/Skins/DamageMeter.lua`) sets it back to `1` and calls
-`DamageMeter:Show()` whenever `Blizzard_DamageMeter` loads, so unticking Blizzard's **Enable
-damage meter** lasts only until the next reload or login. To keep the meter off, disable ToxiUI's
-skin (`/tx` → Skins → Damage Meter → Enable, ElvUI-profile setting `TXUI.addons.damageMeter.enabled`)
-and accept its reload prompt, then untick Blizzard's option. DamageMeterKeybind toggles the same CVar, so it shares this limit.
-The skin is then inactive; re-enable it only when the meter should be on. Its late `Show()` is a
-plausible cause of the meter opening away from its Edit Mode position, which re-entering Edit Mode
-corrects; Blizzard Edit Mode has also had position reports. Neither cause is proven at runtime.
-WindTools' Damage Meter layout module stays disabled. No toolkit override is used, because ToxiUI
-offers the setting and suppressing its CVar write would need a hook into ToxiUI internals.
+7.6.4's Damage Meter skin turns it back on at every load when it was off. The toolkit's
+[ToxiUI damage meter visibility](AddOns/PhoenixWoWToolkit/features/toxiui-damage-meter-visibility/README.md)
+override undoes that write, so Blizzard's own option keeps its value and ToxiUI keeps skinning
+the meter when it is on. The rejected alternative, disabling ToxiUI's skin, lost the skin too.
+The meter sometimes opening center-right until Edit Mode is re-entered is not yet explained:
+Blizzard's 12.1.7 builds (1 and 5 December) changed Edit Mode; no installed add-on or toolkit
+feature repositions the meter frame, and Edit Mode anchors it whether or not it is shown.
+WindTools' Damage Meter layout module stays disabled.
 
 ### BtWQuests and OPie skin compatibility
 

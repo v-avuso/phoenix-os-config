@@ -31,3 +31,4 @@ features/hidden-cooldown-tooltips/Feature.lua
 features/unit-frame-camera-drag/Feature.lua
 features/player-frame-health-fade/Feature.lua
 features/elvui-smooth-fades/Feature.lua
+features/toxiui-damage-meter-visibility/Feature.lua

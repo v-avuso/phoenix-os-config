@@ -59,6 +59,7 @@ may require a client restart. A restart cannot expose an undeployed package.
 - [Player frame health fade](features/player-frame-health-fade/README.md): keep ElvUI's player health bar visible until health is full despite secret health values; in-game acceptance remains.
 
 - [ElvUI smooth fades](features/elvui-smooth-fades/README.md): animate ElvUI fades every frame instead of about 20 fps; in-game acceptance remains.
+- [ToxiUI damage meter visibility](features/toxiui-damage-meter-visibility/README.md): keep Blizzard's damage meter off when the player disabled it, although ToxiUI's skin turns it back on at load; in-game acceptance remains.
 
 - [Item Tooltips](features/universal-item-tooltips/README.md): choose the current UI with compact replacement deltas or Dialogue UI's actual renderer and overlapping 3D preview; preserves item information and annotations.
 
