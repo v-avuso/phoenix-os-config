@@ -51,7 +51,9 @@
   to `main` (fast-forward preferred), sequentially or in parallel; postpone the
   merge while `main` holds another task's unfinished changes. When tasks pile
   up, offer parallel worktrees or a sequential queue. Close a thread once its
-  work is merged and documented.
+  work is merged and documented. Gate deployment on the merge: run it under
+  `set -euo pipefail` without piping the merge, since other threads also land
+  on `main` and a failed fast-forward otherwise deploys `main` without the task.
 - Relay the operator's words losslessly compressed, only the relevant parts,
   plus your own conclusions. Keep context lean; refine `AGENTS.md` when the
   gain is significant.
