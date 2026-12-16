@@ -71,7 +71,9 @@ C_Container = {
 }
 C_Item = {GetItemMaxStackSizeByID = function() return 200 end}
 local allowed = true
-C_Bank = {FetchPurchasedBankTabData = function() return {{ID = 6}, {ID = 7}} end,
+local notes = {}
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text, r) assert(r == nil, 'standard colour'); notes[#notes + 1] = text end}
+C_Bank = {FetchPurchasedBankTabData = function() return {{ID = 6, name = 'Herbs'}, {ID = 7, name = ''}} end,
     IsItemAllowedInBankType = function() return allowed end}
 ItemLocation = {CreateFromBagAndSlot = function() return {} end}
 local shown = true
@@ -92,12 +94,14 @@ combat = false; allowed = false; down(bagButton, 'RightButton'); assert(#moves =
 allowed = true; down(bagButton, 'RightButton')
 assert(#moves == 2 and moves[1][1] == 0 and moves[2][1] == 6 and moves[2][2] == 2 and not cursor,
     'merge into the existing stack in tab 6')
+assert(#notes == 1 and notes[1] == 'Item found in bank tab 1 (Herbs), deposited there.', 'other-tab deposit is announced')
 contents[0][1] = herb; moves = {}
 down(bagButton, 'RightButton')
 assert(#moves == 2 and moves[2][1] == 6 and moves[2][2] == 1, 'herb merges into its stack in tab 6')
 contents[0][1] = {itemID = 3, count = 1}; moves = {}
 down(bagButton, 'RightButton')
 assert(#moves == 2 and moves[2][1] == 7 and moves[2][2] == 1, 'new item goes to the open tab 7')
+assert(#notes == 2, 'open-tab deposit stays silent')
 contents[0][1].locked = true; moves = {}
 down(bagButton, 'RightButton'); assert(#moves == 0, 'locked item untouched')
 

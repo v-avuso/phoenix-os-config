@@ -47,11 +47,25 @@ function feature:Target(bag, slot)
     -- Blizzard confirms refundable Warband deposits itself; keep that prompt.
     if location and BankUtil_IsAccountBankDepositRefundable
         and BankUtil_IsAccountBankDepositRefundable(location) then return end
-    local tabs = {}
-    for _, data in ipairs(C_Bank.FetchPurchasedBankTabData(bankType) or {}) do tabs[#tabs + 1] = data.ID end
+    local tabs, labels = {}, {}
+    for index, data in ipairs(C_Bank.FetchPurchasedBankTabData(bankType) or {}) do
+        tabs[#tabs + 1] = data.ID
+        labels[data.ID] = (data.name and data.name ~= '') and ('tab ' .. index .. ' (' .. data.name .. ')') or ('tab ' .. index)
+    end
     local maxStack = C_Item and C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(item.itemID)
-    return Model.Choose({tabs = tabs, selected = selected,
+    local tab, target = Model.Choose({tabs = tabs, selected = selected,
         NumSlots = C_Container.GetContainerNumSlots, Item = itemAt}, item.itemID, item.count, maxStack)
+    -- Name the destination only when it is not the tab on screen.
+    local note = tab and selected and tab ~= selected and labels[tab] or nil
+    return tab, target, note
+end
+
+local function announce(bag, slot, label)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local item = info and info.hyperlink or 'Item'
+    local chat = DEFAULT_CHAT_FRAME
+    -- AddMessage without a colour uses the frame's standard text colour.
+    if chat then chat:AddMessage(item .. ' found in bank ' .. label .. ', deposited there.') end
 end
 
 -- Runs on mouse down, before the native right-click deposit on release. Moving
@@ -63,8 +77,9 @@ local function onMouseDown(button, mouse)
     local bag = button.BagID or (button.GetBagID and button:GetBagID())
     local slot = button.SlotID or button:GetID()
     if type(bag) ~= 'number' or bag < 0 or bag > (NUM_TOTAL_EQUIPPED_BAG_SLOTS or 5) then return end
-    local tab, target = feature:Target(bag, slot)
+    local tab, target, note = feature:Target(bag, slot)
     if not tab then return end
+    if note then announce(bag, slot, note) end
     C_Container.PickupContainerItem(bag, slot)
     C_Container.PickupContainerItem(tab, target)
     if CursorHasItem() then ClearCursor() end

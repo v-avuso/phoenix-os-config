@@ -24,7 +24,9 @@ bank view when the item is not already stored. Only tabs of the open bank type
 The open tab comes from ElvUI's bank window when it is shown, otherwise from
 Blizzard's `BankPanel:GetSelectedTabID()`. Bag buttons from any UI built on
 Blizzard's container item template (Blizzard bags, ElvUI) are hooked when the bank
-opens. Blizzard's own right-click only passes the bank type, never a tab, which is
+opens. When the item goes to a tab other than the open one, a chat line in the
+standard text colour names that tab (for example "found in bank tab 3 (Herbs),
+deposited there"). Blizzard's own right-click only passes the bank type, never a tab, which is
 why the target must be chosen here.
 
 ## Alternatives
@@ -37,7 +39,8 @@ automates list-based gold/item transfers on bank open, not right-click routing.
 ## Acceptance (in game)
 
 - Bank open on tab 2: right-click a new item, it lands in tab 2.
-- Right-click an item stored in tab 3 while tab 2 is open: it joins tab 3.
+- Right-click an item stored in tab 3 while tab 2 is open: it joins tab 3 and a
+  white chat line names tab 3.
 - A full stack in tab 3: the item takes an empty slot in tab 3.
 - No red error text and no second item moving on release. If the native click
   reports a busy item, record it here; a delayed fallback may be needed.
