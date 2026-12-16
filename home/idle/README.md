@@ -16,7 +16,10 @@ notification. Hyprland skips animations for these layers and redraws their
 full area on show and hide. Hyprland suppresses the cursor while a blanking layer
 is mapped and restores its previous visibility when the last layer closes.
 Outputs retain their signal. The overlay clears if the session locks or the
-shell exits.
+shell exits, and activation is refused while locked. Activation reads the lock
+object live: Quickshell 0.3.1 emits no change when a lock ends, so a `locked`
+binding stayed true after the first lock and silently disabled blanking until
+the shell restarted.
 
 Caelestia uses its upstream user service on `hyprland-session.target`. Package
 changes restart the shell, so IPC addresses the running version rather than a

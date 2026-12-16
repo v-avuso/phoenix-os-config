@@ -8,17 +8,23 @@ import Quickshell.Wayland
 Scope {
     id: root
 
-    required property bool locked
+    required property WlSessionLock sessionLock
     property bool active: false
     property bool manual: false
 
-    onLockedChanged: {
-        if (locked)
-            restore();
+    // Quickshell 0.3.1 signals lock start but not unlock, so a binding to
+    // `locked` stays true forever after the first lock. Read it live instead.
+    Connections {
+        target: root.sessionLock
+
+        function onLockStateChanged(): void {
+            if (root.sessionLock.locked)
+                root.restore();
+        }
     }
 
     function activate(manual: bool): void {
-        if (root.active || root.locked)
+        if (root.active || root.sessionLock.locked)
             return;
 
         root.manual = manual;

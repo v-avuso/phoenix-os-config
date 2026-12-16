@@ -81,6 +81,9 @@ assert 'action === "phoenix-blank"' in qml and 'action === "phoenix-restore"' in
 assert "blankScreen.activate(false)" in qml and "blankScreen.restoreAutomatic()" in qml
 assert 'target: "blank"' in overlay and "root.activate(true)" in overlay
 assert "model: root.active ? Quickshell.screens : []" in overlay
+assert "required property WlSessionLock sessionLock" in overlay and "required property bool locked" not in overlay
+assert "root.sessionLock.locked" in block_after(overlay, "function activate(manual: bool)")
+assert "sessionLock: root.lock.lock" in qml
 assert "WlrLayershell.layer: WlrLayer.Overlay" in overlay
 assert 'color: "black"' in overlay
 assert "interval: 1000" in block_after(overlay, "Timer")
@@ -102,7 +105,7 @@ functions = {
 node_test = f"""
 const assert = require('node:assert/strict');
 const bodies = {json.dumps(functions)};
-const root = {{ active: false, manual: false, locked: false }};
+const root = {{ active: false, manual: false, sessionLock: {{ locked: false }} }};
 const grace = {{
   running: false, starts: 0,
   start() {{ this.running = true; this.starts++; }},
@@ -132,9 +135,13 @@ root.activate(false);
 assert.equal(root.active, true, 'automatic idle blanks immediately');
 root.restoreAutomatic();
 assert.equal(root.active, false, 'automatic resume restores its own blank');
-root.locked = true;
+root.sessionLock.locked = true;
 root.activate(true);
 assert.equal(root.active, false, 'locked sessions keep the lock screen');
+// Quickshell 0.3.1 emits no change on unlock; activation must read live state.
+root.sessionLock.locked = false;
+root.activate(true);
+assert.equal(root.active, true, 'manual blank works again after unlock');
 """
 subprocess.run(["node", "-e", node_test], check=True)
 print("idle overlay, grace and restore fixtures passed")

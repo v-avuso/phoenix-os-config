@@ -15,3 +15,7 @@ including the last layer closing after shell exit or config reload.
 Caelestia IPC selects the package configuration path. After shell package
 changes, verify the running instance uses the new path; use the upstream
 user service to update runtime ownership, not only a successful activation.
+
+Read `WlSessionLock.locked` live when acting on it. Quickshell 0.3.1 notifies
+lock start but not unlock, so bindings and change handlers miss the unlock.
+Test blanking after a lock and unlock cycle, not only on a fresh shell.

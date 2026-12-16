@@ -7,7 +7,7 @@
 +    BlankScreen {
 +        id: blankScreen
 +
-+        locked: root.lock.lock.locked
++        sessionLock: root.lock.lock
 +    }
 +
      function handleIdleAction(action: var): void {
