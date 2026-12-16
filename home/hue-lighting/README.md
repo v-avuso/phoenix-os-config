@@ -157,6 +157,25 @@ The upstream web UI has no authentication and bridge HTTPS verification is disab
 upstream. Loopback binding prevents LAN exposure, not control by other local
 processes. The panel is not intended for remote access or reverse-proxy deployment.
 
+## Brightness ceiling (investigated 2026-12-16)
+
+Sync at 100% looks much dimmer than the same lamps at full white from the Hue app.
+This is the known entertainment-mode ceiling, not a Phoenix limit:
+
+- At 100% every channel streams white (x 0.323, y 0.329) at the maximum 16-bit
+  brightness (65535). Verified in Huenicorn `Runtime.cpp` and `Streamer.cpp` and in
+  the live channel `gammaFactor` (16).
+- The Hue app's Brightness balancer for the entertainment area was already at max.
+- An RGB-mode stream trial (white as full RGB) was not brighter, possibly slightly
+  dimmer, and was reverted.
+- Hue Sync desktop 1.3 (9 Aug 2019) added brightness "past 100%" without a
+  public mechanism. The entertainment developer docs require a login.
+
+Recheck only with new evidence: entertainment API v2 changes or new stream fields,
+bridge or lamp firmware notes on entertainment brightness, an official explanation
+of Hue Sync's boost, or open-source streamers (HyperHDR, diyHue) reporting brighter
+output. Compare against a white test with Sync on and off.
+
 ## Checks
 
 ```sh
