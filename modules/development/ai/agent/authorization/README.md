@@ -26,8 +26,8 @@ The [desktop launcher](../../../../apps/claude-desktop.nix) retains the native U
 PID is recorded for audit. Phoenix has no application, PID or executable-hash
 allowlist. Cowork and remote sessions require their own supported integration.
 
-Repository guidance is shared through `AGENTS.md`. The root `CLAUDE.md` imports
-it using [Claude Code's cross-version instruction mechanism](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools).
+Repository guidance is shared through `AGENTS.md`, which Claude Code v2.1.277+
+[reads natively](https://code.claude.com/docs/en/memory) when no `CLAUDE.md` exists.
 Consult nested `AGENTS.md` files when your harness does not load them automatically.
 To check a new harness, start a local session in this repository, verify the
 guidance loaded, and run these through the session's shell tool:

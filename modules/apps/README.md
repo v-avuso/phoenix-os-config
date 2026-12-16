@@ -16,7 +16,8 @@ Choose a project folder for local Code. The launcher inherits the user's Git
 and shell tools and supplies the downloaded Linux Code binary with an ELF
 interpreter in a private mount namespace. Chromium retains its own sandbox.
 
-The repository's `CLAUDE.md` imports `AGENTS.md` for local Code sessions.
+Local Code sessions (v2.1.277 and later) read `AGENTS.md` natively; the
+repository keeps no `CLAUDE.md`, which would suppress that.
 For deployment and automatic diagnostics from Code, see
 [local agent sessions](../development/ai/agent/authorization/README.md#local-agent-sessions).
 
