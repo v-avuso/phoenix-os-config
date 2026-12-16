@@ -1,4 +1,6 @@
 local _, Toolkit = ...
+local drag = CreateFrame('Frame')
+drag:Hide()
 local feature = {id = 'unitFrameCameraDrag', section = 'Unit frames', defaults = {enabled = true}}
 
 -- Distance in UI units the cursor must travel before a held right button turns the
@@ -28,12 +30,43 @@ function feature:UnitFrameUnderCursor()
     return unitFrame(foci and foci[1])
 end
 
-local drag = CreateFrame('Frame')
-drag:Hide()
+-- ElvUI's oUF fader keeps a hovered frame visible while it holds the mouse, and a
+-- drag keeps that hold. While turning, drop only its hover condition so the frame
+-- follows its other fader rules (combat, health, target...). Skipped when hover is
+-- the only rule, because an empty fader forces the frame fully visible.
+local function hoverFader(frame)
+    local fader = type(frame) == 'table' and frame.Fader
+    if type(fader) ~= 'table' or fader.Hover ~= true or (tonumber(fader.count) or 0) < 2
+        or type(fader.SetOption) ~= 'function' or type(fader.ForceUpdate) ~= 'function' then
+        return nil
+    end
+    return fader
+end
+
+function feature:ReleaseHover(frame)
+    local fader = hoverFader(frame)
+    if not fader then return end
+    if pcall(fader.SetOption, fader, 'Hover', false) then
+        drag.fader = fader
+        pcall(fader.ForceUpdate, fader)
+    end
+end
+
+function feature:RestoreHover()
+    local fader = drag.fader
+    drag.fader = nil
+    -- Leave the option alone if ElvUI reconfigured it during the drag.
+    if fader and fader.Hover == false then
+        pcall(fader.SetOption, fader, 'Hover', true)
+        pcall(fader.ForceUpdate, fader)
+    end
+end
+
 
 function feature:Finish()
     if drag.turning and IsMouselooking and IsMouselooking() then MouselookStop() end
-    drag.x, drag.y, drag.turning = nil, nil, false
+    self:RestoreHover()
+    drag.x, drag.y, drag.turning, drag.frame = nil, nil, false, nil
     drag:Hide()
 end
 
@@ -49,13 +82,16 @@ drag:SetScript('OnUpdate', function(self)
     if dx * dx + dy * dy >= THRESHOLD * THRESHOLD then
         self.turning = true
         if not (IsMouselooking and IsMouselooking()) then MouselookStart() end
+        feature:ReleaseHover(self.frame)
     end
 end)
 
 function feature:OnMouseDown(button)
     if not self.running or button ~= 'RightButton' or drag:IsShown() then return end
     if IsMouselooking and IsMouselooking() then return end
-    if not self:UnitFrameUnderCursor() then return end
+    local frame = self:UnitFrameUnderCursor()
+    if not frame then return end
+    drag.frame = frame
     drag.x, drag.y = GetCursorPosition()
     drag.turning = false
     drag:Show()

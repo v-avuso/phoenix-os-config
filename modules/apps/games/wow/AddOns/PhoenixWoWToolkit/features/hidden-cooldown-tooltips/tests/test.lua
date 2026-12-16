@@ -75,6 +75,15 @@ f:Disable()
 GameTooltip:Show(icon)
 assert(GameTooltip.shown and not watcher.shown, 'disabled feature leaves tooltips alone')
 
+local SECRET = {}
+issecretvalue = function(v) return getmetatable(v) == SECRET end
+f:Enable()
+local secretIcon = frame(EssentialCooldownViewer)
+function secretIcon:GetEffectiveAlpha() return setmetatable({}, SECRET) end
+GameTooltip:Show(secretIcon)
+assert(not GameTooltip.shown, 'secret alpha (health-driven fade) counts as hidden')
+f:Disable()
+
 local forbidden = frame(EssentialCooldownViewer, 0)
 function forbidden:IsForbidden() return true end
 f:Enable()

@@ -79,7 +79,31 @@ local forbidden = frame(UIParent, 'player'); function forbidden:IsForbidden() re
 press(forbidden); move(50, 0); release()
 assert(starts == 2, 'forbidden frames are skipped')
 
+-- ElvUI fader: hover is ignored while turning, then restored.
+local log = {}
+local fader = {Hover = true, count = 3}
+function fader:SetOption(opt, state)
+    assert(opt == 'Hover'); log[#log + 1] = tostring(state)
+    if self.Hover ~= state then self.count = self.count + (state and 1 or -1) end
+    self.Hover = state
+end
+function fader:ForceUpdate() log[#log + 1] = 'update' end
+playerButton.Fader = fader
+cx, cy = 0, 0; press(playerButton); move(3, 0)
+assert(#log == 0, 'no fader change before the drag turns')
+move(20, 0)
+assert(fader.Hover == false and fader.count == 2 and log[2] == 'update', 'turning drops the hover rule')
+release()
+assert(fader.Hover == true and fader.count == 3 and log[4] == 'update', 'release restores the hover rule')
+fader.count = 1
+press(playerButton); move(20, 0); release()
+assert(#log == 4, 'hover as the only rule is left alone')
+fader.count = 3
+press(playerButton); move(20, 0); fader.Hover = 'reconfigured'; release()
+assert(fader.Hover == 'reconfigured', 'ElvUI reconfiguration during a drag wins')
+fader.Hover = true; playerButton.Fader = nil
+
 press(playerButton); move(20, 0)
 f:Disable()
 assert(not looking and not drag.shown and not next(events.events), 'disable ends an active drag')
-print('Unit frame camera drag: threshold, start/stop, polling fallback, scope and disable passed')
+print('Unit frame camera drag: threshold, start/stop, polling fallback, scope, ElvUI hover release and disable passed')

@@ -35,8 +35,11 @@ function feature:CooldownOwner(tooltip)
     return nil
 end
 
+-- A secret alpha (Midnight) can't be compared. Here it only comes from fade rules
+-- driven by secret health while the frame is meant to be faded, so treat it as hidden.
 local function invisible(frame)
     local alpha = frame.GetEffectiveAlpha and frame:GetEffectiveAlpha()
+    if issecretvalue and issecretvalue(alpha) then return true end
     return (type(alpha) == 'number' and alpha <= INVISIBLE) or (frame.IsVisible and not frame:IsVisible())
 end
 

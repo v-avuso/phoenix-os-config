@@ -55,6 +55,8 @@ may require a client restart. A restart cannot expose an undeployed package.
 
 - [Unit frame camera drag](features/unit-frame-camera-drag/README.md): right-drag over a unit frame turns the camera, a plain right-click still opens the menu; in-game acceptance remains.
 
+- [Player frame health fade](features/player-frame-health-fade/README.md): keep ElvUI's player frame visible until health is full despite secret health values; in-game acceptance remains.
+
 - [Item Tooltips](features/universal-item-tooltips/README.md): choose the current UI with compact replacement deltas or Dialogue UI's actual renderer and overlapping 3D preview; preserves item information and annotations.
 
 - [Comparison Cleanup](features/comparison-cleanup/README.md): independently hide the verified native equipped-item stat footer, with conservative fallbacks.

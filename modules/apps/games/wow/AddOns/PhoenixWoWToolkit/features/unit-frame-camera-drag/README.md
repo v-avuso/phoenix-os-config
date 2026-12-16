@@ -21,6 +21,12 @@ cursor moves 6 UI units while the button is held, it calls `MouselookStart()`. R
 `MouselookStop()`, but only for a mouselook this feature started. Forbidden frames, the
 world frame, other buttons and an already active mouselook are left alone.
 
+ElvUI's fader keeps a hovered frame visible, and a held button keeps the hover. While
+turning, the feature switches off only that frame's fader **Hover** rule through
+ElvUI's `SetOption` and restores it on release, so the frame follows its other rules
+(combat, target, health). It is skipped when hover is the frame's only rule, since an
+empty fader shows the frame fully, and left alone if ElvUI reconfigures it mid-drag.
+
 Limits: the camera turns once the threshold is crossed, so the first few pixels of
 movement are not applied. Blizzard's own right-drag in the world is the protected
 `TurnOrActionStart`, which add-ons cannot call; `MouselookStart` gives the same
@@ -32,5 +38,7 @@ right-draggable would break right-drag in maps, lists and other add-on UIs.
 - Right-click the player frame without moving: the unit menu opens.
 - Right-press on the player frame (faded or visible) and drag: the camera and character
   turn; releasing stops turning and does not open the menu.
+- Out of combat at full health, the faded player frame stays hidden while turning;
+  in combat it stays visible.
 - Same in combat, and over target/party frames.
 - Right-drag in the world, and right-clicks on bags and action bars, behave as before.
