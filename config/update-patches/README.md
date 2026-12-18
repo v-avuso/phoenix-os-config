@@ -63,6 +63,21 @@ no-signal logins and requires a successful cold login on all three displays.
   rejected key. Exercise key success, retry, failure feedback and password
   recovery with the physical device. See the [PAM guide](../../docs/YUBIKEY_PAM.md).
 
+### Quickshell
+
+- [quickshell-hyprland-stale-workspace.patch](quickshell/quickshell-hyprland-stale-workspace.patch)
+  removes a Hyprland toplevel from its previous workspace whenever its
+  workspace changes. Upstream only does so for `movewindowv2`; a `j/clients`
+  snapshot taken before a move and parsed after it left login windows that
+  rules move off workspace 6 listed there for the session. A fullscreen window
+  among them hid the Caelestia bar and blocked its drawers on that workspace.
+  [Caelestia's shell override](../../home/caelestia.nix) builds the patched
+  Quickshell from the source Caelestia pins. Provenance is the commit that adds
+  this entry; upstream `master` still lacks the removal (checked 2026-12-18).
+  Remove when the selected Quickshell source removes stale members itself and
+  the [membership check](../../home/tests/quickshell-workspace-membership/run.sh)
+  passes against the unpatched build; it fails on the unpatched 0.3.1.
+
 ### HyprExpo
 
 [The plugin package](../../home/workspaces/overview.nix) selects each patch with

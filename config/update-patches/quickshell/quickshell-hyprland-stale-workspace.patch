@@ -1,0 +1,12 @@
+--- a/src/wayland/hyprland/ipc/hyprland_toplevel.cpp
++++ b/src/wayland/hyprland/ipc/hyprland_toplevel.cpp
+@@ -97,6 +97,9 @@
+ 
+ 	if (oldWorkspace) {
+ 		QObject::disconnect(oldWorkspace, nullptr, this, nullptr);
++		// A j/clients refresh can observe a move before its movewindowv2 event.
++		// Leave the old workspace here so it cannot keep a stale member.
++		oldWorkspace->removeToplevel(this);
+ 	}
+ 
+ 	this->bWorkspace = workspace;

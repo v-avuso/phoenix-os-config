@@ -36,9 +36,27 @@ let
           patch -p1 < ${../config/update-patches/caelestia-cli/caelestia-gtk-thunar.patch}
         '';
       });
+  # The wrapper copies a private unwrapped build, so patch the source and call
+  # upstream's recipe with the arguments Caelestia's flake passes.
+  quickshellInput = inputs.caelestia-shell.inputs.quickshell;
+  quickshell =
+    inputs.nixpkgs-unstable.legacyPackages.${system}.callPackage
+      "${
+        pkgs.applyPatches {
+          name = "quickshell-source";
+          src = quickshellInput;
+          patches = [ ../config/update-patches/quickshell/quickshell-hyprland-stale-workspace.patch ];
+        }
+      }/default.nix"
+      {
+        gitRev = quickshellInput.rev;
+        withX11 = false;
+        withI3 = false;
+      };
   caelestiaShell =
     (inputs.caelestia-shell.packages.${system}.with-cli.override {
       caelestia-cli = caelestiaCli;
+      inherit quickshell;
     }).overrideAttrs
       (old: {
         patches = (old.patches or [ ]) ++ [

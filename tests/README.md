@@ -15,6 +15,7 @@ python3 -B hosts/metal/storage-migration/test_migrate.py
 python3 -B hosts/metal/tests/test_nct6687_watchdog.py
 nix eval --impure --file modules/tests/target.nix
 nix build --impure --file home/tests/discord-workspaces.nix --no-link
+home/tests/quickshell-workspace-membership/run.sh  # live Hyprland session; briefly opens a terminal
 nix shell --inputs-from . nixpkgs#lua --command lua home/workspaces/tests/navigation.lua home/workspaces/navigation.lua
 nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-windows.lua home/hyprland/gaming/windows/game-windows.lua home/hyprland/gaming/windows/classification.lua
 nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-overrides.lua home/hyprland/gaming/windows/game-overrides.lua
