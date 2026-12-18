@@ -161,10 +161,13 @@ prompts a storage review. Growth depends on the new chunks created by source
 changes, so low turnover can keep it slow. Initial phone sync and off-device
 copies require space for the complete repository.
 
-The daily personal check warns about previously nonempty files becoming empty
-or a deletion spike and pauses personal retention until the comparison is
-clean. The read-only sender keeps publishing dated backups, with earlier
-history protected from expiry during the investigation. The original
+The daily personal check compares each new snapshot with the previous one
+once. Previously nonempty files becoming empty can signal corruption or
+encryption, so it sends one informational notice with example paths. Moves
+and deletions are routine and stay silent: snapshot retention already keeps
+them restorable for about three months. The notice needs no action:
+retention keeps running and pins the pre-change snapshot for the normal
+retention horizon (`keepDaily` days plus `keepWeekly` weeks). The original
 `personal.tar` stays in the share as a legacy recovery copy. Its separate
 `phone-export` password only opens that archive.
 

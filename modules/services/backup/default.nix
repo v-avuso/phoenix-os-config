@@ -46,7 +46,7 @@ let
     profile = toString (pkgs.writeText "phoenix-rustic-automation.toml" "[global]\n");
     phone = if cfg.phone.enable then {
       gid = config.users.groups.${phoneGroup}.gid;
-      inherit (cfg.phone) warnBytes deleteCount;
+      inherit (cfg.phone) warnBytes;
     } else null;
   });
   runner = pkgs.writeText "phoenix-backup.py" (builtins.readFile ./runner.py);
@@ -152,11 +152,6 @@ in
         type = types.ints.positive;
         default = 4 * 1024 * 1024 * 1024;
         description = "Warn when the mirrored repository's allocated space reaches this size.";
-      };
-      deleteCount = mkOption {
-        type = types.ints.positive;
-        default = 10;
-        description = "Number of removals since the comparison snapshot that suspends personal retention.";
       };
       syncPath = mkOption { type = types.str; readOnly = true; default = phoneShare; };
     };

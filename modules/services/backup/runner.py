@@ -164,6 +164,23 @@ def snapshot_file_sizes(output):
     return sizes
 
 
+def files(count):
+    return f"{count:,} file" + ("" if count == 1 else "s")
+
+
+def examples(paths, count=3):
+    def readable(path):
+        try:
+            decoded = json.loads(path)
+        except ValueError:
+            return path  # Keep Rustic's escaped form for non-JSON escapes.
+        # Rustic lists snapshot paths relative to the filesystem root.
+        return "/" + decoded.lstrip("/") if decoded.isprintable() else path
+
+    shown = ", ".join(readable(path) for path in paths[:count])
+    return f"e.g. {shown}" + (", …" if len(paths) > count else "")
+
+
 class Repository:
     def __init__(self, config, name, group, warnings):
         self.config = config
@@ -365,8 +382,16 @@ class Repository:
                 self.warn("personal retention deferred pending a clean mirror comparison")
                 return
             # Syncthing can apply prune deletions before the replacement indexes.
-            # Forget only snapshot records and keep one complete restore anchor.
-            self.call("forget", "--group-by", "", *retention, "--keep-id", mirror["anchor"])
+            # Forget only snapshot records and keep one complete restore anchor,
+            # plus each unexpired snapshot from before files became empty.
+            now = time.time()
+            keep = {snapshot: until for snapshot, until in mirror.get("keep", {}).items() if until > now}
+            for snapshot in [mirror["anchor"], *keep]:
+                retention += ["--keep-id", snapshot]
+            self.call("forget", "--group-by", "", *retention)
+            if keep != mirror.get("keep", {}):
+                mirror["keep"] = keep
+                atomic_write(self.mirror_state, json.dumps(mirror) + "\n")
         else:
             if not self.check_free():
                 self.warn("retention deferred because Rustic may need space to repack")
@@ -380,16 +405,18 @@ class Repository:
             return None
         private(self.mirror_state, directory=False)
         mirror = json.loads(self.mirror_state.read_text())
-        if set(mirror) != {"anchor", "baseline"} or any(
-            not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
-            for value in mirror.values()
-        ):
+        snapshot_id = re.compile(r"[a-f0-9]{64}")
+        keep = mirror.get("keep", {})
+        if (not {"anchor", "baseline"} <= set(mirror) <= {"anchor", "baseline", "keep"}
+                or not isinstance(keep, dict)
+                or any(type(until) is not int for until in keep.values())
+                or any(not isinstance(value, str) or not snapshot_id.fullmatch(value)
+                       for value in (mirror["anchor"], mirror["baseline"], *keep))):
             raise ValueError("invalid phone mirror state")
         return mirror
 
-    def phone_candidate_safe(self, candidate, baseline):
-        if candidate == baseline:
-            return True
+    def phone_emptied(self, candidate, baseline):
+        """Describe previously nonempty files that became empty, a corruption sign."""
         before, after = (
             snapshot_file_sizes(self.call(
                 "ls", "--long", "--numeric-uid-gid", "--recursive", "--summary", snapshot_id,
@@ -398,16 +425,9 @@ class Repository:
         )
         if not before:
             raise ValueError("phone comparison snapshot has no regular files")
-        emptied = sum(size > 0 and after.get(path) == 0 for path, size in before.items())
-        deleted = len(before.keys() - after.keys())
-        deletion_spike = deleted >= self.phone["deleteCount"] or (
-            deleted >= 3 and deleted * 100 >= len(before) * self.settings["changePercent"]
-        )
-        if emptied or deletion_spike:
-            self.warn(f"personal retention held: {emptied} previously nonempty files became empty, "
-                      f"{deleted} files were removed since the comparison snapshot")
-            return False
-        return True
+        # Deletions and moves are routine; retention keeps them restorable.
+        emptied = sorted(path for path, size in before.items() if size > 0 and after.get(path) == 0)
+        return f"{files(len(emptied))} became empty ({examples(emptied)})" if emptied else None
 
     def check_phone_mirror(self):
         latest = json.loads(self.last.read_text())["snapshot"]
@@ -417,7 +437,18 @@ class Repository:
             mirror = {"anchor": latest, "baseline": latest}
             atomic_write(self.mirror_state, json.dumps(mirror) + "\n")
             print(f"Phone mirror restore anchor: {latest}", flush=True)
-        elif latest != mirror["baseline"] and self.phone_candidate_safe(latest, mirror["baseline"]):
+        elif latest != mirror["baseline"]:
+            # Compare each snapshot with the previous one exactly once, so a
+            # finding produces one notice and never blocks retention. The
+            # pre-change snapshot is pinned for the normal retention horizon.
+            finding = self.phone_emptied(latest, mirror["baseline"])
+            if finding:
+                days = self.settings["keepDaily"] + 7 * self.settings["keepWeekly"]
+                until = int(time.time()) + days * 86400
+                mirror.setdefault("keep", {})[mirror["baseline"]] = until
+                self.warn(f"{finding}. No action needed if intended: the earlier "
+                          f"version stays restorable from snapshot {mirror['baseline'][:8]} until "
+                          f"{time.strftime('%d %b %Y', time.localtime(until))}")
             mirror["baseline"] = latest
             atomic_write(self.mirror_state, json.dumps(mirror) + "\n")
         allocated = self.allocated()

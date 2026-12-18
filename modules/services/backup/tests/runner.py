@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as work:
         assert runner.main(config, "full") == 0
         # Exercise upgrading an existing private repository, with its binding intact.
         config["phone"] = {
-            "gid": os.getgid(), "warnBytes": 1024**2, "deleteCount": 2,
+            "gid": os.getgid(), "warnBytes": 1024**2,
         }
         repo = runner.Repository(config, "personal", group, [])
         assert runner.main(config, "initial") == 0
@@ -86,16 +86,24 @@ with tempfile.TemporaryDirectory() as work:
         warning_file.unlink()
         (source / "keep").write_text("")
         assert runner.main(config, "daily") == 0
-        assert json.loads(latest.read_text())["snapshot"] != anchor
-        assert "became empty" in warning_file.read_text()
-        assert repo.read_mirror_state()["baseline"] == anchor
+        emptied = json.loads(latest.read_text())["snapshot"]
+        warning = warning_file.read_text()
+        assert "1 file became empty (e.g. " + str(source / "keep") + ")" in warning, warning
+        assert " 0 " not in warning and "No action needed" in warning
+        mirror = repo.read_mirror_state()
+        assert mirror["baseline"] == emptied and set(mirror["keep"]) == {anchor}
+        # One notice per change: the next run compares against the advanced baseline.
+        warning_file.unlink()
+        assert runner.main(config, "daily") == 0
+        assert not warning_file.exists()
         assert runner.main(config, "weekly") == 0
-        assert "retention deferred" in warning_file.read_text()
+        assert not warning_file.exists()
+        assert (repo.path / "snapshots" / anchor).exists()
 
         (source / "keep").write_text("recovered personal content\n")
         assert runner.main(config, "daily") == 0
         new_snapshot = json.loads(latest.read_text())["snapshot"]
-        assert repo.read_mirror_state() == {"anchor": anchor, "baseline": new_snapshot}
+        assert repo.read_mirror_state()["baseline"] == new_snapshot
         assert stat.S_IMODE((repo.path / "snapshots" / new_snapshot).stat().st_mode) == 0o640
         packs = set((repo.path / "data").rglob("*"))
         indexes = set((repo.path / "index").iterdir())
@@ -104,11 +112,21 @@ with tempfile.TemporaryDirectory() as work:
         assert indexes == set((repo.path / "index").iterdir())
         assert (repo.path / "snapshots" / anchor).exists()
 
-        (source / "keep").unlink()
+        # Moves and deletions are routine and produce no phone notice or pin.
+        (source / "archive").mkdir()
+        (source / "keep").rename(source / "archive" / "keep")
         (source / "new").unlink()
         assert runner.main(config, "daily") == 0
-        assert "2 files were removed" in warning_file.read_text()
-        assert repo.read_mirror_state()["baseline"] == new_snapshot
+        assert "No action needed" not in warning_file.read_text()
+        mirror = repo.read_mirror_state()
+        assert mirror["baseline"] == json.loads(latest.read_text())["snapshot"]
+        assert set(mirror["keep"]) == {anchor}
+        # Expired pins are dropped at the next retention.
+        mirror = repo.read_mirror_state()
+        mirror["keep"] = {snapshot: 1 for snapshot in mirror["keep"]}
+        runner.atomic_write(repo.mirror_state, json.dumps(mirror) + "\n")
+        assert runner.main(config, "weekly") == 0
+        assert repo.read_mirror_state().get("keep") == {}
         settings["minFreeBytes"] = 2**63
         assert runner.main(config, "daily") == 1
         assert "only" in warning_file.read_text() and "GiB available" in warning_file.read_text()
@@ -120,6 +138,7 @@ with tempfile.TemporaryDirectory() as work:
 
 assert runner.diff_counts("Files   : 5 =, 3 +, 2 -, 1 M, 4 U\n") == (3, 2, 5)
 file_row = '-rw-r----- 1000 100 8 ? "a\\nfile" '
+assert runner.examples(['"/a"', '"/b\\nc"', '"/d"', '"/e"']) == 'e.g. /a, "/b\\nc", /d, …'
 assert runner.snapshot_file_sizes(file_row + "\ntotal: 0 dirs, 1 files, 8 bytes\n") == {'"a\\nfile"': 8}
 try:
     runner.snapshot_file_sizes(
