@@ -267,6 +267,10 @@ tried again on the next update day or forced run.
 Each profile has an independent 300-second network budget per invocation,
 including the 60-second retry when time permits. Local lock waits and safe
 file or database writes can extend runtime beyond the network budget.
+Without an IPv4 or IPv6 default route, scheduled runs skip successfully before
+an attempt and after a failed final attempt, keeping an earlier client's failure.
+On 2026-12-17 Wi-Fi failed to resume from suspend for 13 minutes; every source
+failed DNS resolution and two runs notified. The hourly catch-up retries instead.
 
 The [bounded range patch](../../../../config/update-patches/instawow/instawow-bounded-ranges.patch)
 keeps native concurrency and update

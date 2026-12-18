@@ -336,8 +336,8 @@ network budget; timed-out add-ons are logged, and other results continue. GitHub
 ZIP checks use bounded byte ranges instead of downloading entire voiceover packs.
 
 Instawow owns [wow-addons.json](wow-addons.json); deploy edits before `sync` uses the changed manifest.
-Its **05:00 Europe/Berlin** persistent timer, terminal-only notification and
-WoW-running skips remain. Each client has its own five-minute network budget,
+Its **05:00 Europe/Berlin** persistent timer, terminal-only notification,
+WoW-running skips and offline skips (no default route) remain. Each client has its own five-minute network budget,
 including retries; a failure in one does not prevent attempting the other. Close
 WoW before interactive writes; do not launch during updates.
 

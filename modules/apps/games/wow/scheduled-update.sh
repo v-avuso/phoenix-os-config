@@ -28,6 +28,17 @@ wow_check_or_skip() {
   fi
 }
 
+# Without a default route every source fails to resolve. Skip quietly instead:
+# the hourly catch-up retries once the network returns, so an outage (such as
+# Wi-Fi failing to resume from suspend) does not raise failure notifications.
+# Keep any earlier client's real failure for the terminal notification.
+wow_skip_if_offline() {
+  if [[ -z $(ip -4 route show default) && -z $(ip -6 route show default) ]]; then
+    echo 'No default network route; skipping scheduled add-on updates until the next run.'
+    exit "$result"
+  fi
+}
+
 wow_update_profile() {
   local profile=$1 status=1 started=$SECONDS delay INSTAWOW_NETWORK_TIMEOUT=300
   export INSTAWOW_NETWORK_TIMEOUT
@@ -40,6 +51,7 @@ wow_update_profile() {
       echo "Retrying scheduled WoW $profile add-on update in $delay seconds." >&2
       sleep "$delay"
     fi
+    wow_skip_if_offline
     wow_check_or_skip
     if { if [[ $profile == phoenix-forever ]]; then wow_sync_forever "$wow_manifest"; else wow_sync; fi; }; then
       wow_check_or_skip
@@ -55,6 +67,7 @@ wow_update_profile() {
     fi
     echo "Scheduled WoW $profile add-on update failed (status $status)." >&2
   done
+  wow_skip_if_offline
   return "$status"
 }
 

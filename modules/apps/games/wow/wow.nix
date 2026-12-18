@@ -208,6 +208,7 @@ let
       instawow
       pkgs.util-linux
       pkgs.jq
+      pkgs.iproute2
       pkgs.procps
       pkgs.coreutils
     ];

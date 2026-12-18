@@ -10,7 +10,7 @@ HELPER = Path(__file__).resolve().parents[1] / "scheduled-update.sh"
 
 
 class ScheduledUpdateTests(unittest.TestCase):
-    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False):
+    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False, routes="1"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for profile in existing:
@@ -22,6 +22,12 @@ read -ra statuses <<< "$GUARDS"
 status=${statuses[$i]:-${statuses[-1]}}
 echo $((i+1)) > "$TEST_ROOT/guard-index"
 exit "$status"''',
+                # ROUTES lists per-check route presence (1) or absence (0); the last value repeats.
+                "ip": '''[[ $* == "-4 route show default" ]] || exit 0
+i=$(cat "$TEST_ROOT/route-index" 2>/dev/null || echo 0)
+read -ra routes <<< "$ROUTES"
+echo $((i+1)) > "$TEST_ROOT/route-index"
+if (( ${routes[$i]:-${routes[-1]}} )); then echo "default via 192.0.2.1 dev test0"; fi''',
                 "sleep": 'echo "sleep:$1" >> "$TEST_ROOT/events"',
                 "instawow": '''echo "update:$3" >> "$TEST_ROOT/events"
 i=$(cat "$TEST_ROOT/update-index" 2>/dev/null || echo 0)
@@ -54,7 +60,7 @@ source "$helper"
             result = subprocess.run(
                 ["bash", "-c", script, "test", str(HELPER), *(["--force"] if force else [])],
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
-                     "TEST_ROOT": str(root), "GUARDS": guards, "FOREVER_ENABLED": str(forever).lower(),
+                     "TEST_ROOT": str(root), "GUARDS": guards, "ROUTES": routes, "FOREVER_ENABLED": str(forever).lower(),
                      "SYNC_FAILURES": str(sync_failures), "UPDATE_FAILURES": str(update_failures)},
                 capture_output=True, text=True,
             )
@@ -136,6 +142,30 @@ source "$helper"
                     process.terminate()
                     process.wait()
                     process.stdout.close()
+
+    def test_offline_host_skips_without_mutation_or_failure(self):
+        result, events = self.run_update(routes="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, [])
+        self.assertEqual(result.stamps, {})
+        self.assertIn("No default network route", result.stdout)
+
+    def test_network_lost_during_retry_skips_instead_of_failing(self):
+        result, events = self.run_update(update_failures=4, routes="1 0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60"])
+        self.assertEqual(result.stamps, {})
+
+    def test_network_lost_after_final_attempt_skips_instead_of_failing(self):
+        result, events = self.run_update(update_failures=4, routes="1 1 0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60", "forever-sync", "update:phoenix-forever"])
+
+    def test_offline_skip_keeps_an_earlier_client_failure(self):
+        # Forever fails twice while online; Retail then finds the host offline.
+        result, events = self.run_update(update_failures=2, routes="1 1 1 0")
+        self.assertEqual(result.returncode, 23, result.stderr)
+        self.assertNotIn("update:phoenix-retail", events)
 
     def test_process_detection_error_fails_closed(self):
         result, events = self.run_update(guards="2")
