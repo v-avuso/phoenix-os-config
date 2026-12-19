@@ -11,6 +11,9 @@ Scope {
     required property WlSessionLock sessionLock
     property bool active: false
     property bool manual: false
+    // Covers stay mapped while fading out; `active` alone drives the fade.
+    property bool mapped: false
+    readonly property int fadeMs: 250
 
     // Quickshell 0.3.1 signals lock start but not unlock, so a binding to
     // `locked` stays true forever after the first lock. Read it live instead.
@@ -30,6 +33,8 @@ Scope {
         root.manual = manual;
         if (manual)
             grace.start();
+        unmap.stop();
+        root.mapped = true;
         root.active = true;
     }
 
@@ -37,6 +42,8 @@ Scope {
         root.active = false;
         root.manual = false;
         grace.stop();
+        if (root.mapped)
+            unmap.restart();
     }
 
     function restoreAutomatic(): void {
@@ -54,6 +61,12 @@ Scope {
         interval: 1000
     }
 
+    Timer {
+        id: unmap
+        interval: root.fadeMs
+        onTriggered: root.mapped = false
+    }
+
     IpcHandler {
         target: "blank"
 
@@ -67,13 +80,13 @@ Scope {
     }
 
     Variants {
-        model: root.active ? Quickshell.screens : []
+        model: root.mapped ? Quickshell.screens : []
 
         PanelWindow {
             required property ShellScreen modelData
 
             screen: modelData
-            color: "black"
+            color: "transparent"
             anchors {
                 top: true
                 bottom: true
@@ -84,6 +97,24 @@ Scope {
             WlrLayershell.namespace: "phoenix-blank"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+            Rectangle {
+                id: cover
+
+                property bool shown: false
+
+                anchors.fill: parent
+                color: "black"
+                opacity: shown ? 1 : 0
+                // Start transparent, then follow `active` so mapping fades in.
+                Component.onCompleted: shown = Qt.binding(() => root.active)
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.fadeMs
+                    }
+                }
+            }
 
             MouseArea {
                 anchors.fill: parent

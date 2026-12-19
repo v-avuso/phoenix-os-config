@@ -80,7 +80,10 @@ assert timeout["returnAction"] == "phoenix-restore"
 assert 'action === "phoenix-blank"' in qml and 'action === "phoenix-restore"' in qml
 assert "blankScreen.activate(false)" in qml and "blankScreen.restoreAutomatic()" in qml
 assert 'target: "blank"' in overlay and "root.activate(true)" in overlay
-assert "model: root.active ? Quickshell.screens : []" in overlay
+assert "model: root.mapped ? Quickshell.screens : []" in overlay
+assert "readonly property int fadeMs: 250" in overlay and "duration: root.fadeMs" in overlay
+assert "id: unmap\n        interval: root.fadeMs" in overlay
+assert "Component.onCompleted: shown = Qt.binding(() => root.active)" in overlay
 assert "required property WlSessionLock sessionLock" in overlay and "required property bool locked" not in overlay
 assert "root.sessionLock.locked" in block_after(overlay, "function activate(manual: bool)")
 assert "sessionLock: root.lock.lock" in qml
@@ -105,14 +108,15 @@ functions = {
 node_test = f"""
 const assert = require('node:assert/strict');
 const bodies = {json.dumps(functions)};
-const root = {{ active: false, manual: false, sessionLock: {{ locked: false }} }};
+const root = {{ active: false, manual: false, mapped: false, sessionLock: {{ locked: false }} }};
+const unmap = {{ running: false, stop() {{ this.running = false; }}, restart() {{ this.running = true; }} }};
 const grace = {{
   running: false, starts: 0,
   start() {{ this.running = true; this.starts++; }},
   stop() {{ this.running = false; }},
 }};
 for (const [name, body] of Object.entries(bodies))
-  root[name] = new Function('root', 'grace', 'manual', body).bind(null, root, grace);
+  root[name] = new Function('root', 'grace', 'unmap', 'manual', body).bind(null, root, grace, unmap);
 
 root.activate(true);
 assert.equal(root.active, true, 'manual activation blanks immediately');
@@ -142,6 +146,14 @@ assert.equal(root.active, false, 'locked sessions keep the lock screen');
 root.sessionLock.locked = false;
 root.activate(true);
 assert.equal(root.active, true, 'manual blank works again after unlock');
+root.restore();
+assert.equal(root.mapped, true, 'covers stay mapped while fading out');
+assert.equal(unmap.running, true, 'restore schedules unmapping after the fade');
+root.activate(true);
+assert.equal(unmap.running, false, 'reactivation during the fade keeps the covers');
+root.restore(); unmap.running = false; root.mapped = false;
+root.restore();
+assert.equal(unmap.running, false, 'restore without covers schedules nothing');
 """
 subprocess.run(["node", "-e", node_test], check=True)
 print("idle overlay, grace and restore fixtures passed")

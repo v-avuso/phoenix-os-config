@@ -6,10 +6,11 @@ Caelestia display blanking and command-transition fixtures.
 and supporting fixtures live in `tests/`; run commands from the repository root using
 the [test index](../../tests/README.md).
 
-`blank` shows an opaque overlay on every output immediately. For one second,
+`blank` maps an overlay on every output at once and fades it to black. For one second,
 mouse and keyboard input leave it black. The next movement, click, scroll, or
 keypress restores all outputs. `blank off` restores them during the grace period
-as well. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefix.
+as well. Restoring fades back out before the overlays unmap. Both fades take
+`fadeMs` (250 ms) in `BlankScreen.qml`. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefix.
 
 Automatic idle uses the same overlays and wakes on the normal idle-monitor input
 notification. Hyprland skips animations for these layers and redraws their
