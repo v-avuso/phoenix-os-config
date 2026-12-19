@@ -7,27 +7,52 @@ local feature = {id = 'unitFrameCameraDrag', overrides = 'Blizzard UI', section 
 -- camera. Smaller movements stay a click, so the unit menu still opens.
 local THRESHOLD = 6
 local MAX_DEPTH = 4
+-- Blizzard's damage meter: session windows, scroll boxes and entry bars sit deeper.
+local METER_DEPTH = 12
 
 function feature:GetAvailability()
     return type(MouselookStart) == 'function' and type(MouselookStop) == 'function'
         and type(GetMouseFoci) == 'function' and type(IsMouseButtonDown) == 'function'
 end
 
-local function unitFrame(frame)
-    for _ = 1, MAX_DEPTH do
+-- Blizzard's damage meter and its session windows, which need not be its children.
+local MAX_WINDOWS = 10
+local function meterFrames()
+    local meter, frames = _G.DamageMeter, {}
+    if type(meter) ~= 'table' then return frames end
+    frames[meter] = true
+    if type(meter.GetSessionWindow) == 'function' then
+        for index = 1, MAX_WINDOWS do
+            local ok, window = pcall(meter.GetSessionWindow, meter, index)
+            if not ok or type(window) ~= 'table' then break end
+            frames[window] = true
+        end
+    end
+    return frames
+end
+
+-- A secure unit button within MAX_DEPTH, or a damage meter frame up to METER_DEPTH
+-- levels above the hovered frame. Returns the matched frame.
+local function dragTarget(frame)
+    local meter = meterFrames()
+    for depth = 1, METER_DEPTH do
         if type(frame) ~= 'table' or (frame.IsForbidden and frame:IsForbidden()) then return nil end
-        if frame == WorldFrame then return nil end
-        local unit = frame.GetAttribute and frame:GetAttribute('unit')
-        if type(unit) == 'string' and unit ~= '' then return frame end
+        if frame == WorldFrame or frame == UIParent then return nil end
+        if meter[frame] then return frame end
+        if depth <= MAX_DEPTH then
+            local unit = frame.GetAttribute and frame:GetAttribute('unit')
+            if type(unit) == 'string' and unit ~= '' then return frame end
+        end
         frame = frame.GetParent and frame:GetParent()
     end
     return nil
 end
 
--- Any secure unit button (ElvUI/oUF, Blizzard, other unit frame add-ons) under the cursor.
+-- Any secure unit button (ElvUI/oUF, Blizzard, other unit frame add-ons) or the
+-- Blizzard damage meter under the cursor.
 function feature:UnitFrameUnderCursor()
     local foci = GetMouseFoci()
-    return unitFrame(foci and foci[1])
+    return dragTarget(foci and foci[1])
 end
 
 -- ElvUI's oUF fader keeps a hovered frame visible while it holds the mouse, and a
@@ -118,9 +143,9 @@ function feature:Disable()
 end
 
 function feature:RegisterSettings(panel, y)
-    self.checkbox = Toolkit.Options.Checkbox(panel, 'Turn camera when right-dragging over unit frames', y,
+    self.checkbox = Toolkit.Options.Checkbox(panel, 'Turn camera when right-dragging over unit frames and the damage meter', y,
         self.settings, 'enabled', function() Toolkit:RefreshFeatures() end,
-        'Hold right-click and move over a unit frame to turn like in the world. A plain right-click still opens the menu.')
+        'Hold right-click and move over a unit frame or the damage meter to turn like in the world. A plain right-click still works as before.')
     return y - 64
 end
 function feature:RefreshSettings()

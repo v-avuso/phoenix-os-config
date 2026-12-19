@@ -15,7 +15,9 @@
 
 On `GLOBAL_MOUSE_DOWN` with the right button, the feature checks the top mouse focus
 and up to three parents for a secure `unit` attribute, which identifies unit buttons
-from ElvUI/oUF, Blizzard and other unit frame add-ons. It records the cursor; once the
+from ElvUI/oUF, Blizzard and other unit frame add-ons. Blizzard's damage meter (`DamageMeter`, its
+session windows from `GetSessionWindow`, and anything up to twelve levels below them)
+is also eligible. It records the cursor; once the
 cursor moves 6 UI units while the button is held, it calls `MouselookStart()`. Release
 (`GLOBAL_MOUSE_UP`, or polling `IsMouseButtonDown` if that event is missed) calls
 `MouselookStop()`, but only for a mouselook this feature started. Forbidden frames, the
@@ -30,7 +32,7 @@ empty fader shows the frame fully, and left alone if ElvUI reconfigures it mid-d
 Limits: the camera turns once the threshold is crossed, so the first few pixels of
 movement are not applied. Blizzard's own right-drag in the world is the protected
 `TurnOrActionStart`, which add-ons cannot call; `MouselookStart` gives the same
-turning behavior. Scope is unit frames only: making every mouse-enabled frame
+turning behavior. Scope is unit frames and the damage meter only: making every mouse-enabled frame
 right-draggable would break right-drag in maps, lists and other add-on UIs.
 
 ## Acceptance (in game)

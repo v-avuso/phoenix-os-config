@@ -103,7 +103,24 @@ press(playerButton); move(20, 0); fader.Hover = 'reconfigured'; release()
 assert(fader.Hover == 'reconfigured', 'ElvUI reconfiguration during a drag wins')
 fader.Hover = true; playerButton.Fader = nil
 
+-- Blizzard damage meter: any depth under DamageMeter, not other deep frames.
+DamageMeter = frame(UIParent)
+local entry = frame(frame(frame(frame(frame(DamageMeter)))))
+cx, cy = 0, 0; local before = starts
+press(entry); move(20, 0)
+assert(starts == before + 1 and looking, 'dragging over a damage meter entry turns the camera')
+release(); assert(not looking)
+local deep = frame(frame(frame(frame(frame(bagButton)))))
+press(deep); move(40, 0); release()
+assert(starts == before + 1, 'other deep frames keep native behavior')
+local window = frame(UIParent)
+function DamageMeter:GetSessionWindow(i) if i == 1 then return window end end
+press(frame(frame(window))); move(20, 0)
+assert(starts == before + 2, 'session windows outside the meter frame are covered')
+release()
+DamageMeter = nil
+
 press(playerButton); move(20, 0)
 f:Disable()
 assert(not looking and not drag.shown and not next(events.events), 'disable ends an active drag')
-print('Unit frame camera drag: threshold, start/stop, polling fallback, scope, ElvUI hover release and disable passed')
+print('Unit frame camera drag: threshold, start/stop, polling fallback, scope, damage meter, ElvUI hover release and disable passed')
