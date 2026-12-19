@@ -14,6 +14,14 @@ Scope {
     // Covers stay mapped while fading out; `active` alone drives the fade.
     property bool mapped: false
     readonly property int fadeMs: 250
+    // Wake sources. Only real input wakes by default: an idle monitor
+    // resume also fires when an app inhibits idle or starts audio.
+    readonly property var wakeOn: ({
+            key: true,
+            move: true,
+            click: true,
+            idleReturn: false
+        })
 
     // Quickshell 0.3.1 signals lock start but not unlock, so a binding to
     // `locked` stays true forever after the first lock. Read it live instead.
@@ -47,12 +55,12 @@ Scope {
     }
 
     function restoreAutomatic(): void {
-        if (!root.manual)
+        if (root.wakeOn.idleReturn && !root.manual)
             root.restore();
     }
 
-    function wake(): void {
-        if (root.manual && !grace.running)
+    function wake(source: string): void {
+        if (root.active && root.wakeOn[source] && !grace.running)
             root.restore();
     }
 
@@ -123,16 +131,26 @@ Scope {
                 hoverEnabled: true
                 acceptedButtons: Qt.AllButtons
 
-                onPositionChanged: root.wake()
-                onPressed: root.wake()
+                // Compositors resend pointer enter/motion at an unchanged spot
+                // when surfaces change underneath. Only a real move wakes.
+                property point last: Qt.point(-1, -1)
+
+                onEntered: last = Qt.point(mouseX, mouseY)
+                onPositionChanged: mouse => {
+                    const moved = last.x >= 0 && Math.abs(mouse.x - last.x) + Math.abs(mouse.y - last.y) >= 2;
+                    last = Qt.point(mouse.x, mouse.y);
+                    if (moved)
+                        root.wake("move");
+                }
+                onPressed: root.wake("click")
                 onWheel: wheel => {
                     wheel.accepted = true;
-                    root.wake();
+                    root.wake("move");
                 }
                 Keys.onPressed: event => {
                     event.accepted = true;
                     if (!event.isAutoRepeat)
-                        root.wake();
+                        root.wake("key");
                 }
             }
         }

@@ -93,7 +93,8 @@ assert "interval: 1000" in block_after(overlay, "Timer")
 assert "onTriggered:" not in block_after(overlay, "Timer")
 
 # The same wake handler receives native input from every cover.
-for binding in ("onPositionChanged: root.wake()", "onPressed: root.wake()", "event.isAutoRepeat"):
+for binding in ('root.wake("move")', 'onPressed: root.wake("click")', 'root.wake("key")', "event.isAutoRepeat",
+                "onEntered: last = Qt.point(mouseX, mouseY)", ">= 2;"):
     assert binding in overlay
 
 functions = {
@@ -102,13 +103,14 @@ functions = {
         "activate": "function activate(manual: bool)",
         "restore": "function restore()",
         "restoreAutomatic": "function restoreAutomatic()",
-        "wake": "function wake()",
+        "wake": "function wake(source: string)",
     }.items()
 }
 node_test = f"""
 const assert = require('node:assert/strict');
 const bodies = {json.dumps(functions)};
-const root = {{ active: false, manual: false, mapped: false, sessionLock: {{ locked: false }} }};
+const root = {{ active: false, manual: false, mapped: false, sessionLock: {{ locked: false }},
+  wakeOn: {{ key: true, move: true, click: true, idleReturn: false }} }};
 const unmap = {{ running: false, stop() {{ this.running = false; }}, restart() {{ this.running = true; }} }};
 const grace = {{
   running: false, starts: 0,
@@ -116,11 +118,11 @@ const grace = {{
   stop() {{ this.running = false; }},
 }};
 for (const [name, body] of Object.entries(bodies))
-  root[name] = new Function('root', 'grace', 'unmap', 'manual', body).bind(null, root, grace, unmap);
+  root[name] = new Function('root', 'grace', 'unmap', name === 'wake' ? 'source' : 'manual', body).bind(null, root, grace, unmap);
 
 root.activate(true);
 assert.equal(root.active, true, 'manual activation blanks immediately');
-root.wake();
+root.wake('move');
 assert.equal(root.active, true, 'movement during grace does not wake');
 root.activate(true);
 root.restoreAutomatic();
@@ -128,7 +130,7 @@ assert.equal(grace.starts, 1, 'repeated activation does not extend grace');
 assert.equal(root.active, true, 'automatic resume does not cancel manual grace');
 grace.running = false;
 assert.equal(root.active, true, 'grace expiry alone does not wake');
-root.wake();
+root.wake('key');
 assert.equal(root.active, false, 'next input wakes immediately');
 
 root.activate(true);
@@ -138,7 +140,21 @@ assert.equal(grace.running, false, 'restore clears grace');
 root.activate(false);
 assert.equal(root.active, true, 'automatic idle blanks immediately');
 root.restoreAutomatic();
-assert.equal(root.active, false, 'automatic resume restores its own blank');
+assert.equal(root.active, true, 'idle resume alone (inhibitor, audio) does not wake');
+root.wake('click');
+assert.equal(root.active, false, 'real input wakes an automatic blank without grace');
+root.wakeOn.idleReturn = true;
+root.activate(false);
+root.restoreAutomatic();
+assert.equal(root.active, false, 'idle resume wakes when that source is enabled');
+root.wakeOn.idleReturn = false;
+root.wakeOn.move = false;
+root.activate(false);
+root.wake('move');
+assert.equal(root.active, true, 'a disabled source is ignored');
+root.wake('click');
+assert.equal(root.active, false, 'other sources still wake');
+root.wakeOn.move = true;
 root.sessionLock.locked = true;
 root.activate(true);
 assert.equal(root.active, false, 'locked sessions keep the lock screen');

@@ -12,8 +12,12 @@ keypress restores all outputs. `blank off` restores them during the grace period
 as well. Restoring fades back out before the overlays unmap. Both fades take
 `fadeMs` (250 ms) in `BlankScreen.qml`. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefix.
 
-Automatic idle uses the same overlays and wakes on the normal idle-monitor input
-notification. Hyprland skips animations for these layers and redraws their
+Automatic idle uses the same overlays and wakes the same way, without the grace
+period. Only real input wakes: `wakeOn` in `BlankScreen.qml` switches key, move
+(pointer travel of 2 px or more, plus scrolling) and click on or off, and keeps
+the idle-monitor resume off. That resume also fires when an app takes an idle
+inhibitor or starts audio, and compositors resend pointer enter at an unchanged
+position when surfaces change, which ended blanks with nobody at the desk. Hyprland skips animations for these layers and redraws their
 full area on show and hide. Hyprland suppresses the cursor while a blanking layer
 is mapped and restores its previous visibility when the last layer closes.
 Outputs retain their signal. The overlay clears if the session locks or the
