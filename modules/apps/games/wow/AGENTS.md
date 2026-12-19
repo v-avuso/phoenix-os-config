@@ -11,10 +11,10 @@
   is the directory import, and `wow-addons.json` owns desired packages. `VISION.md` describes future direction,
   not current implementation.
   Keep the 05:00 Europe/Berlin timer dedicated to package updates, never settings.
-  Scheduled runs must skip successfully when WoW is running or the host has no
-  default route, retain bounded retries
-  and notify only on terminal failure. Preserve the single shared update lock.
-  Give each client an independent network budget and attempt both after one fails:
+  Scheduled runs must skip successfully when WoW is running, retry silently after
+  1, 5 and 15 minutes (also without a default route), skip a failed day quietly
+  and notify only on the third consecutive failed update day (V, 2026-12-19). Preserve the single shared update lock.
+  Give each client independent retries and attempt both after one fails:
   a large Retail voiceover download otherwise starves Forever updates.
   For slow unchanged GitHub releases, inspect HTTP range behavior before adding
   concurrency: a 501 suffix-range response can trigger full voiceover ZIP downloads.

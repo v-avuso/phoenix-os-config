@@ -28,36 +28,30 @@ wow_check_or_skip() {
   fi
 }
 
-# Without a default route every source fails to resolve. Skip quietly instead:
-# the hourly catch-up retries once the network returns, so an outage (such as
-# Wi-Fi failing to resume from suspend) does not raise failure notifications.
-# Keep any earlier client's real failure for the terminal notification.
-wow_skip_if_offline() {
-  if [[ -z $(ip -4 route show default) && -z $(ip -6 route show default) ]]; then
-    echo 'No default network route; skipping scheduled add-on updates until the next run.'
-    exit "$result"
-  fi
+wow_online() {
+  [[ -n $(ip -4 route show default) || -n $(ip -6 route show default) ]]
 }
 
+# Retry silently after 1, 5 and 15 minutes. Without a default route (for
+# example Wi-Fi failing to resume from suspend) an attempt fails without
+# contacting any source. Each attempt has its own five-minute network timeout.
 wow_update_profile() {
-  local profile=$1 status=1 started=$SECONDS delay INSTAWOW_NETWORK_TIMEOUT=300
-  export INSTAWOW_NETWORK_TIMEOUT
+  local profile=$1 status=1 delay
+  export INSTAWOW_NETWORK_TIMEOUT=300
   for delay in 0 60 300 900; do
-    if (( SECONDS - started + delay >= 300 )); then
-      echo "Scheduled WoW $profile network budget exhausted; no further batch retry." >&2
-      break
-    fi
     if (( delay > 0 )); then
       echo "Retrying scheduled WoW $profile add-on update in $delay seconds." >&2
       sleep "$delay"
     fi
-    wow_skip_if_offline
     wow_check_or_skip
+    if ! wow_online; then
+      status=75
+      echo "No default network route for scheduled WoW $profile add-on update." >&2
+      continue
+    fi
     if { if [[ $profile == phoenix-forever ]]; then wow_sync_forever "$wow_manifest"; else wow_sync; fi; }; then
       wow_check_or_skip
-      if (( SECONDS - started >= 300 )); then
-        status=1
-      elif INSTAWOW_NETWORK_TIMEOUT=$((300 - (SECONDS - started))) instawow -v -p "$profile" update; then
+      if instawow -v -p "$profile" update; then
         return 0
       else
         status=$?
@@ -67,7 +61,6 @@ wow_update_profile() {
     fi
     echo "Scheduled WoW $profile add-on update failed (status $status)." >&2
   done
-  wow_skip_if_offline
   return "$status"
 }
 
@@ -78,17 +71,38 @@ if (( 10#$wow_hour < 5 )); then
   wow_day=$(TZ=Europe/Berlin date -d "$wow_day 12:00 yesterday" +%F)
 fi
 
+# A day whose retries all fail is skipped quietly; later runs that day do not
+# retry. "<day> <count>" counts failed update days since the last success, and
+# only the third consecutive one reaches the terminal notification.
 wow_update_if_due() {
-  local profile=$1 stamp="$wow_state/$1.last-success" pending="$wow_state/$1.last-success.tmp"
-  if [[ $wow_force != --force && -f $stamp && $(<"$stamp") == "$wow_day" ]]; then
+  local profile=$1 stamp="$wow_state/$1.last-success" failures="$wow_state/$1.failures"
+  local status failed_day=none failed_count=0
+  if [[ -f $failures ]]; then
+    read -r failed_day failed_count < "$failures" || true
+  fi
+  if [[ $wow_force != --force ]] && { [[ -f $stamp && $(<"$stamp") == "$wow_day" ]] || [[ $failed_day == "$wow_day" ]]; }; then
     return 0
   fi
-  wow_update_profile "$profile" || return "$?"
-  printf '%s\n' "$wow_day" > "$pending" && mv -f -- "$pending" "$stamp"
+  if wow_update_profile "$profile"; then
+    printf '%s\n' "$wow_day" > "$stamp.tmp" && mv -f -- "$stamp.tmp" "$stamp"
+    rm -f -- "$failures"
+    return 0
+  else
+    status=$?
+  fi
+  if [[ $failed_day != "$wow_day" ]]; then
+    failed_count=$((failed_count + 1))
+  fi
+  printf '%s %s\n' "$wow_day" "$failed_count" > "$failures.tmp" && mv -f -- "$failures.tmp" "$failures"
+  if (( failed_count >= 3 )); then
+    echo "Scheduled WoW $profile add-on updates failed on $failed_count consecutive update days." >&2
+    return "$status"
+  fi
+  echo "Scheduled WoW $profile add-on update failed (update day $failed_count of 3 before notifying); skipping until the next update day." >&2
 }
 
-# Each client gets an independent bounded budget and is attempted even if the
-# other fails; retain a failure for the existing terminal notification.
+# Each client is attempted even if the other fails; retain a notifying
+# failure for the existing terminal notification.
 wow_force=${1:-}
 result=0
 if [[ $wow_forever_enabled == true ]]; then

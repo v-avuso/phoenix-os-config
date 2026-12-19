@@ -336,9 +336,10 @@ network budget; timed-out add-ons are logged, and other results continue. GitHub
 ZIP checks use bounded byte ranges instead of downloading entire voiceover packs.
 
 Instawow owns [wow-addons.json](wow-addons.json); deploy edits before `sync` uses the changed manifest.
-Its **05:00 Europe/Berlin** persistent timer, terminal-only notification,
-WoW-running skips and offline skips (no default route) remain. Each client has its own five-minute network budget,
-including retries; a failure in one does not prevent attempting the other. Close
+Its **05:00 Europe/Berlin** persistent timer and WoW-running skips remain. Failed
+runs retry silently after 1, 5 and 15 minutes, a failed day is skipped quietly, and
+the notification appears only after three consecutive failed update days. A failure
+in one client does not prevent attempting the other. Close
 WoW before interactive writes; do not launch during updates.
 
 **Next WowUp scan:** reconcile the twelve BtWQuests records and ten voice-pack records listed above.

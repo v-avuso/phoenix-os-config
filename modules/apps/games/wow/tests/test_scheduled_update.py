@@ -10,11 +10,13 @@ HELPER = Path(__file__).resolve().parents[1] / "scheduled-update.sh"
 
 
 class ScheduledUpdateTests(unittest.TestCase):
-    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False, routes="1"):
+    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False, routes="1", failures=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for profile in existing:
                 (root / f"{profile}.last-success").write_text("2026-12-02\n")
+            for profile, line in (failures or {}).items():
+                (root / f"{profile}.failures").write_text(line + "\n")
             # Executable stubs preserve exit status and externally visible call order.
             for name, body in {
                 "pgrep": '''i=$(cat "$TEST_ROOT/guard-index" 2>/dev/null || echo 0)
@@ -66,6 +68,7 @@ source "$helper"
             )
             events = (root / "events").read_text().splitlines() if (root / "events").exists() else []
             result.stamps = {p.stem: p.read_text().strip() for p in root.glob("*.last-success")}
+            result.failures = {p.stem: p.read_text().strip() for p in root.glob("*.failures")}
             return result, events
 
     def test_success_stops_after_one_attempt(self):
@@ -89,15 +92,53 @@ source "$helper"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sync", "sleep:60", "sync", "update:phoenix-retail"])
 
-    def test_terminal_failure_preserves_status_and_bounds_batch_retries(self):
-        result, events = self.run_update(update_failures=4)
+    ALL_RETRIES = ["sleep:60", "sleep:300", "sleep:900"]
+
+    def test_failed_day_retries_after_1_5_15_minutes_then_skips_quietly(self):
+        result, events = self.run_update(update_failures=99, forever=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["sync", "update:phoenix-retail", "sleep:60", "sync", "update:phoenix-retail",
+                                  "sleep:300", "sync", "update:phoenix-retail", "sleep:900", "sync", "update:phoenix-retail"])
+        self.assertEqual(result.failures, {"phoenix-retail": "2026-12-02 1"})
+        self.assertEqual(result.stamps, {})
+
+    def test_later_runs_skip_a_day_that_already_failed(self):
+        result, events = self.run_update(failures={"phoenix-forever": "2026-12-02 1", "phoenix-retail": "2026-12-02 2"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, [])
+
+    def test_second_failed_day_stays_quiet(self):
+        result, _ = self.run_update(update_failures=99, forever=False, failures={"phoenix-retail": "2026-12-01 1"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.failures, {"phoenix-retail": "2026-12-02 2"})
+
+    def test_third_consecutive_failed_day_notifies(self):
+        result, _ = self.run_update(update_failures=99, forever=False, failures={"phoenix-retail": "2026-12-01 2"})
         self.assertEqual(result.returncode, 23, result.stderr)
-        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60", "forever-sync", "update:phoenix-forever", "sync", "update:phoenix-retail", "sleep:60", "sync", "update:phoenix-retail"])
+        self.assertEqual(result.failures, {"phoenix-retail": "2026-12-02 3"})
+
+    def test_success_clears_the_failure_streak(self):
+        result, _ = self.run_update(failures={"phoenix-forever": "2026-12-01 2", "phoenix-retail": "2026-12-01 2"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.failures, {})
+        self.assertEqual(result.stamps, {"phoenix-forever": "2026-12-02", "phoenix-retail": "2026-12-02"})
+
+    def test_forced_run_retries_a_failed_day(self):
+        result, events = self.run_update(forever=False, force=True, failures={"phoenix-retail": "2026-12-02 1"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(events, ["sync", "update:phoenix-retail"])
+        self.assertEqual(result.failures, {})
 
     def test_one_client_failure_does_not_skip_the_other(self):
-        result, events = self.run_update(update_failures=2)
-        self.assertEqual(result.returncode, 23)
+        result, events = self.run_update(update_failures=4)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("update:phoenix-retail", events)
+        self.assertEqual(result.stamps, {"phoenix-retail": "2026-12-02"})
+        self.assertEqual(result.failures, {"phoenix-forever": "2026-12-02 1"})
+
+    def test_notifying_failure_survives_the_other_client_succeeding(self):
+        result, _ = self.run_update(update_failures=4, failures={"phoenix-forever": "2026-12-01 2"})
+        self.assertEqual(result.returncode, 23, result.stderr)
         self.assertEqual(result.stamps, {"phoenix-retail": "2026-12-02"})
 
     def test_running_game_skips_without_mutation(self):
@@ -143,29 +184,18 @@ source "$helper"
                     process.wait()
                     process.stdout.close()
 
-    def test_offline_host_skips_without_mutation_or_failure(self):
+    def test_offline_day_retries_without_contacting_sources(self):
         result, events = self.run_update(routes="0")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events, [])
+        self.assertEqual(events, self.ALL_RETRIES * 2)
         self.assertEqual(result.stamps, {})
-        self.assertIn("No default network route", result.stdout)
+        self.assertEqual(result.failures, {"phoenix-forever": "2026-12-02 1", "phoenix-retail": "2026-12-02 1"})
 
-    def test_network_lost_during_retry_skips_instead_of_failing(self):
-        result, events = self.run_update(update_failures=4, routes="1 0")
+    def test_network_returning_during_retries_completes_the_update(self):
+        result, events = self.run_update(routes="0 1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60"])
-        self.assertEqual(result.stamps, {})
-
-    def test_network_lost_after_final_attempt_skips_instead_of_failing(self):
-        result, events = self.run_update(update_failures=4, routes="1 1 0")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60", "forever-sync", "update:phoenix-forever"])
-
-    def test_offline_skip_keeps_an_earlier_client_failure(self):
-        # Forever fails twice while online; Retail then finds the host offline.
-        result, events = self.run_update(update_failures=2, routes="1 1 1 0")
-        self.assertEqual(result.returncode, 23, result.stderr)
-        self.assertNotIn("update:phoenix-retail", events)
+        self.assertEqual(events, ["sleep:60", "forever-sync", "update:phoenix-forever", "sync", "update:phoenix-retail"])
+        self.assertEqual(result.failures, {})
 
     def test_process_detection_error_fails_closed(self):
         result, events = self.run_update(guards="2")

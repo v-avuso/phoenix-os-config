@@ -260,17 +260,19 @@ package set and excludes the Retail BtWQuests entries. Sync is additive.
 `phoenix.wow.updates.warnOnlyAddons` lists exact instawow source URIs whose
 package errors are logged as warnings during scheduled sync and update. The
 Vanilla Chatty Little NPC voiceover pack is configured for both clients.
-Other package errors still fail the batch and trigger the terminal notification.
+Other package errors still fail the batch and count toward the failure streak.
 A warning-only result permits the day's batch to complete, and the package will be
 tried again on the next update day or forced run.
 
-Each profile has an independent 300-second network budget per invocation,
-including the 60-second retry when time permits. Local lock waits and safe
-file or database writes can extend runtime beyond the network budget.
-Without an IPv4 or IPv6 default route, scheduled runs skip successfully before
-an attempt and after a failed final attempt, keeping an earlier client's failure.
-On 2026-12-17 Wi-Fi failed to resume from suspend for 13 minutes; every source
-failed DNS resolution and two runs notified. The hourly catch-up retries instead.
+Each profile retries silently after 1, 5 and 15 minutes; each attempt has its own
+five-minute network timeout. Without an IPv4 or IPv6 default route an attempt fails
+without contacting sources. When every attempt fails, the profile records the day in
+`~/.local/state/phoenix-wow/<profile>.failures` (`<day> <count>`), later runs skip
+that day quietly, and only the third consecutive failed update day exits non-zero
+and triggers the terminal notification. A success or forced run clears the streak.
+The count advances once per failed update day without an intervening success; days
+without a run do not reset it. On 2026-12-17 Wi-Fi failed to resume from suspend
+for 13 minutes and two runs notified; V chose this quieter policy on 2026-12-19.
 
 The [bounded range patch](../../../../config/update-patches/instawow/instawow-bounded-ranges.patch)
 keeps native concurrency and update
@@ -282,9 +284,8 @@ The fix bounds central-directory and final-TOC ranges too. Native compatibility
 checks then confirmed all 69 installed versions current (2026-10-31).
 
 Each native resolver starts a five-minute network deadline, reused by its archive
-download; `INSTAWOW_NETWORK_TIMEOUT` can shorten it for the remaining scheduled
-budget. Timeout errors retain the add-on identity in ordinary InstaWoW output,
-other results continue, and failures still trigger the existing terminal notification.
+download; scheduled attempts set `INSTAWOW_NETWORK_TIMEOUT` to 300 seconds. Timeout errors retain the add-on identity in ordinary InstaWoW output,
+other results continue, and failures follow the scheduled failure streak above.
 The patch also preserves asyncio cancellation rather than swallowing it as a package
 error. There is no separate updater engine or concurrent database writer. Recheck the
 patch and native regression tests when upgrading InstaWoW; remove it when upstream
