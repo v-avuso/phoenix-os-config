@@ -360,10 +360,12 @@ See [inventory, sources and recovery](docs.md) for exact providers, ownership an
 ### Local add-on patches
 
 The Phoenix Battle.net menu checks explicitly configured Retail patches before
-launching Lutris. OPie and ElvUI_ToxiUI are included; the ToxiUI patch stops
+launching Lutris. OPie, ElvUI_ToxiUI and WorldQuestTracker are included; the ToxiUI patch stops
 its Damage Meter skin from raising an error on every refresh, falling back to
 class icons, until ToxiUI ships upstream fix `56d76867` (see
-[the adapter](patchers/toxiui-damage-meter.py)). Compatible updates are patched once and the
+[the adapter](patchers/toxiui-damage-meter.py)). The WorldQuestTracker patch starts its skyriding
+race minimap only for race quests ([adapter](patchers/worldquesttracker-race-minimap.py)).
+Compatible updates are patched once and the
 result stays in place until the add-on manager replaces it. If the check or patch
 fails, Phoenix raises a desktop notification and continues the launch. The
 preflight skips while WoW is already running. A direct Lutris launch bypasses

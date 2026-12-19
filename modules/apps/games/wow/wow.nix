@@ -87,6 +87,10 @@ let
         "${pkgs.python3}/bin/python3"
         "${./patchers/toxiui-damage-meter.py}"
       ];
+      WorldQuestTracker = [
+        "${pkgs.python3}/bin/python3"
+        "${./patchers/worldquesttracker-race-minimap.py}"
+      ];
     } // config.phoenix.wow.extraAddonPatchers))
   );
   battleNet = pkgs.writeShellApplication {
