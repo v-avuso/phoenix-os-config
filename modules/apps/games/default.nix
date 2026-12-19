@@ -4,7 +4,10 @@ let
   nmsFrameGenerationFix = import ./nms-frame-generation { inherit pkgs; };
 in
 {
-  imports = [ ./wow ];
+  imports = [
+    ./epic-games-launcher
+    ./wow
+  ];
   nixpkgs.config.allowUnfreePackages = [
     "steam"
     "steam-unwrapped"

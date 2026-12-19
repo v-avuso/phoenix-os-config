@@ -1,8 +1,9 @@
 # Epic Games Launcher
 
-Packages Epic's official Linux launcher (preview, AppImage build) for the
-Easy Anti-Cheat boot in [`hosts/metal/ssd4tb/eac.md`](../../../../hosts/metal/ssd4tb/eac.md),
-which imports this module.
+Packages Epic's official Linux launcher (preview, AppImage build). The games
+module always installs it, independent of the optional Easy Anti-Cheat boot in
+[`hosts/metal/ssd4tb/eac.md`](../../../../hosts/metal/ssd4tb/eac.md) that
+EAC games such as Fortnite need.
 
 - **Source:** the versioned build that the unversioned installer link on
   <https://launcher.epicgames.com/> redirects to, pinned by hash (Epic

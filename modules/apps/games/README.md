@@ -1,8 +1,7 @@
 # Gaming
 
 This module enables Steam, installs Lutris, and packages game-specific compatibility support.
-The [Epic Games Launcher](epic-games-launcher/README.md) is a separate module that only
-hosts with an Easy Anti-Cheat boot import.
+It also installs the [Epic Games Launcher](epic-games-launcher/README.md).
 It is imported by [`modules/apps`](../README.md).
 
 Lutris uses `pkgs.lutris-free`; its library and runner settings remain user-managed.

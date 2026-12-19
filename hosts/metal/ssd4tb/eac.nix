@@ -1,15 +1,23 @@
-# Easy Anti-Cheat v2 boot for Fortnite, next to the regular Lanzaboote boot.
-# nixos-eac builds a second system from this configuration with CachyOS's
-# signed kernel; `sudo eac-boot` boots it once. See eac.md for the procedure.
-{ inputs, ... }:
+# Optional Easy Anti-Cheat v2 boot for Fortnite, next to the regular
+# Lanzaboote boot. With the flag on, nixos-eac builds a second system from this
+# configuration with CachyOS's signed kernel; `sudo eac-boot` boots it once.
+# With it off, the system is unchanged. See eac.md for the procedure.
 {
-  imports = [
-    inputs.nixos-eac.nixosModules.default
-    ../../../modules/apps/games/epic-games-launcher
-  ];
+  config,
+  inputs,
+  lib,
+  ...
+}:
+{
+  # nixos-eac's own configuration is inert while eac.enable is false.
+  imports = [ inputs.nixos-eac.nixosModules.default ];
 
-  eac = {
-    enable = true;
+  options.phoenix.gaming.eac.enable = lib.mkEnableOption ''
+    the one-shot Easy Anti-Cheat boot (CachyOS's signed kernel) for Fortnite;
+    the regular boot stays the default'';
+
+  config.eac = {
+    inherit (config.phoenix.gaming.eac) enable;
     # The regular boot stays the default; the EAC boot is one-shot.
     default = false;
     # No firmware db writes from activation: the operator runs `sudo eac-setup`

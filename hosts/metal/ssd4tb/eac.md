@@ -10,10 +10,12 @@
 ## Design
 
 [`eac.nix`](eac.nix) imports [nixos-eac](https://github.com/jaxxen-dev/nixos-eac),
-pinned in `flake.nix` at a reviewed revision. Every build also builds a second
-system from this configuration, tagged `eac`, with CachyOS's signed
-`linux-cachyos-eac` kernel, its signed NVIDIA open modules, the matching NVIDIA
-userspace driver, lockdown (integrity), signed-module enforcement and nix-ld.
+pinned in `flake.nix` at a reviewed revision, behind
+`phoenix.gaming.eac.enable` (default `false`). With the flag off, the system is
+unchanged: no second system, no CachyOS files or boot entry. With it on, every
+build also builds a second system from this configuration, tagged `eac`, with
+CachyOS's signed `linux-cachyos-eac` kernel, its signed NVIDIA open modules, the matching
+NVIDIA userspace driver, lockdown (integrity), signed-module enforcement and nix-ld.
 `sudo eac-boot` copies that system to the ESP behind CachyOS's signed
 systemd-boot and boots it once; a plain reboot returns to the regular system.
 
@@ -26,7 +28,10 @@ systemd-boot and boots it once; a plain reboot returns to the regular system.
   The WCN7850 RX-buffer kernel backport is absent (CachyOS's kernel can't be
   patched). The NVIDIA driver follows nixos-eac's pin, not the regular 595.99.02.
 - **Launcher:** the [Epic Games Launcher](../../../modules/apps/games/epic-games-launcher/README.md)
-  is installed in both systems.
+  is always installed, independent of the flag. Its data and installed games
+  live in the home directory (app data under `~/.local/share/com.epicgames.eglv2`,
+  games in the folder chosen in its install dialog), so neither the flag nor a
+  generation rollback removes them.
 - **Rejected:** GeForce Now (operator preference); `eac.default` (every boot
   would run the less-verified EAC chain).
 
@@ -56,7 +61,8 @@ systemd-boot and boots it once; a plain reboot returns to the regular system.
    *Deny Execute* for every device type (or Secure Boot mode to the strictest
    setting); otherwise the board starts unverified files and EAC refuses the
    boot. Keep the IOMMU enabled (it is: ACPI IVRS present).
-3. Deploy this configuration (`phoenix-switch`).
+3. Set `phoenix.gaming.eac.enable = true;` in [`configuration.nix`](configuration.nix)
+   and deploy (`phoenix-switch`).
 4. `sudo eac-setup`: appends the CachyOS EAC CA to `db` (backups in
    `/var/lib/nixos-eac`) and creates the `NixOS EAC` firmware entry. Doing this
    before Secure Boot step 5 (TPM binding) avoids re-enrolling the TPM.
@@ -70,6 +76,8 @@ systemd-boot and boots it once; a plain reboot returns to the regular system.
 
 ## Removal
 
-Follow nixos-eac's README "Removing nixos-eac" (remove the CA from `db`,
-delete the firmware entry and ESP files), then remove `./eac.nix` from
+To stop building the EAC system, set the flag back to `false`; the launcher
+and games stay; a CA that `eac-setup` added stays in `db`. To remove it
+entirely, follow nixos-eac's README "Removing nixos-eac" (remove the CA from
+`db`, delete the firmware entry and ESP files), then remove `./eac.nix` from
 `configuration.nix` and the flake input.
