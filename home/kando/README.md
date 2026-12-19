@@ -20,8 +20,8 @@ Kando responsibilities, not a claim that another desktop is supported.
 
 F23 opens the Global menu; F24 selects an application-specific menu or its fallback.
 Hold and move 100 px to execute; release at center cancels. The Global menu contains
-Overview, Terminal, Next workspace, Blank screen, Close window, Audio, Previous
-workspace and Files. Firefox and ChatGPT menus provide Toggle sidebar
+Overview, Terminal, Next workspace, Blank screen, Close window, Focus blank (side
+monitors only, click to wake), Previous workspace and Files. Audio moved to Super+A. Firefox and ChatGPT menus provide Toggle sidebar
 (Ctrl+Shift+S); Kando matches app names/titles rather than browser URLs.
 
 Private JSON baselines reset at service start. Promote GUI experiments before

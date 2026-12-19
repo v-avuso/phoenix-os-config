@@ -200,6 +200,8 @@ let
       kb_variant = ${builtins.toJSON nixosConfig.services.xserver.xkb.variant},
       kb_options = ${builtins.toJSON nixosConfig.services.xserver.xkb.options},
     } })
+    -- Audio left the Kando Global menu for Focus blank (2026-12-19).
+    hl.bind("SUPER + A", hl.dsp.exec_cmd("${pkgs.pwvucontrol}/bin/pwvucontrol"))
     hl.layer_rule({
       name = "phoenix-blank",
       match = { namespace = "^phoenix-blank(-focus)?$" },

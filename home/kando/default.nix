@@ -89,7 +89,7 @@ let
         (command "Next workspace" "arrow_forward" 90 desktop.commands.nextWorkspace)
         (command "Blank screen" "bedtime" 135 phoenixBlankCommand)
         (command "Close window" "close" 180 desktop.commands.closeWindow)
-        (command "Audio" "volume_up" 225 "${pkgs.pwvucontrol}/bin/pwvucontrol")
+        (command "Focus blank" "contrast" 225 "${phoenixBlankCommand} focus")
         (command "Previous workspace" "arrow_back" 270
           desktop.commands.previousWorkspace
         )

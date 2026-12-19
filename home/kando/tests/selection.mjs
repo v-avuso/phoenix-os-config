@@ -73,7 +73,7 @@ for (const name of ['Firefox', 'ChatGPT']) {
 }
 assert.ok(global.root.children.find(i=>i.name==='Next workspace').data.command.includes('phoenix_workspace_step(1)'));
 assert.ok(global.root.children.find(i=>i.name==='Previous workspace').data.command.includes('phoenix_workspace_step(-1)'));
-for (const [name, angle] of [['Overview',0],['Blank screen',135],['Close window',180],['Audio',225],['Files',315]]) {
+for (const [name, angle] of [['Overview',0],['Blank screen',135],['Close window',180],['Focus blank',225],['Files',315]]) {
   assert.equal(global.root.children.find(i=>i.name===name).angle, angle);
 }
 assert.ok(global.root.children.find(i=>i.name==='Overview').data.command.includes('hl.plugin.hyprexpo.expo("on all")'));
