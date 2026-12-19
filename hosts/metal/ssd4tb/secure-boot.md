@@ -65,8 +65,3 @@ attack and is a possible follow-up.
 - **ESP full or corrupted:** see Lanzaboote's troubleshooting guide.
 - **Windows BitLocker** (if used) asks for its recovery key once after the key
   change.
-
-## Easy Anti-Cheat boot
-
-The optional Fortnite boot adds CachyOS's CA to `db`, which changes PCR 7.
-Run its `eac-setup` before step 5; see [eac.md](eac.md).

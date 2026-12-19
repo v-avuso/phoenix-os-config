@@ -5,10 +5,6 @@ let
   old = flake.nixosConfigurations.metal.config;
   new = flake.nixosConfigurations.metal-4tb.config;
   vm = flake.nixosConfigurations.vm.config;
-  eacHost = (flake.nixosConfigurations.metal-4tb.extendModules {
-    modules = [ { phoenix.gaming.eac.enable = lib.mkForce true; } ];
-  }).config;
-  eac = eacHost.system.build.eacSystem.config;
   held = (flake.nixosConfigurations.metal-4tb.extendModules {
     modules = [ { services.phoenixUpdates.enable = lib.mkForce false; } ];
   }).config;
@@ -44,16 +40,6 @@ assert new.boot.lanzaboote.enable && !new.boot.loader.systemd-boot.enable && !(o
 assert new.boot.lanzaboote.autoEnrollKeys.includeMicrosoftKeys && !new.boot.lanzaboote.autoEnrollKeys.autoReboot;
 assert new.boot.lanzaboote.settings.editor == false && new.boot.lanzaboote.settings.secure-boot-enroll == "force";
 assert builtins.all (d: d.crypttabExtraOpts == [ "tpm2-device=auto" ]) (builtins.attrValues new.boot.initrd.luks.devices);
-# EAC boot: off by default (no second system); when on, one-shot only, no
-# firmware writes from activation, regular boot unchanged.
-assert !new.eac.enable && !(new.system.build ? eacSystem) && !(old ? eac);
-assert eacHost.eac.enable && !eacHost.eac.default && !eacHost.eac.autoEnrollKeys.enable;
-assert eacHost.programs.coolercontrol.enable && eacHost.hardware.nvidia.package.version == "595.99.02";
-assert builtins.all (item: item.assertion) eacHost.assertions;
-assert lib.hasInfix "cachyos-eac" eac.boot.kernelPackages.kernel.modDirVersion;
-assert !eac.programs.coolercontrol.enable && !(eac.systemd.services ? phoenix-nct6687-sleep);
-assert eac.hardware.nvidia.open && eac.boot.kernelPatches == [ ];
-assert builtins.all (item: item.assertion) eac.assertions;
 assert builtins.all (item: item.assertion) new.assertions;
 assert builtins.all (item: item.assertion) held.assertions;
 { passed = true; }

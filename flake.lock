@@ -466,22 +466,6 @@
         "type": "github"
       }
     },
-    "nixos-eac": {
-      "locked": {
-        "lastModified": 1797634355,
-        "narHash": "sha256-zEE3tkQLWkSDOto6tHDlvpnBr0MSm2tSTAcnx9yRju8=",
-        "owner": "jaxxen-dev",
-        "repo": "nixos-eac",
-        "rev": "2f36e159505932e4e32416b12d16fe67c24f33fd",
-        "type": "github"
-      },
-      "original": {
-        "owner": "jaxxen-dev",
-        "repo": "nixos-eac",
-        "rev": "2f36e159505932e4e32416b12d16fe67c24f33fd",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1772773019,
@@ -744,7 +728,6 @@
         "lanzaboote": "lanzaboote",
         "nix-bwrapper": "nix-bwrapper",
         "nix-vscode-extensions": "nix-vscode-extensions",
-        "nixos-eac": "nixos-eac",
         "nixpkgs": "nixpkgs_5",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "plasma-manager": "plasma-manager",

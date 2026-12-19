@@ -14,8 +14,6 @@ restore sources. The repository is not their backup.
 - The 4 TB SSD boots through signed Lanzaboote UKIs. For Secure Boot, TPM2
   unlock and passphrase-fallback recovery, see
   [Secure Boot and TPM2 disk unlock](../hosts/metal/ssd4tb/secure-boot.md).
-- The optional [Easy Anti-Cheat boot](../hosts/metal/ssd4tb/eac.md) is one-shot:
-  a plain reboot returns to the regular boot. Deploy only from the regular boot.
 - An older system generation does not undo arbitrary application writes,
   firmware changes, or private-state loss. Restore damaged data from backups.
 

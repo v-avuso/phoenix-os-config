@@ -40,10 +40,6 @@ are the fallback when the safety lease expires. Configuration drift alone is
 not a watchdog failure and is never continuously overwritten while the system
 is running. CoolerControl remains the only userspace fan-speed writer.
 
-The one-shot [Easy Anti-Cheat boot](../hosts/metal/ssd4tb/eac.md) cannot load the
-unsigned NCT6687D module, so it omits this whole policy and the firmware curves
-and the GPU's own curve control the fans there.
-
 If a safety/liveness check fails, the watchdog stops renewing the lease,
 confirms the driver's firmware fallback, restarts `coolercontrold` through its
 supported `apply_on_boot` path, verifies fresh manual ownership and safe PWM,

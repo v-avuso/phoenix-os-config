@@ -23,11 +23,9 @@ let
 in
 {
   # Experimental backport; do not silently carry it onto a different driver.
-  # The EAC system (hosts/metal/ssd4tb/eac.nix) drops all kernel patches for
-  # CachyOS's signed kernel, so it carries no backport to reassess.
   assertions = [
     {
-      assertion = config.eac.isEacSystem or false || config.boot.kernelPackages.kernel.version == "7.3.7";
+      assertion = config.boot.kernelPackages.kernel.version == "7.3.7";
       message = "Reassess the WCN7850 RX-buffer backport before changing kernel 7.3.7.";
     }
   ];

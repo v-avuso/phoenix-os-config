@@ -83,10 +83,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Easy Anti-Cheat v2 boot (Fortnite) on CachyOS's signed kernel; reviewed
-    # at this revision. It has no inputs. Advance only after reviewing its diff.
-    nixos-eac.url = "github:jaxxen-dev/nixos-eac/2f36e159505932e4e32416b12d16fe67c24f33fd";
-
     timewall = {
       url = "github:bcyran/timewall/19897aee9fee4f4ebd5cbd37b0fc4e3271cb6480";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -114,9 +110,7 @@
       # Keep a stable attribute for version checks; the actual package recipe
       # and its companion/bubblewrap/ripgrep layout come from Nixpkgs.
       packages.${system}.codex-cli = inputs.nixpkgs-unstable.legacyPackages.${system}.codex;
-      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix {
-        host = metal-4tb;
-      };
+      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = metal-4tb; };
       nixosConfigurations = {
         inherit metal metal-4tb vm;
 
