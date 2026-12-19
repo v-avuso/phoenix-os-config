@@ -144,7 +144,9 @@ let
     _final: _prev:
     let
       # The 5.x recipes expect different dependency hashes and GUI assets.
-      compatPkgs = (builtins.getFlake "github:NixOS/nixpkgs/8c5f4a7eea85fbc561588082cbc4da65305f3cda").legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      compatPkgs =
+        (builtins.getFlake "github:NixOS/nixpkgs/8c5f4a7eea85fbc561588082cbc4da65305f3cda")
+        .legacyPackages.${pkgs.stdenv.hostPlatform.system};
       version = "4.3.1";
       src = compatPkgs.fetchFromGitLab {
         owner = "coolercontrol";
@@ -233,7 +235,11 @@ in
     '';
   };
 
-  config = {
+  # CachyOS's signed EAC kernel (hosts/metal/ssd4tb/eac.nix) loads only signed
+  # modules, so NCT6687D cannot load there. Leave the whole policy out of that
+  # system: the firmware curves (the documented fallback) and the GPU's own
+  # curve keep cooling, and no unit fails on the missing device or blocks sleep.
+  config = lib.mkIf (!(config.eac.isEacSystem or false)) {
     # The reconciler verifies the live device UID and fan labels before changing
     # the mutable CoolerControl config; coolercontrold applies settings on boot.
     nixpkgs.overlays = [ coolerControl431Overlay ];
