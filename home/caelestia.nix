@@ -126,25 +126,16 @@ let
   );
   caelestiaSettingsWriter = import ./mutable-json-settings/default.nix { inherit pkgs; };
   blank = pkgs.writeShellScriptBin "blank" ''
+    usage() {
+      echo "usage: blank [off|focus]" >&2
+      exit 2
+    }
+    [ "$#" -le 1 ] || usage
     case "''${1:-}" in
-      "")
-        if [ "$#" -ne 0 ]; then
-          echo "usage: blank [off]" >&2
-          exit 2
-        fi
-        exec ${caelestiaCli}/bin/caelestia shell blank activate
-        ;;
-      off)
-        if [ "$#" -ne 1 ]; then
-          echo "usage: blank [off]" >&2
-          exit 2
-        fi
-        exec ${caelestiaCli}/bin/caelestia shell blank restore
-        ;;
-      *)
-        echo "usage: blank [off]" >&2
-        exit 2
-        ;;
+      "") exec ${caelestiaCli}/bin/caelestia shell blank activate ;;
+      off) exec ${caelestiaCli}/bin/caelestia shell blank restore ;;
+      focus) exec ${caelestiaCli}/bin/caelestia shell blank focus ;;
+      *) usage ;;
     esac
   '';
   # NixOS owns GeoClue. Use the maintained KDE Polkit agent in Caelestia too:
@@ -211,7 +202,7 @@ let
     } })
     hl.layer_rule({
       name = "phoenix-blank",
-      match = { namespace = "^phoenix-blank$" },
+      match = { namespace = "^phoenix-blank(-focus)?$" },
       no_anim = true,
       order = -1000,
     })

@@ -14,14 +14,24 @@ Scope {
     // Covers stay mapped while fading out; `active` alone drives the fade.
     property bool mapped: false
     readonly property int fadeMs: 250
+    // Focus mode covers every output except the middle one and keeps it usable.
+    property bool focusMode: false
     // Wake sources. Only real input wakes by default: an idle monitor
     // resume also fires when an app inhibits idle or starts audio.
-    readonly property var wakeOn: ({
+    readonly property var wakeNormal: ({
             key: true,
             move: true,
             click: true,
             idleReturn: false
         })
+    // Typing and a cursor drifting over a side screen keep focus mode.
+    readonly property var wakeFocus: ({
+            key: false,
+            move: false,
+            click: true,
+            idleReturn: false
+        })
+    readonly property var wakeOn: focusMode ? wakeFocus : wakeNormal
 
     // Quickshell 0.3.1 signals lock start but not unlock, so a binding to
     // `locked` stays true forever after the first lock. Read it live instead.
@@ -34,10 +44,11 @@ Scope {
         }
     }
 
-    function activate(manual: bool): void {
+    function activate(manual: bool, focus: bool): void {
         if (root.active || root.sessionLock.locked)
             return;
 
+        root.focusMode = focus;
         root.manual = manual;
         if (manual)
             grace.start();
@@ -57,6 +68,15 @@ Scope {
     function restoreAutomatic(): void {
         if (root.wakeOn.idleReturn && !root.manual)
             root.restore();
+    }
+
+    // With three or more outputs, focus mode keeps the middle one by position.
+    function coveredScreens(): var {
+        const screens = Quickshell.screens;
+        if (!root.focusMode || screens.length < 3)
+            return screens;
+        const middle = [...screens].sort((a, b) => a.x - b.x)[Math.floor(screens.length / 2)];
+        return screens.filter(screen => screen !== middle);
     }
 
     function wake(source: string): void {
@@ -79,7 +99,11 @@ Scope {
         target: "blank"
 
         function activate(): void {
-            root.activate(true);
+            root.activate(true, false);
+        }
+
+        function focus(): void {
+            root.activate(true, true);
         }
 
         function restore(): void {
@@ -88,7 +112,7 @@ Scope {
     }
 
     Variants {
-        model: root.mapped ? Quickshell.screens : []
+        model: root.mapped ? root.coveredScreens() : []
 
         PanelWindow {
             required property ShellScreen modelData
@@ -102,9 +126,10 @@ Scope {
                 right: true
             }
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "phoenix-blank"
+            // The compositor hides the cursor only for the full blank's namespace.
+            WlrLayershell.namespace: root.focusMode ? "phoenix-blank-focus" : "phoenix-blank"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: root.focusMode ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
 
             Rectangle {
                 id: cover
@@ -127,7 +152,7 @@ Scope {
             MouseArea {
                 anchors.fill: parent
                 focus: true
-                cursorShape: Qt.BlankCursor
+                cursorShape: root.focusMode ? Qt.ArrowCursor : Qt.BlankCursor
                 hoverEnabled: true
                 acceptedButtons: Qt.AllButtons
 

@@ -6,7 +6,8 @@ do
     local covered = false
     for _, layer in ipairs(hl.get_layers({ namespace = namespace })) do
       -- Hyprland emits layer.closed before marking the surface unmapped.
-      if layer.mapped and layer.address ~= closingAddress then
+      -- Focus-mode covers ("phoenix-blank-focus") keep the cursor visible.
+      if layer.namespace == namespace and layer.mapped and layer.address ~= closingAddress then
         covered = true
         break
       end

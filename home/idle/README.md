@@ -10,7 +10,13 @@ the [test index](../../tests/README.md).
 mouse and keyboard input leave it black. The next movement, click, scroll, or
 keypress restores all outputs. `blank off` restores them during the grace period
 as well. Restoring fades back out before the overlays unmap. Both fades take
-`fadeMs` (250 ms) in `BlankScreen.qml`. Both use `caelestia shell blank ...`. The CLI adds the `ipc call` prefix.
+`fadeMs` (250 ms) in `BlankScreen.qml`. Both use `caelestia shell blank ...`.
+
+`blank focus` covers every output except the middle one by position (with three
+or more outputs) using the same fade. The middle output keeps keyboard focus and
+the cursor. Only a click on a covered output wakes it, after the same grace
+period. Its covers use the `phoenix-blank-focus` namespace, which shares the
+layer rule but not the compositor cursor hiding. The CLI adds the `ipc call` prefix.
 
 Automatic idle uses the same overlays and wakes the same way, without the grace
 period. Only real input wakes: `wakeOn` in `BlankScreen.qml` switches key, move

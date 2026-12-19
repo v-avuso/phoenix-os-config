@@ -27,10 +27,15 @@ end
 
 local first = { namespace = "phoenix-blank", mapped = true, address = "first" }
 local second = { namespace = "phoenix-blank", mapped = false, address = "second" }
+local focusCover = { namespace = "phoenix-blank-focus", mapped = true, address = "focus" }
 
 loadCursorPolicy()
 emit("layer.opened", { namespace = "unrelated" })
 assert(writes == 0, "unrelated layers must leave the cursor alone")
+
+layers = { focusCover }
+emit("layer.opened", focusCover)
+assert(not invisible and writes == 0, "focus-mode covers keep the cursor visible")
 
 layers = { first, second }
 emit("layer.opened", first)

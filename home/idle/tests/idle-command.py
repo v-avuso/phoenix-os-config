@@ -46,11 +46,11 @@ with tempfile.TemporaryDirectory(prefix="phoenix-blank-route-") as tmp:
     stub.chmod(0o755)
     command = root / "blank"
     script, replacements = re.subn(r"/nix/store/[^\s]+/bin/caelestia", str(stub), blank_command.read_text())
-    assert replacements == 2
+    assert replacements == 3
     command.write_text(script)
     command.chmod(0o755)
     log = root / "argv.json"
-    for args, expected in (([], ["shell", "blank", "activate"]), (["off"], ["shell", "blank", "restore"])):
+    for args, expected in (([], ["shell", "blank", "activate"]), (["off"], ["shell", "blank", "restore"]), (["focus"], ["shell", "blank", "focus"])):
         subprocess.run([str(command), *args], env={**os.environ, "BLANK_TEST_LOG": str(log)}, check=True)
         assert json.loads(log.read_text()) == expected
     print("blank: packaged activation/restoration use the Caelestia CLI IPC route once")
@@ -78,14 +78,14 @@ assert timeout["timeout"] == 300
 assert timeout["idleAction"] == "phoenix-blank"
 assert timeout["returnAction"] == "phoenix-restore"
 assert 'action === "phoenix-blank"' in qml and 'action === "phoenix-restore"' in qml
-assert "blankScreen.activate(false)" in qml and "blankScreen.restoreAutomatic()" in qml
-assert 'target: "blank"' in overlay and "root.activate(true)" in overlay
-assert "model: root.mapped ? Quickshell.screens : []" in overlay
+assert "blankScreen.activate(false, false)" in qml and "blankScreen.restoreAutomatic()" in qml
+assert 'target: "blank"' in overlay and "root.activate(true, false)" in overlay and "root.activate(true, true)" in overlay
+assert "model: root.mapped ? root.coveredScreens() : []" in overlay
 assert "readonly property int fadeMs: 250" in overlay and "duration: root.fadeMs" in overlay
 assert "id: unmap\n        interval: root.fadeMs" in overlay
 assert "Component.onCompleted: shown = Qt.binding(() => root.active)" in overlay
 assert "required property WlSessionLock sessionLock" in overlay and "required property bool locked" not in overlay
-assert "root.sessionLock.locked" in block_after(overlay, "function activate(manual: bool)")
+assert "root.sessionLock.locked" in block_after(overlay, "function activate(manual: bool, focus: bool)")
 assert "sessionLock: root.lock.lock" in qml
 assert "WlrLayershell.layer: WlrLayer.Overlay" in overlay
 assert 'color: "black"' in overlay
@@ -96,11 +96,17 @@ assert "onTriggered:" not in block_after(overlay, "Timer")
 for binding in ('root.wake("move")', 'onPressed: root.wake("click")', 'root.wake("key")', "event.isAutoRepeat",
                 "onEntered: last = Qt.point(mouseX, mouseY)", ">= 2;"):
     assert binding in overlay
+assert "readonly property var wakeOn: focusMode ? wakeFocus : wakeNormal" in overlay
+focus_wake = block_after(overlay, "readonly property var wakeFocus")
+assert "key: false" in focus_wake and "move: false" in focus_wake and "click: true" in focus_wake
+assert 'root.focusMode ? "phoenix-blank-focus" : "phoenix-blank"' in overlay
+assert "root.focusMode ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive" in overlay
 
 functions = {
     name: block_after(overlay, signature)
     for name, signature in {
-        "activate": "function activate(manual: bool)",
+        "activate": "function activate(manual: bool, focus: bool)",
+        "coveredScreens": "function coveredScreens()",
         "restore": "function restore()",
         "restoreAutomatic": "function restoreAutomatic()",
         "wake": "function wake(source: string)",
@@ -111,6 +117,7 @@ const assert = require('node:assert/strict');
 const bodies = {json.dumps(functions)};
 const root = {{ active: false, manual: false, mapped: false, sessionLock: {{ locked: false }},
   wakeOn: {{ key: true, move: true, click: true, idleReturn: false }} }};
+const Quickshell = {{ screens: [{{ x: 2400 }}, {{ x: 0 }}, {{ x: 4800 }}] }};
 const unmap = {{ running: false, stop() {{ this.running = false; }}, restart() {{ this.running = true; }} }};
 const grace = {{
   running: false, starts: 0,
@@ -118,7 +125,7 @@ const grace = {{
   stop() {{ this.running = false; }},
 }};
 for (const [name, body] of Object.entries(bodies))
-  root[name] = new Function('root', 'grace', 'unmap', name === 'wake' ? 'source' : 'manual', body).bind(null, root, grace, unmap);
+  root[name] = new Function('root', 'grace', 'unmap', 'Quickshell', ...(name === 'wake' ? ['source'] : ['manual', 'focus']), body).bind(null, root, grace, unmap, Quickshell);
 
 root.activate(true);
 assert.equal(root.active, true, 'manual activation blanks immediately');
@@ -170,6 +177,17 @@ assert.equal(unmap.running, false, 'reactivation during the fade keeps the cover
 root.restore(); unmap.running = false; root.mapped = false;
 root.restore();
 assert.equal(unmap.running, false, 'restore without covers schedules nothing');
+
+root.activate(true, true);
+assert.equal(root.focusMode, true, 'focus activation selects focus mode');
+assert.deepEqual(root.coveredScreens().map(s => s.x), [0, 4800], 'focus mode keeps the middle output by position');
+root.restore();
+root.activate(true, false);
+assert.equal(root.focusMode, false, 'a normal blank clears focus mode');
+assert.equal(root.coveredScreens().length, 3, 'a normal blank covers every output');
+root.restore(); root.focusMode = true;
+Quickshell.screens = [{{ x: 0 }}, {{ x: 2400 }}];
+assert.equal(root.coveredScreens().length, 2, 'focus mode with fewer than three outputs covers all');
 """
 subprocess.run(["node", "-e", node_test], check=True)
 print("idle overlay, grace and restore fixtures passed")

@@ -18,7 +18,7 @@
          else if (action === "unlock")
              lock.lock.locked = false;
 +        else if (action === "phoenix-blank")
-+            blankScreen.activate(false);
++            blankScreen.activate(false, false);
 +        else if (action === "phoenix-restore")
 +            blankScreen.restoreAutomatic();
          else if (typeof action === "string")
