@@ -1,7 +1,26 @@
-# Epic's official Linux launcher (preview). Installed regardless of the
-# optional Easy Anti-Cheat boot, so installed games stay usable.
-{ pkgs, ... }:
+# Epic's official Linux launcher (preview), from nixpkgs-unstable: the
+# maintained recipe follows launcher releases faster than nixos-26.11.
+# Return to `pkgs.epic-games-launcher` if stable keeps up.
 {
-  nixpkgs.config.allowUnfreePackages = [ "epic-games-launcher" ];
-  environment.systemPackages = [ (pkgs.callPackage ./package.nix { }) ];
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  launcher =
+    (import inputs.nixpkgs-unstable {
+      system = pkgs.stdenv.hostPlatform.system;
+      config.allowUnfreePredicate =
+        package:
+        builtins.elem (lib.getName package) [
+          "epic-games-launcher"
+          "epic-games-launcher-unwrapped"
+          "steam"
+          "steam-unwrapped"
+        ];
+    }).epic-games-launcher;
+in
+{
+  environment.systemPackages = [ launcher ];
 }
