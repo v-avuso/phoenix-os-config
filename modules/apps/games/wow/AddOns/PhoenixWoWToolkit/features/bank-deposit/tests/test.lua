@@ -39,7 +39,7 @@ local frames, events, moves, cursor, combat, modifier = {}, {}, {}, false, false
 local function itemButton(bag, slot)
     local b = {scripts = {}, BagID = bag}
     function b:IsForbidden() return false end
-    function b:IsObjectType(t) return t == 'ItemButton' end
+    function b:IsObjectType(t) return t == 'ItemButton' or t == 'Button' end
     function b:GetBagID() return bag end
     function b:GetID() return slot end
     function b:HookScript(name, fn) self.scripts[name] = fn end
