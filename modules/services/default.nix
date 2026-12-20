@@ -2,6 +2,7 @@
   imports = [
     ./backup
     ./dji-hibernate-wakeup.nix
+    ./monitor-usb-recovery
     ./yubikey-resume-probe.nix
     ./music.nix
     ./nix-gc.nix
