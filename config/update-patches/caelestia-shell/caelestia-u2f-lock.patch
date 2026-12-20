@@ -1,20 +1,20 @@
 --- a/modules/lock/Pam.qml
 +++ b/modules/lock/Pam.qml
-@@ -23,8 +23,10 @@
+@@ -23,8 +23,10 @@ Scope {
      readonly property alias passwd: passwd
      readonly property alias fprint: fprint
      readonly property alias howdy: howdy
 +    readonly property alias u2f: u2f
-
+ 
      property string lockMessage
 +    property bool u2fFailureVisible
      property int state
      property string buffer
-
-@@ -67,8 +69,16 @@
+ 
+@@ -67,8 +69,16 @@ Scope {
              fprint.abort();
      }
-
+ 
 +    function restartU2f(): void {
 +        u2f.reset();
 +        if (u2f.canAttempt)
@@ -29,10 +29,10 @@
              if (obj.state !== Pam.MaxTries)
                  obj.state = Pam.None;
      }
-@@ -122,6 +132,13 @@
+@@ -122,6 +132,21 @@ Scope {
          }
      }
-
+ 
 +    Timer {
 +        id: u2fFailureReset
 +
@@ -40,13 +40,21 @@
 +        onTriggered: root.u2fFailureVisible = false
 +    }
 +
++    Timer {
++        id: u2fResumeRestart
++
++        // Let the aborted PAM subprocess exit before starting a new one.
++        interval: 200
++        onTriggered: root.restartU2f()
++    }
++
      ManualPamContext {
          id: fprint
-
-@@ -142,6 +159,23 @@
+ 
+@@ -142,10 +167,33 @@ Scope {
          maxTries: GlobalConfig.lock.maxHowdyTries
      }
-
+ 
 +    ManualPamContext {
 +        id: u2f
 +
@@ -67,7 +75,17 @@
      Connections {
          function onResumed(): void {
              if (howdy.canAttempt && !howdy.active && GlobalConfig.lock.triggerHowdyOnWake)
-@@ -156,8 +190,11 @@
+                 howdy.start();
++            // A security-key request from before sleep stays stuck for ~17 s
++            // after resume; replace it so the key answers right away.
++            if (u2f.active) {
++                u2f.abort();
++                u2fResumeRestart.restart();
++            }
+         }
+ 
+         target: SessionManager
+@@ -156,8 +204,11 @@ Scope {
              if (root.lock.secure) {
                  fprint.checkAvailable();
                  howdy.checkAvailable();
@@ -79,7 +97,7 @@
                  root.buffer = "";
                  root.state = Pam.None;
                  root.lockMessage = "";
-@@ -167,6 +204,8 @@
+@@ -167,6 +218,8 @@ Scope {
          function onUnlock(): void {
              fprint.abort();
              howdy.abort();
@@ -87,28 +105,28 @@
 +            root.u2fFailureVisible = false;
              passwd.abort();
          }
-
+ 
 --- a/modules/lock/center/StateMessage.qml
 +++ b/modules/lock/center/StateMessage.qml
-@@ -20,6 +20,8 @@
+@@ -20,6 +20,8 @@ Item {
              return Tr.tr("FACE ERROR: %1").arg(pam.howdy.message);
          if (pam.state === Pam.Error)
              return Tr.tr("PW ERROR: %1").arg(pam.passwd.message);
 +        if (pam.u2fFailureVisible)
 +            return Tr.tr("Security key verification failed. Try again.");
-
+ 
          // Fprint/howdy fail
          if (pam.state !== Pam.MaxTries) {
-@@ -90,6 +92,9 @@
+@@ -90,6 +92,9 @@ Item {
          if (Hypr.numLock)
              return Tr.tr("Num lock is ON.");
-
+ 
 +        if (pam.u2f.active)
 +            return Tr.tr("Touch your security key or enter password.");
 +
          return "";
      }
-
+ 
 --- /dev/null
 +++ b/assets/pam.d/u2f
 @@ -0,0 +1,3 @@

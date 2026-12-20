@@ -60,8 +60,11 @@ no-signal logins and requires a successful cold login on all three displays.
   [The shell override](../../home/caelestia.nix) binds the PAM module.
   Provenance is `c87e7dd`. Remove when the supported lock setup offers
   equivalent security-key unlock and allows a password after an absent or
-  rejected key. Exercise key success, retry, failure feedback and password
-  recovery with the physical device. See the [PAM guide](../../docs/YUBIKEY_PAM.md).
+  rejected key. It also replaces a security-key request left over from before
+  sleep on resume: that request stayed stuck ~17 s after wake (2026-12-18/19
+  journals), delaying the key on the lock screen. Exercise key success, retry,
+  failure feedback, password recovery and touch right after resume with the
+  physical device. See the [PAM guide](../../docs/YUBIKEY_PAM.md).
 
 ### Quickshell
 
