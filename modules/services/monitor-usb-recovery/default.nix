@@ -17,68 +17,69 @@ let
     builtins.replaceStrings
       [ "@RECOVER_PATH@" "@CONTROLLER@" "@HUB_ID@" ]
       [
-        (lib.makeBinPath [ pkgs.coreutils ])
+        (lib.makeBinPath [ pkgs.coreutils pkgs.util-linux ])
         controller
         "${hubVendor}:${hubProduct}"
       ]
       (builtins.readFile ./recover.sh)
   );
+  hardening = {
+    PrivateNetwork = true;
+    ProtectHome = true;
+    NoNewPrivileges = true;
+  };
+  # One check unit per trigger; the script serializes them with a lock.
+  mkCheck = description: extra: lib.recursiveUpdate {
+    inherit description;
+    unitConfig = {
+      StartLimitIntervalSec = 600;
+      StartLimitBurst = 5;
+    };
+    serviceConfig = hardening // { Type = "oneshot"; };
+  } extra;
 in
 {
-  systemd.services."phoenix-monitor-usb-recover@" = {
-    # Manual entry point: `systemctl start phoenix-monitor-usb-recover@auto`
-    # (reset only if the hub is missing) or `@force` (reset regardless).
-    description = "Reset the monitor USB hub controller (%i)";
-    unitConfig = {
-      StartLimitIntervalSec = 600;
-      StartLimitBurst = 3;
+  systemd.services = {
+    # Manual: `systemctl start phoenix-monitor-usb-recover@force` resets even
+    # while the hub is present (live test of the reset path).
+    "phoenix-monitor-usb-recover@" = mkCheck "Reset the monitor USB hub controller (%i)" {
+      serviceConfig.ExecStart = "${recover} %i";
     };
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${recover} %i";
-      PrivateNetwork = true;
-      ProtectHome = true;
-      NoNewPrivileges = true;
-    };
-  };
 
-  # Removal: wait 20 s, then reset only if the hub is still missing.
-  systemd.services.phoenix-monitor-usb-recover-removed = {
-    description = "Recover the monitor USB hub after it disappears";
-    unitConfig = {
-      StartLimitIntervalSec = 600;
-      StartLimitBurst = 3;
+    # Removal: reset at once unless the hub returns within 3 s (its own
+    # re-enumeration takes ~3 s).
+    phoenix-monitor-usb-recover-removed = mkCheck "Recover the monitor USB hub after it disappears" {
+      serviceConfig.ExecStart = "${recover} check 3";
     };
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStartPre = "${pkgs.coreutils}/bin/sleep 20";
-      ExecStart = "${recover} auto";
-      PrivateNetwork = true;
-      ProtectHome = true;
-      NoNewPrivileges = true;
-    };
-  };
 
-  # Resume: the hub stayed absent across two S3 resumes on 2026-12-20, so
-  # resume alone does not reset it.
-  systemd.services.phoenix-monitor-usb-recover-resume = {
-    description = "Recover the monitor USB hub after resume";
-    wantedBy = sleepTargets;
-    after = sleepTargets;
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStartPre = "${pkgs.coreutils}/bin/sleep 10";
-      ExecStart = "${recover} auto";
-      PrivateNetwork = true;
-      ProtectHome = true;
-      NoNewPrivileges = true;
+    # Last-resort daytime retry, 30 s after a removal, only if still absent.
+    phoenix-monitor-usb-recover-fallback = mkCheck "Retry monitor USB hub recovery" {
+      serviceConfig = {
+        ExecStartPre = "${pkgs.coreutils}/bin/sleep 30";
+        ExecStart = "${recover} check 0";
+      };
+    };
+
+    # Resume: the hub normally survives S3 without re-enumerating; reset if
+    # it has not appeared 3 s after wake. Resume alone never resets it.
+    phoenix-monitor-usb-recover-resume = mkCheck "Check the monitor USB hub after resume" {
+      wantedBy = sleepTargets;
+      after = sleepTargets;
+      serviceConfig.ExecStart = "${recover} check 3";
+    };
+
+    # Boot: allow 10 s for first enumeration, then reset if missing.
+    phoenix-monitor-usb-recover-boot = mkCheck "Check the monitor USB hub at boot" {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-udev-trigger.service" ];
+      serviceConfig.ExecStart = "${recover} check 10";
     };
   };
 
   services.udev.extraRules = ''
     # Keep both sides of the LG ULTRAGEAR+ hub out of runtime autosuspend.
     ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="${hubVendor}", ATTR{idProduct}=="${hubProduct}|${superSpeedHubProduct}", TEST=="power/control", ATTR{power/control}="on"
-    # Start delayed recovery when the hub vanishes from its controller.
-    ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="${lib.removePrefix "0" hubVendor}/${hubProduct}/*", DEVPATH=="*/${controller}/*", RUN+="${pkgs.systemd}/bin/systemctl --no-block start phoenix-monitor-usb-recover-removed.service"
+    # Recover at once when the hub vanishes from its controller, with a delayed retry.
+    ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="${lib.removePrefix "0" hubVendor}/${hubProduct}/*", DEVPATH=="*/${controller}/*", RUN+="${pkgs.systemd}/bin/systemctl --no-block start phoenix-monitor-usb-recover-removed.service phoenix-monitor-usb-recover-fallback.service"
   '';
 }
