@@ -32,3 +32,39 @@ Save file** in the reading bar and play the saved file.
 
 Keep Firefox's **Work Offline** mode off for this check. It can block Aloud's
 packaged model manifest even when the voice model is already on disk.
+
+## Add-on trust
+
+Firefox runs as **Developer Edition** (`phoenix.firefox.edition`), which honors
+the unsigned-add-on setting, so [own add-ons](own-addons/README.md) load
+without Mozilla signing. Mozilla signing never stopped a planted add-on:
+anyone can sign one with a free account, and Home Manager's
+`extensions.autoDisableScopes = 0` enables whatever lands in a profile. These
+root-owned layers replace it:
+
+- **Allowlist policy:** `ExtensionSettings."*"` is blocked; only add-on IDs
+  in the profile extension packages are allowed.
+- **[`addon-integrity.js`](addon-integrity.js)** (autoconfig, runs before the
+  add-on manager): each allowlisted add-on in a profile must resolve to its
+  Nix store XPI. Other files under that ID and staged installs move to
+  `<profile>/phoenix-addon-quarantine`, and the path cache is dropped so
+  Firefox rescans. Only after a clean check is
+  `xpinstall.signatures.required` locked off; on error signatures stay
+  required. It also locks add-on updates (Nix pins versions), extension
+  scopes and remote debugging off.
+- **Deployment:** changing an add-on means a commit and an authorized Phoenix
+  deployment with its security review.
+
+Malware running as the user can still bypass any browser setting, for example
+by starting its own browser on the profile or reading cookies. These layers stop
+planted and swapped add-ons; they are not a sandbox.
+
+Developer Edition is a beta. Its default profile is named
+`dev-edition-default` (the `hardened` directory), and a `firefox` launcher
+keeps scripts and saved sessions working. To return to release, set
+`phoenix.firefox.edition = "release"`; release then opens the newer profiles
+with `MOZ_ALLOW_DOWNGRADE` and skips own add-ons. Holds and sources in
+`config/updates.json` apply to the selected edition, but a hold's
+`resumeAtVersion` compares release versions.
+
+Test: `home/firefox/tests/addon-trust.sh` (needs `zip` and `unzip`).

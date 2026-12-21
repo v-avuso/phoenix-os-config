@@ -1,0 +1,1 @@
+browser.runtime.getPlatformInfo().then(() => {});

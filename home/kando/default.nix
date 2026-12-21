@@ -99,7 +99,7 @@ let
         copy
         paste
       ])
-      (menu "Firefox" "contextual-menu" { appName = "/^firefox$/i"; } [
+      (menu "Firefox" "contextual-menu" { appName = "/^(firefox|firefox-devedition)$/i"; } [
         fullscreen
         (hotkey "New tab" "add" 45 "ControlLeft+KeyT")
         (hotkey "Forward" "arrow_forward" 90 "AltLeft+ArrowRight")

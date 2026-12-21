@@ -1,0 +1,7 @@
+{
+  "manifest_version": 2,
+  "name": "Phoenix fixture add-on",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "phoenix-fixture@phoenix.invalid" } },
+  "background": { "scripts": ["background.js"] }
+}

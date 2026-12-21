@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   inputs,
@@ -7,6 +8,12 @@
 
 let
   addons = inputs.firefox-addons.packages.${pkgs.stdenv.hostPlatform.system};
+  edition = config.phoenix.firefox.edition;
+
+  # Own add-ons: unsigned WebExtensions from this repository. They load only on
+  # an edition that honors xpinstall.signatures.required (not release).
+  buildOwnAddon = pkgs.callPackage ./own-addons/build.nix { };
+  ownAddons = map buildOwnAddon config.phoenix.firefox.ownAddons;
 
   # Aloud is absent from the locked Firefox add-on set.
   aloud = inputs.firefox-addons.lib.${pkgs.stdenv.hostPlatform.system}.buildFirefoxXpiAddon {
@@ -82,13 +89,27 @@ let
     remove-youtube-s-suggestions
     unpaywall
     consent-o-matic
-  ];
+  ]
+  ++ ownAddons;
 
   compatExtensions = hardenedExtensions;
 
   aloudWebGpuSettings = {
     "dom.webgpu.enabled" = lib.mkForce true;
     "dom.webgpu.workers.enabled" = lib.mkForce true;
+  };
+
+  # Every profile extension, as add-on ID -> its Nix store XPI. The policy below
+  # blocks all other IDs and addon-integrity.js rejects other files under these
+  # IDs. See README.md#add-on-trust.
+  allowedAddons = lib.listToAttrs (
+    map (package: lib.nameValuePair package.addonId
+      "${package}/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/${package.addonId}.xpi")
+      (lib.unique (hardenedExtensions ++ compatExtensions))
+  );
+
+  addonIntegrity = pkgs.replaceVars ./addon-integrity.js {
+    expected = builtins.toJSON allowedAddons;
   };
 
   # Keep site-specific styles in separate files, then combine them for Firefox.
@@ -191,13 +212,13 @@ let
     {
       id,
       name,
+      path ? name,
       isDefault ? false,
       extensions ? hardenedExtensions,
       settings ? { },
     }:
     {
-      inherit id isDefault name;
-      path = name;
+      inherit id isDefault name path;
       search = searchDefaults;
 
       arkenfox = {
@@ -254,6 +275,33 @@ let
 
 in
 {
+  options.phoenix.firefox.edition = lib.mkOption {
+    type = lib.types.enum [ "release" "devedition" ];
+    default = "devedition";
+    description = ''
+      Firefox build. Developer Edition honors the locked unsigned-add-on
+      setting, so own add-ons load; release Firefox requires Mozilla signatures
+      and skips them. Both are prebuilt in nixpkgs and use the same profiles.
+    '';
+  };
+
+  options.phoenix.firefox.appId = lib.mkOption {
+    type = lib.types.str;
+    readOnly = true;
+    default = if edition == "devedition" then "firefox-devedition" else "firefox";
+    description = "Desktop file name and Wayland app ID of the selected edition.";
+  };
+
+  options.phoenix.firefox.ownAddons = lib.mkOption {
+    type = lib.types.listOf lib.types.path;
+    default = [ ];
+    description = ''
+      WebExtension source directories (each with manifest.json and a
+      browser_specific_settings.gecko.id) installed in the hardened and compat
+      profiles. See own-addons/README.md.
+    '';
+  };
+
   options.phoenix.firefox.autoConfigFiles = lib.mkOption {
     type = lib.types.listOf lib.types.path;
     default = [ ];
@@ -263,6 +311,15 @@ in
       selection in modules/services/updates applies them to the wrapper.
     '';
   };
+
+  config.phoenix.firefox.autoConfigFiles = [ addonIntegrity ];
+
+  # Keep `firefox` working for scripts and saved sessions on Developer Edition.
+  config.home.packages = lib.optional (edition == "devedition") (
+    pkgs.writeShellScriptBin "firefox" ''
+      exec ${lib.getExe config.programs.firefox.finalPackage} "$@"
+    ''
+  );
 
   config.programs.firefox = {
     enable = true;
@@ -317,15 +374,22 @@ in
       # Retain the existing cookie permission allowlist independently of shutdown clearing.
       Cookies.Allow = trustedOrigins;
 
-      ExtensionSettings = {
-        "aloud@souj.dev".default_area = "menupanel";
-        "keepassxc-browser@keepassxc.org".default_area = "navbar";
-        "uBlock0@raymondhill.net".default_area = "navbar";
-        "addon@darkreader.org".default_area = "menupanel";
-        "sponsorBlocker@ajay.app".default_area = "menupanel";
-        "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}".default_area = "menupanel";
-        "{f209234a-76f0-4735-9920-eb62507a54cd}".default_area = "menupanel";
-        "gdpr@cavi.au.dk".default_area = "menupanel";
+      # Root-owned allowlist: every add-on not declared here is blocked and
+      # removed, whatever its signature.
+      ExtensionSettings = lib.mapAttrs (_: _: { installation_mode = "allowed"; }) allowedAddons // {
+        "*" = {
+          installation_mode = "blocked";
+          blocked_install_message = "Phoenix installs add-ons declaratively.";
+        };
+      } // lib.mapAttrs (_: area: { installation_mode = "allowed"; default_area = area; }) {
+        "aloud@souj.dev" = "menupanel";
+        "keepassxc-browser@keepassxc.org" = "navbar";
+        "uBlock0@raymondhill.net" = "navbar";
+        "addon@darkreader.org" = "menupanel";
+        "sponsorBlocker@ajay.app" = "menupanel";
+        "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}" = "menupanel";
+        "{f209234a-76f0-4735-9920-eb62507a54cd}" = "menupanel";
+        "gdpr@cavi.au.dk" = "menupanel";
       };
 
       # uBO reads this managed setting on startup and imports it as a backup-shaped config.
@@ -343,7 +407,9 @@ in
     profiles = {
       hardened = mkArkenfoxProfile {
         id = 0;
-        name = "hardened";
+        # Developer Edition opens the profile with this name, or creates one.
+        name = if edition == "devedition" then "dev-edition-default" else "hardened";
+        path = "hardened";
         isDefault = true;
         settings =
           sessionRestoreSettings

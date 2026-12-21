@@ -11,20 +11,24 @@ let
     inherit system;
     config = lib.filterAttrs (name: value: name != "rewriteURL" || value != null) pkgs.config;
   };
+  # The firefox hold/source keys cover the edition selected in the user's
+  # Firefox module; a hold's resumeAtVersion still compares release versions.
+  firefoxEdition = config.home-manager.users.${user.name}.phoenix.firefox.edition;
+  firefoxAttr = if firefoxEdition == "devedition" then "firefox-devedition" else "firefox";
   firefoxHold = policy.holds.firefox or null;
   heldFirefox = if firefoxHold == null then null else
     (import (builtins.getFlake "github:NixOS/nixpkgs/${firefoxHold.pin}") {
       inherit system;
       config = lib.filterAttrs (name: value: name != "rewriteURL" || value != null) pkgs.config;
-    }).firefox;
+    }).${firefoxAttr};
   fixes = policy.patches or {};
   applyFix = name: package: if !(builtins.hasAttr name fixes) then package else
     package.overrideAttrs (old: { patches = (old.patches or []) ++
       map (path: ../../../. + "/${path}") fixes.${name}.patchFiles; });
   ordinaryFixes = lib.filterAttrs (name: _: !(builtins.elem name [ "firefox" "codex-cli" "codex-desktop" ])) fixes;
   firefoxBase = if firefoxHold != null then heldFirefox else
-    if policy.packageSources.firefox == "nixpkgs" then pkgs.firefox
-    else inputs.nixpkgs-unstable.legacyPackages.${system}.firefox;
+    if policy.packageSources.firefox == "nixpkgs" then pkgs.${firefoxAttr}
+    else inputs.nixpkgs-unstable.legacyPackages.${system}.${firefoxAttr};
 
   runnerConfig = pkgs.writeText "phoenix-updates-runner.json" (builtins.toJSON {
     authorizationLibrary = toString config.system.build.phoenixAuthorizationLibrary;
@@ -114,6 +118,9 @@ in
           # Interpolate so each fragment is copied into the store; the wrapper
           # only stringifies paths.
           ++ map (file: "${file}") config.home-manager.users.${user.name}.phoenix.firefox.autoConfigFiles;
+        # Release may open profiles last used by the newer Developer Edition,
+        # which keeps switching editions a one-line change.
+        allowDowngrade = firefoxEdition == "release";
       })
     );
 

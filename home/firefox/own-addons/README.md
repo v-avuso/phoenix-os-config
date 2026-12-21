@@ -1,0 +1,31 @@
+# Own Firefox add-ons
+
+## Intentions
+
+Small private WebExtensions written in this repository instead of third-party
+add-ons, deployed like any other Phoenix change. See
+[add-on trust](../README.md#add-on-trust) for why they load unsigned.
+
+## Add one
+
+1. Create `home/firefox/own-addons/<name>/` with a `manifest.json` that sets
+   `browser_specific_settings.gecko.id` (for example `<name>@phoenix.local`)
+   and `version`.
+2. Add the directory to `phoenix.firefox.ownAddons` in
+   [`../default.nix`](../default.nix). [`build.nix`](build.nix) packages it
+   deterministically; the hardened and compat profiles install it and the
+   allowlist and integrity check include it.
+3. Deploy through the normal authorized flow.
+
+## Develop
+
+Iterate without deploying in a throwaway profile, using the Developer Edition
+binary without Phoenix policies:
+
+```bash
+nix run nixpkgs#web-ext -- run --source-dir home/firefox/own-addons/<name> \
+  --firefox "$(nix build --no-link --print-out-paths nixpkgs#firefox-devedition-unwrapped)/bin/firefox-devedition"
+```
+
+The deployed browser locks remote debugging, so `web-ext run` cannot attach
+to it.

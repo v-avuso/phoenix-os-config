@@ -45,6 +45,7 @@ nix build --impure --expr 'import ./commands/emoji-color { pkgs = (builtins.getF
 nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
 nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
 nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link
+nix shell nixpkgs#zip nixpkgs#unzip -c home/firefox/tests/addon-trust.sh
 nix build --impure --file home/kando/tests/packaging.nix --no-link
 nix build --impure --file modules/input/keyd/tests/symbols.nix --no-link
 python3 -B modules/input/mouse-side-button-debounce/test.py
@@ -91,6 +92,9 @@ python3 -B modules/development/ai/agent/tests/reservation-deployment.py
   configured idle actions, and manual wake transitions. It exercises immediate
   activation, ignored input during grace, duplicate calls, and explicit restore.
   Physical monitor frames, cursor visibility, and input focus need desktop testing.
+- **Firefox add-on trust:** runs headless Developer Edition with the allowlist
+  and integrity check: a declared unsigned add-on loads; planted, swapped and
+  staged ones do not; a failed check keeps signatures required.
 - **Session fixture:** builds patched hypr-persist with upstream and identity
   tests, exact containment-launch override tests and guards that keep window
   closing behind the splash allowlist. It checks that the Firefox identity regex

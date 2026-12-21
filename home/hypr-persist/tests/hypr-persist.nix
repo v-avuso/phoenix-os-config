@@ -45,7 +45,8 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
       'codex-desktop-sandboxed': '/run/current-system/sw/bin/codex-desktop-sandboxed',
   }
   assert settings['rules']['splash_supersede'] == ['discord']
-  assert set(settings['rules']['identity']) == {'firefox'}
+  assert set(settings['rules']['identity']) == {'firefox', 'firefox-devedition'}
+  assert settings['rules']['identity']['firefox-devedition'] == settings['rules']['identity']['firefox']
   # The Rust regex must match what window-identity.js writes: U+2063, the ID
   # in binary as U+200B/U+200C, U+2063. Python spells \x{HHHH} as \uHHHH.
   identity = re.compile(re.sub(r'\\x\{([0-9a-f]{4})\}', r'\\u\1', settings['rules']['identity']['firefox']))
@@ -55,7 +56,7 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
       assert identity.match(token + 'Inbox — Mozilla Firefox')[0] == token, window_id
   assert not identity.match('Inbox — Mozilla Firefox')
   exclusions = [re.compile(x) for x in settings['rules']['exclude']]
-  for app in ('codex-desktop', 'codex-desktop-sandboxed', 'firefox', 'org.mozilla.firefox'):
+  for app in ('codex-desktop', 'codex-desktop-sandboxed', 'firefox', 'firefox-devedition', 'org.mozilla.firefox'):
       assert not any(x.search(app) for x in exclusions), app
   for helper in ('hyprpicker', 'quickshell', 'xdg-desktop-portal-gtk', 'org.kde.polkit-kde-authentication-agent-1'):
       assert any(x.search(helper) for x in exclusions), helper
