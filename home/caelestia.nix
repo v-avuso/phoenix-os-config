@@ -96,6 +96,28 @@ let
       perMonitor = true;
       showUnoccupied = true;
     };
+    # Upstream's default list with audio enabled; its popout switches devices and
+    # volume. "battery" stays: without one it is the power-profile switch, and
+    # amd_pstate applies those profiles on this desktop CPU.
+    bar.statusIcons =
+      map
+        (id: {
+          inherit id;
+          enabled =
+            !(builtins.elem id [
+              "microphone"
+              "kbLayout"
+            ]);
+        })
+        [
+          "lockStatus"
+          "audio"
+          "microphone"
+          "kbLayout"
+          "network"
+          "bluetooth"
+          "battery"
+        ];
     # Prefer the contained entry without renaming it or favouriting Native.
     # Query ordering still depends on Caelestia's fuzzy match/frequency score.
     launcher.favouriteApps = [ "codex-desktop-sandboxed" ];
@@ -370,6 +392,20 @@ in
     };
     "btop/btop.conf".source = dots + "/btop/btop.conf";
     "micro/settings.json".source = dots + "/micro/settings.json";
+  };
+
+  # Caelestia's launcher matches names only, not keywords. Override the packaged
+  # entry under its own ID so "sound", "audio" and "pipewire" all find the mixer.
+  xdg.desktopEntries."com.saivert.pwvucontrol" = {
+    name = "Sound & Audio (PipeWire)";
+    genericName = "Volume Control";
+    exec = "pwvucontrol";
+    icon = "com.saivert.pwvucontrol";
+    categories = [
+      "Audio"
+      "System"
+    ];
+    settings.Keywords = "PipeWire;Volume;Audio;Mixer;Control;Sound;";
   };
 
   xdg.userDirs = {
