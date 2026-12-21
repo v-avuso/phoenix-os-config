@@ -31,6 +31,18 @@
 - Update current operation in the operations guide/recovery/state guides and future direction
   in VISION; component READMEs/design docs own local architecture and rationale.
 
+## Working rules
+
+- This file and the nested `AGENTS.md` files are the only home for working rules.
+  Commit improvements here, not to agent memory or outside project settings.
+  "The user" and "the operator" are the same person.
+- Run commands yourself, including privileged ones through the supported approval
+  flow; the user only answers the popup. Never ask them to copy-paste commands or
+  output. If blocked, fix the cause durably. Only steps that the security guidance
+  reserves for a human are exempt.
+- Prefer event-driven solutions (udev, systemd, D-Bus) over polling and fixed delays.
+- Prefer settings or small workarounds over patches that need upkeep.
+
 ## Local review and integration
 
 - Use scoped Conventional Commit subjects for every commit, for example
@@ -47,8 +59,8 @@
 ## Orchestration
 
 - For agents that spawn subagents or threads: one task per thread/subagent;
-  never bundle unrelated work. Each task uses its own worktree/branch and merges
-  to `main` (fast-forward preferred), sequentially or in parallel; postpone the
+  never bundle unrelated work in one task. Each task uses its own
+  worktree/branch and merges to `main` (fast-forward preferred), sequentially or in parallel; postpone the
   merge while `main` holds another task's unfinished changes. When tasks pile
   up, offer parallel worktrees or a sequential queue. Close a thread once its
   work is merged and documented. Gate deployment on the merge by chaining
@@ -56,9 +68,9 @@
   since other threads also land on `main` and a failed fast-forward otherwise
   deploys `main` without the task. `set -e` alone did not stop a Claude Code
   shell call after a failed merge (2026-12-19).
-- Relay the operator's words losslessly compressed, only the relevant parts,
-  plus your own conclusions. Keep context lean; refine `AGENTS.md` when the
-  gain is significant.
+- Relay the user's words losslessly compressed, only the relevant parts, plus
+  your own conclusions; never forward raw voice transcripts. Keep
+  context lean; refine `AGENTS.md` when the gain is significant.
 
 ## Configuration review and sources
 
@@ -112,10 +124,15 @@
 - `phoenix-dry-build` evaluates a build plan; `phoenix-build` builds without
   activation. `test` activates now; `switch` activates and updates next boot;
   `boot` updates next boot.
-- Task-related activation is authorized within the requested scope unless
-  the task explicitly requests a pause, without reminders to save mutable
-  desktop settings. This does not authorize unrelated privileged actions.
+- Merge and deploy requested features and fixes through the Phoenix pipeline by
+  default, without asking or reminding the user to save mutable desktop settings.
+  Hold when the user says so, for example while gaming (above all multiplayer) if
+  a deploy could close or freeze the game. This does not authorize unrelated
+  privileged actions, security-policy handovers or review overrides.
   Never activate merely to validate an edit.
+- Bundle small changes from separate tasks into one generation: merge each to
+  `main` and put it live with `test`, then run one `switch` once the batch is good.
+  `test` alone is lost on reboot, so always finish the batch with a `switch`.
 - A broker/review retry can activate all pending package updates. Inspect the
   running versus candidate desktop/compositor before retrying; prefer existing
   review journal evidence when sufficient. Coordinate disruptive live changes
@@ -140,10 +157,11 @@
   [native Codex diagnostics](modules/development/ai/agent/authorization/README.md#native-codex-command-sandbox).
 - Agents deploy through `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-test
   --worktree /absolute/selected-worktree`; use `phoenix-switch` in that mapping
-  for authorized persistent deployment. Build/evaluate as the user first. The
+  for persistent deployment. Build/evaluate as the user first. The
   installed controller freezes source and gates activation on the installed policy.
-  Git commits record proposed changes. The independent security review runs on the
-  broker deployment path before activation when enabled. On `model-denied`, stop
+  Git commits record proposed changes. The independent security review, a quick
+  sanity check with hard caps on context, turns and cost, runs on the broker
+  deployment path before activation when enabled. On `model-denied`, stop
   and report the review rationale and a safer change or the tradeoff needing an
   operator decision. Reassess the candidate before retrying and wait for explicit
   operator authorization before using the exact-state override. Switch updates
