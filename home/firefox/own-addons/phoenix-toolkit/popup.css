@@ -1,0 +1,8 @@
+:root { color-scheme: dark; }
+body { margin: 0; padding: 12px; min-width: 240px; background: #000; color: #e6e6e6; font: menu; }
+h1 { font-size: 1em; margin: 0 0 10px; }
+h2 { font-size: 0.9em; margin: 0 0 6px; color: #a0a0a0; font-weight: normal; }
+button { display: block; width: 100%; margin: 0 0 6px; padding: 6px 8px; text-align: start;
+  background: #121212; color: inherit; border: 1px solid #262626; border-radius: 4px; }
+button:hover { background: #1e1e1e; }
+#status { margin: 6px 0 0; min-height: 1em; color: #a0a0a0; }

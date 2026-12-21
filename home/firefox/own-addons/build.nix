@@ -17,7 +17,11 @@ runCommand "firefox-own-addon-${lib.strings.sanitizeDerivationName addonId}-${ma
   dir="$out/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}"
   mkdir -p "$dir" work
   cp -r ${src}/. work/
+  chmod -R u+w work
   cd work
+  # Tests and notes stay in the repository, not in the add-on.
+  rm -rf tests
+  find . -name '*.md' -delete
   # Deterministic archive: fixed timestamps, sorted entries, no extra fields.
   find . -exec touch -h -d '1980-01-02T00:00:00Z' {} +
   find . -type f | LC_ALL=C sort | zip -X -D -q "$dir/${addonId}.xpi" -@

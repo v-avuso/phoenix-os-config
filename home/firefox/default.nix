@@ -320,7 +320,10 @@ in
   };
 
   config.phoenix.firefox.autoConfigFiles = [ addonIntegrity ./active-theme.js ];
-  config.phoenix.firefox.ownAddons = [ ./own-addons/phoenix-black ];
+  config.phoenix.firefox.ownAddons = [
+    ./own-addons/phoenix-black
+    ./own-addons/phoenix-toolkit
+  ];
 
   # Keep `firefox` working for scripts and saved sessions on Developer Edition.
   config.home.packages = lib.optional (edition == "devedition") (
@@ -398,6 +401,7 @@ in
         "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}" = "menupanel";
         "{f209234a-76f0-4735-9920-eb62507a54cd}" = "menupanel";
         "gdpr@cavi.au.dk" = "menupanel";
+        "phoenix-toolkit@phoenix.local" = "navbar";
       };
 
       # uBO reads this managed setting on startup and imports it as a backup-shaped config.

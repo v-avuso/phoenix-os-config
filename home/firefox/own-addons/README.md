@@ -29,3 +29,9 @@ nix run nixpkgs#web-ext -- run --source-dir home/firefox/own-addons/<name> \
 
 The deployed browser locks remote debugging, so `web-ext run` cannot attach
 to it.
+
+## Add-ons
+
+- [Phoenix Black](phoenix-black/manifest.json): black browser theme.
+- [Phoenix Firefox Toolkit](phoenix-toolkit/README.md): small tools in one
+  toolbar popup; add new small tools here rather than as new add-ons.

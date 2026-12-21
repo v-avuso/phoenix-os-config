@@ -46,6 +46,7 @@ nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
 nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
 nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link
 nix shell nixpkgs#zip nixpkgs#unzip -c home/firefox/tests/addon-trust.sh
+node home/firefox/own-addons/phoenix-toolkit/tests/tab-export.mjs
 nix build --impure --file home/kando/tests/packaging.nix --no-link
 nix build --impure --file modules/input/keyd/tests/symbols.nix --no-link
 python3 -B modules/input/mouse-side-button-debounce/test.py
