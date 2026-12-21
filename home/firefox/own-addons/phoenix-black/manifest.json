@@ -2,7 +2,8 @@
   "manifest_version": 2,
   "name": "Phoenix Black",
   "description": "Black browser theme for Phoenix.",
-  "version": "1.0",
+  "version": "1.1",
+  "icons": { "128": "phoenix-logo.svg" },
   "browser_specific_settings": { "gecko": { "id": "phoenix-black@phoenix.local" } },
   "theme": {
     "colors": {

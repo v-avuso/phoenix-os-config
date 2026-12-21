@@ -1,7 +1,8 @@
 # Package an own WebExtension source directory as a Home Manager Firefox
 # extension: $out/share/mozilla/extensions/<firefox app id>/<addonId>.xpi with
 # passthru.addonId, the layout `programs.firefox.profiles.*.extensions.packages`
-# expects. The add-on ID and version come from the source manifest.json.
+# expects. The add-on ID and version come from the source manifest.json. Every
+# package carries the shared Phoenix logo as phoenix-logo.svg at its root.
 { lib, runCommand, zip }:
 
 src:
@@ -22,6 +23,7 @@ runCommand "firefox-own-addon-${lib.strings.sanitizeDerivationName addonId}-${ma
   # Tests and notes stay in the repository, not in the add-on.
   rm -rf tests
   find . -name '*.md' -delete
+  cp ${../../../assets/phoenix-logo.svg} phoenix-logo.svg
   # Deterministic archive: fixed timestamps, sorted entries, no extra fields.
   find . -exec touch -h -d '1980-01-02T00:00:00Z' {} +
   find . -type f | LC_ALL=C sort | zip -X -D -q "$dir/${addonId}.xpi" -@

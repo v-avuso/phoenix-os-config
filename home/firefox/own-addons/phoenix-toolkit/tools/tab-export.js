@@ -18,8 +18,10 @@ const stamp = date =>
 
 export const exportFileName = date => `tabs-${stamp(date)}.md`;
 
-// Link text: escape the characters that would end or break it.
-const escapeTitle = title => title.replace(/[\\[\]]/g, "\\$&");
+const oneLine = text => text.replace(/\s+/g, " ").trim();
+// Link text: escape what would end the link, or start a code span or HTML tag
+// that swallows it.
+const escapeTitle = title => oneLine(title).replace(/[\\[\]`<]/g, "\\$&");
 // Link target: encode what would end the URL early.
 const escapeUrl = url => url.replace(/[\s()<>]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
 const line = tab => `- [${escapeTitle(tab.title || tab.url)}](${escapeUrl(tab.url)})`;
@@ -37,7 +39,7 @@ export function tabsToMarkdown(tabs, groups, date) {
     }
   }
   for (const [id, members] of grouped) {
-    sections.push([byId.get(id)?.title || "Unnamed group", members]);
+    sections.push([oneLine(byId.get(id)?.title ?? "") || "Unnamed group", members]);
   }
   sections.push(["Ungrouped", loose.filter(tab => (tab.groupId ?? NO_GROUP) === NO_GROUP)]);
 

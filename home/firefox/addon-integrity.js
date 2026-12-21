@@ -15,6 +15,8 @@ lockPref("extensions.update.enabled", false);
 lockPref("extensions.update.autoUpdateDefault", false);
 // Remote debugging can install temporary add-ons into a running browser.
 lockPref("devtools.debugger.remote-enabled", false);
+// Automation mode would let user preferences replace the root-owned policy.
+lockPref("security.turn_off_all_security_so_that_viruses_can_take_over_this_computer", false);
 try {
   (() => {
     const EXPECTED = @expected@;

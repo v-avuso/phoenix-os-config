@@ -51,7 +51,8 @@ root-owned layers replace it:
   Firefox rescans. Only after a clean check is
   `xpinstall.signatures.required` locked off; on error signatures stay
   required. It also locks add-on updates (Nix pins versions), extension
-  scopes and remote debugging off.
+  scopes, remote debugging and automation mode (which could replace the
+  policy) off.
 - **Deployment:** changing an add-on means a commit and an authorized Phoenix
   deployment with its security review.
 

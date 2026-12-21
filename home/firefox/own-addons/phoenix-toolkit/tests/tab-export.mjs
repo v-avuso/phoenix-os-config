@@ -7,7 +7,7 @@ const tabs = [
   tab(2, 0, "Second window", "https://b.example/"),
   tab(1, 3, "Loose [draft]", "https://a.example/x (1)"),
   tab(1, 0, "Mail", "https://mail.example/", { pinned: true }),
-  tab(1, 2, "Wiki", "https://wiki.example/", { groupId: 7 }),
+  tab(1, 2, "`Wiki` <b>\n page", "https://wiki.example/", { groupId: 7 }),
   tab(1, 1, "Docs", "https://docs.example/", { groupId: 7 }),
   tab(2, 1, "", "about:blank", { groupId: 9 }),
 ];
@@ -23,7 +23,7 @@ assert.equal(tabsToMarkdown(tabs, groups, date), `# Tabs 20261221-1608
 ## Research
 
 - [Docs](https://docs.example/)
-- [Wiki](https://wiki.example/)
+- [\\\`Wiki\\\` \\<b> page](https://wiki.example/)
 
 ## Unnamed group
 

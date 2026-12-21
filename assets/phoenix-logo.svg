@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Phoenix">
+  <defs>
+    <linearGradient id="phoenix-w1" gradientUnits="userSpaceOnUse" x1="6" y1="10" x2="60" y2="72">
+      <stop offset="0" stop-color="#ffd75e"/>
+      <stop offset="1" stop-color="#ff7a1a"/>
+    </linearGradient>
+    <linearGradient id="phoenix-w2" gradientUnits="userSpaceOnUse" x1="10" y1="40" x2="60" y2="82">
+      <stop offset="0" stop-color="#ffb02e"/>
+      <stop offset="1" stop-color="#f4511e"/>
+    </linearGradient>
+    <linearGradient id="phoenix-w3" gradientUnits="userSpaceOnUse" x1="18" y1="64" x2="60" y2="92">
+      <stop offset="0" stop-color="#ff8420"/>
+      <stop offset="1" stop-color="#d81f3f"/>
+    </linearGradient>
+    <linearGradient id="phoenix-body" gradientUnits="userSpaceOnUse" x1="64" y1="16" x2="64" y2="126">
+      <stop offset="0" stop-color="#ffe07a"/>
+      <stop offset=".35" stop-color="#ffc13d"/>
+      <stop offset=".7" stop-color="#ff6a1f"/>
+      <stop offset="1" stop-color="#d81f3f"/>
+    </linearGradient>
+  </defs>
+  <!-- Tail plumes, then wings from the lowest feather up; right side mirrored. -->
+  <path fill="#d81f3f" d="M61 84C58 101 46 113 27 112C37 119 55 116 63 100ZM67 84C70 101 82 113 101 112C91 119 73 116 65 100Z"/>
+  <path fill="#ff6a1f" d="M61 86C60 104 53 116 42 124C54 123 63 113 64 100ZM67 86C68 104 75 116 86 124C74 123 65 113 64 100Z"/>
+  <path fill="url(#phoenix-w3)" d="M62 92C44 97 26 89 16 68C31 79 46 81 62 77Z"/>
+  <path fill="url(#phoenix-w2)" d="M62 83C40 85 16 71 8 42C24 60 42 67 62 67Z"/>
+  <path fill="url(#phoenix-w1)" d="M62 73C38 70 9 50 5 8C19 33 38 45 62 52Z"/>
+  <g transform="matrix(-1 0 0 1 128 0)">
+    <path fill="url(#phoenix-w3)" d="M62 92C44 97 26 89 16 68C31 79 46 81 62 77Z"/>
+    <path fill="url(#phoenix-w2)" d="M62 83C40 85 16 71 8 42C24 60 42 67 62 67Z"/>
+    <path fill="url(#phoenix-w1)" d="M62 73C38 70 9 50 5 8C19 33 38 45 62 52Z"/>
+  </g>
+  <!-- Crest, head, neck, body and centre plume in one flowing shape. -->
+  <path fill="url(#phoenix-body)" d="M64 127C59 117 58 107 60 97C54 88 51 76 54 64C56 55 60 50 59 43C58 39 56 37 55 33C49 31 44 26 43 19C47 23 51 25 55 25C51 19 51 11 55 4C56 11 61 16 67 18C74 19 79 23 81 28C84 29 86 32 85 37C82 34 78 34 75 35C70 38 69 43 71 50C76 60 78 74 74 85C72 90 70 93 68 97C70 107 69 117 64 127Z"/>
+  <path fill="#5a0d1c" d="M67 27.500C70 25 73.500 25.500 75.500 28C72.500 29.500 69.500 29.500 67 27.500Z"/>
+</svg>

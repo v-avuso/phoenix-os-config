@@ -21,6 +21,9 @@ owners. Shared integration fixtures live at the nearest common owner, such as
 `modules/tests/`; the root [test index](../tests/README.md) contains commands and
 verification limits. Root documentation covers cross-module operation.
 
+`assets/phoenix-logo.svg` is the single shared logo for Phoenix tools and docs;
+reference or package it from there instead of copying it.
+
 Checked-in dependency diffs live in the [patch catalog](../config/update-patches/README.md).
 Component modules own their application order, version selection and fixtures.
 [Kando](../home/kando/README.md) owns package integration and menu selection
