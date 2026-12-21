@@ -36,7 +36,8 @@ let
 
   phoenixGc = pkgs.writeShellApplication {
     name = "phoenix-gc";
-    runtimeInputs = [ pkgs.nix pkgs.sudo ];
+    # sudo must come from the caller's PATH: only the NixOS wrapper is setuid.
+    runtimeInputs = [ pkgs.systemd pkgs.gnugrep ];
     text = builtins.readFile ./phoenix-gc;
   };
 

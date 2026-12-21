@@ -3,11 +3,15 @@
 # puts the firmware into Setup Mode, Secure Boot stays off and boot behaves
 # as before; see secure-boot.md for the enrollment procedure and recovery.
 {
+  config,
   inputs,
   lib,
   pkgs,
   ...
 }:
+let
+  cfg = config.boot.lanzaboote;
+in
 {
   imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
 
@@ -15,10 +19,25 @@
   # signed systemd-boot to the same ESP paths the firmware entry uses.
   boot.loader.systemd-boot.enable = lib.mkForce false;
 
+  # Upstream fills the menu with the newest generations only. Reserve slots for
+  # known-booted ones; if selection fails, fall back to the upstream behavior.
+  boot.loader.external.installHook = lib.mkForce (pkgs.writeShellScript "phoenix-lzbt" ''
+    set -euo pipefail
+    links=$(${config.system.build.phoenixGenerations} menu --limit ${toString cfg.configurationLimit}) \
+      || links=$(echo /nix/var/nix/profiles/system-*-link)
+    export PATH=${config.systemd.package}/lib/systemd:$PATH
+    # shellcheck disable=SC2086 # one word per link
+    ${cfg.installCommand} \
+      --public-key=${lib.escapeShellArg (toString cfg.publicKeyFile)} \
+      --private-key=${lib.escapeShellArg (toString cfg.privateKeyFile)} \
+      ${lib.escapeShellArg config.boot.loader.efi.efiSysMountPoint} $links
+  '');
+
   boot.lanzaboote = {
     enable = true;
     pkiBundle = "/var/lib/sbctl";
-    # Match the weekly system-profile pruning and bound ESP usage.
+    # The ESP holds about 21 distinct 45 MB kernel and initrd pairs, so 20
+    # entries fit even if every generation brought its own.
     configurationLimit = 20;
     # First boot creates root-only keys; unsigned installs are allowed until
     # then. Enrollment files are staged on the ESP, and systemd-boot enrolls

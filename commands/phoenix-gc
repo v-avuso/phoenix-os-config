@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +20
-sudo nix-store --gc
+# The weekly service owns the retention rule; run it now and show its summary.
+sudo systemctl start nix-gc.service
+journalctl --no-pager --output=cat \
+  "_SYSTEMD_INVOCATION_ID=$(systemctl show --property=InvocationID --value nix-gc.service)" |
+  grep -E '^(Keeping|Deleting) |store paths deleted'

@@ -36,6 +36,8 @@ python3 -B modules/development/ai/agent/tests/source-bootstrap.py
 python3 -B modules/development/ai/agent/tests/policy-transition.py
 python3 -B modules/development/ai/agent/tests/toolchain-policy.py
 python3 -B modules/services/updates/tests/update-runner.py
+python3 -B modules/services/nix-gc/tests/test_generations.py
+nix build --impure --file modules/services/nix-gc/tests/runtime.nix --no-link
 python3 -B modules/development/ai/agent/tests/upstream-review.py
 python3 -B modules/development/ai/agent/tests/agent-gui-http.py
 node modules/development/ai/agent/tests/agent-gui-http-hook.cjs

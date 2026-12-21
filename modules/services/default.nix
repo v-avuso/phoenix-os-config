@@ -5,7 +5,7 @@
     ./monitor-usb-recovery
     ./yubikey-resume-probe.nix
     ./music.nix
-    ./nix-gc.nix
+    ./nix-gc
     ./syncthing.nix
     ./updates/module.nix
   ];
