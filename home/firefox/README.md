@@ -67,4 +67,11 @@ with `MOZ_ALLOW_DOWNGRADE` and skips own add-ons. Holds and sources in
 `config/updates.json` apply to the selected edition, but a hold's
 `resumeAtVersion` compares release versions.
 
+The hardened and compat profiles use the own **Phoenix Black** theme
+([`own-addons/phoenix-black`](own-addons/phoenix-black/manifest.json)); a
+colored theme also removes Developer Edition's Nova toolbar gradient.
+Firefox ignores `extensions.activeThemeID` for an existing profile, so
+[`active-theme.js`](active-theme.js) enables the theme named there at startup;
+theme choices made in Firefox revert on restart.
+
 Test: `home/firefox/tests/addon-trust.sh` (needs `zip` and `unzip`).

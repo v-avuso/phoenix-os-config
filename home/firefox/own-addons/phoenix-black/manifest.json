@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "name": "Phoenix Black",
+  "description": "Black browser theme for Phoenix.",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "phoenix-black@phoenix.local" } },
+  "theme": {
+    "colors": {
+      "frame": "#000000",
+      "frame_inactive": "#000000",
+      "tab_background_text": "#d0d0d0",
+      "tab_selected": "#1a1a1a",
+      "tab_line": "#3a3a3a",
+      "tab_loading": "#d0d0d0",
+      "toolbar": "#000000",
+      "toolbar_text": "#e6e6e6",
+      "toolbar_top_separator": "#000000",
+      "toolbar_bottom_separator": "#1a1a1a",
+      "toolbar_vertical_separator": "#1a1a1a",
+      "toolbar_field": "#121212",
+      "toolbar_field_text": "#e6e6e6",
+      "toolbar_field_border": "#1e1e1e",
+      "toolbar_field_focus": "#161616",
+      "toolbar_field_text_focus": "#ffffff",
+      "toolbar_field_border_focus": "#4a4a4a",
+      "button_background_hover": "#1e1e1e",
+      "button_background_active": "#2a2a2a",
+      "icons": "#d0d0d0",
+      "popup": "#0d0d0d",
+      "popup_text": "#e6e6e6",
+      "popup_border": "#262626",
+      "popup_highlight": "#262626",
+      "popup_highlight_text": "#ffffff",
+      "sidebar": "#000000",
+      "sidebar_text": "#e6e6e6",
+      "sidebar_border": "#1a1a1a",
+      "sidebar_highlight": "#262626",
+      "sidebar_highlight_text": "#ffffff",
+      "ntp_background": "#000000",
+      "ntp_text": "#e6e6e6"
+    },
+    "properties": {
+      "color_scheme": "dark",
+      "content_color_scheme": "dark"
+    }
+  }
+}

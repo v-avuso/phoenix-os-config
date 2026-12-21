@@ -164,6 +164,13 @@ let
     "extensions.activeThemeID" = "firefox-compact-dark@mozilla.org";
   };
 
+  # Own black theme (own-addons/phoenix-black). A colored theme also turns off
+  # Developer Edition's Nova toolbar gradient. The extension-free clean
+  # profile keeps the built-in dark theme.
+  ownThemeSettings = {
+    "extensions.activeThemeID" = "phoenix-black@phoenix.local";
+  };
+
   userContentSettings = {
     # Required for userContent.css / userChrome.css customizations.
     "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
@@ -226,7 +233,7 @@ let
         enableAllSections = true;
       };
 
-      settings = commonSettings // userContentSettings // settings;
+      settings = commonSettings // userContentSettings // ownThemeSettings // settings;
 
       userContent = userContentCss;
 
@@ -312,7 +319,8 @@ in
     '';
   };
 
-  config.phoenix.firefox.autoConfigFiles = [ addonIntegrity ];
+  config.phoenix.firefox.autoConfigFiles = [ addonIntegrity ./active-theme.js ];
+  config.phoenix.firefox.ownAddons = [ ./own-addons/phoenix-black ];
 
   # Keep `firefox` working for scripts and saved sessions on Developer Edition.
   config.home.packages = lib.optional (edition == "devedition") (
