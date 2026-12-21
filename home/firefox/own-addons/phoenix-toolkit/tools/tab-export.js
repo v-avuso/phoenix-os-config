@@ -1,5 +1,5 @@
 // Export every open tab as Markdown for Obsidian:
-//   # Tabs, <date>  ->  ## Pinned  ->  ## <group> per tab group  ->  ## Ungrouped
+//   # Tabs <YYYYMMDD-HHMM>  ->  ## Pinned  ->  ## <group> per tab group  ->  ## Ungrouped
 // Each tab is "- [Title](URL)". Windows are read in order; groups keep their
 // tab-strip order. Private windows are skipped unless the add-on runs there.
 
@@ -12,10 +12,11 @@ export async function collectTabs(browser) {
 }
 
 const pad = n => String(n).padStart(2, "0");
+// Local time as YYYYMMDD-HHMM.
 const stamp = date =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
 
-export const exportFileName = date => `tabs-${stamp(date).replace(" ", "-").replace(":", "")}.md`;
+export const exportFileName = date => `tabs-${stamp(date)}.md`;
 
 // Link text: escape the characters that would end or break it.
 const escapeTitle = title => title.replace(/[\\[\]]/g, "\\$&");
@@ -40,7 +41,7 @@ export function tabsToMarkdown(tabs, groups, date) {
   }
   sections.push(["Ungrouped", loose.filter(tab => (tab.groupId ?? NO_GROUP) === NO_GROUP)]);
 
-  const out = [`# Tabs, ${stamp(date)}`];
+  const out = [`# Tabs ${stamp(date)}`];
   for (const [name, members] of sections) {
     if (members.length) {
       out.push("", `## ${name}`, "", ...members.map(line));

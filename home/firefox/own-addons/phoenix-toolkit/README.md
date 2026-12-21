@@ -8,7 +8,8 @@ module and a popup section rather than a new add-on, ID and allowlist entry.
 ## Tools
 
 - **Tabs to Markdown** ([`tools/tab-export.js`](tools/tab-export.js)): copies
-  or saves (to Downloads) every open tab for Obsidian: export date, then
+  or saves (to Downloads, `tabs-YYYYMMDD-HHMM.md`) every open tab for Obsidian:
+  `# Tabs YYYYMMDD-HHMM`, then
   `## Pinned`, one `## <group>` per tab group, `## Ungrouped`; each tab is
   `- [Title](URL)` with `[ ]` escaped in titles.
 

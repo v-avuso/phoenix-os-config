@@ -14,7 +14,7 @@ const tabs = [
 const groups = [{ id: 7, title: "Research" }, { id: 9, title: "" }];
 const date = new Date(2026, 11, 21, 16, 8);
 
-assert.equal(tabsToMarkdown(tabs, groups, date), `# Tabs, 2026-12-21 16:08
+assert.equal(tabsToMarkdown(tabs, groups, date), `# Tabs 20261221-1608
 
 ## Pinned
 
@@ -34,6 +34,6 @@ assert.equal(tabsToMarkdown(tabs, groups, date), `# Tabs, 2026-12-21 16:08
 - [Loose \\[draft\\]](https://a.example/x%20%281%29)
 - [Second window](https://b.example/)
 `);
-assert.equal(tabsToMarkdown([], [], date), "# Tabs, 2026-12-21 16:08\n");
-assert.equal(exportFileName(date), "tabs-2026-12-21-1608.md");
+assert.equal(tabsToMarkdown([], [], date), "# Tabs 20261221-1608\n");
+assert.equal(exportFileName(date), "tabs-20261221-1608.md");
 console.log("tab-export ok");

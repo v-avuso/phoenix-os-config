@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Phoenix Firefox Toolkit",
   "description": "Small personal browser tools for Phoenix.",
-  "version": "1.0",
+  "version": "1.1",
   "browser_specific_settings": {
     "gecko": { "id": "phoenix-toolkit@phoenix.local", "strict_min_version": "139.0" }
   },
