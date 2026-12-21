@@ -1,0 +1,62 @@
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -77,7 +77,13 @@
+ 
+     function handleWheel(y: real, angleDelta: point): void {
+         const ch = childAt(width / 2, y) as EntryWrapper;
+-        if (ch?.entryId === "workspaces" && Config.bar.scrollActions.workspaces) {
++        if (ch?.entryId === "statusIcons" && popouts.hasCurrent && popouts.currentName === "audio") {
++            // Volume scroll on the audio icon
++            if (angleDelta.y > 0)
++                Audio.incrementVolume();
++            else if (angleDelta.y < 0)
++                Audio.decrementVolume();
++        } else if (ch?.entryId === "workspaces" && Config.bar.scrollActions.workspaces) {
+             // Workspace scroll
+             const mon = Hypr.monitorFor(screen);
+             const specialWs = mon?.lastIpcObject.specialWorkspace.name;
+--- a/modules/bar/popouts/AudioPopout.qml
++++ b/modules/bar/popouts/AudioPopout.qml
+@@ -3,6 +3,7 @@
+ import QtQuick
+ import QtQuick.Controls
+ import QtQuick.Layouts
++import Quickshell
+ import Quickshell.Services.Pipewire
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -111,7 +112,10 @@
+             text: Tr.tr("Open settings")
+             icon: "settings"
+ 
+-            onClicked: root.popouts.detachRequested("audio")
++            onClicked: {
++                root.popouts.hasCurrent = false;
++                Quickshell.execDetached([...GlobalConfig.general.apps.audio]);
++            }
+         }
+     }
+ }
+--- a/modules/drawers/Interactions.qml
++++ b/modules/drawers/Interactions.qml
+@@ -4,6 +4,7 @@
+ import Caelestia.Config
+ import qs.components
+ import qs.components.controls
++import qs.services
+ import qs.modules.bar as Bar
+ import qs.modules.bar.popouts as BarPopouts
+ 
+@@ -56,6 +57,12 @@
+             return;
+         if (event.x < bar.implicitWidth) {
+             bar.handleWheel(event.y, event.angleDelta);
++        } else if (popouts.hasCurrent && popouts.currentName === "audio" && inLeftPanel(panels.popoutsWrapper, event.x, event.y)) {
++            // Volume scroll anywhere on the audio popout
++            if (event.angleDelta.y > 0)
++                Audio.incrementVolume();
++            else if (event.angleDelta.y < 0)
++                Audio.decrementVolume();
+         }
+     }
+ 

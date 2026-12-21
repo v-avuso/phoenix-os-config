@@ -62,6 +62,7 @@ let
         patches = (old.patches or [ ]) ++ [
           ../config/update-patches/caelestia-shell/caelestia-u2f-lock.patch
           ../config/update-patches/caelestia-shell/caelestia-idle-command.patch
+          ../config/update-patches/caelestia-shell/caelestia-audio-popout.patch
         ];
         postPatch = (old.postPatch or "") + ''
           cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml

@@ -55,6 +55,14 @@ no-signal logins and requires a successful cold login on all three displays.
   overlay QML. Provenance is `887d097`. Remove when a supported shell interface
   preserves immediate blanking on every output, explicit restore, the one-second
   input grace period and automatic idle, lock and cursor behavior.
+- [caelestia-audio-popout.patch](caelestia-shell/caelestia-audio-popout.patch)
+  changes volume when scrolling on the bar's audio icon or anywhere in its
+  popout, and makes the popout's "Open settings" start `general.apps.audio`
+  (pwvucontrol) instead of Caelestia's audio page; no setting covers either.
+  [The shell override](../../home/caelestia.nix) applies it. Provenance is
+  this patch's introducing commit. Remove when upstream offers both. Check by
+  scrolling on the icon, the popout's empty area and its slider (one step
+  each), on workspaces (still switches), and by pressing the button.
 - [caelestia-u2f-lock.patch](caelestia-shell/caelestia-u2f-lock.patch) adds an
   optional user-verified security-key PAM context alongside password unlock.
   [The shell override](../../home/caelestia.nix) binds the PAM module.
