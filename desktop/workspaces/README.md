@@ -1,12 +1,9 @@
 # Monitor workspaces and overview
 
-Import `home.nix` with the shared `desktop/hyprland/packages.nix` selection used
-by Hyprland; its accepted-version hold also selects the plugin's build ABI.
-Set `phoenix.workspaces.monitors.<output>.first` for each output;
-`phoenix.workspaces.count` defaults to five. Ranges must not overlap.
-Consume `phoenixWorkspacesHyprLua` in the compositor's Lua configuration.
-
-Phoenix uses DP-1 (left) 1–5, HDMI-A-2 (middle) 6–10, and DP-2 (right) 11–15.
+Every monitor has its own five workspaces (`phoenix.workspaces.count`). The
+[desktop](../default.nix) sets where each range starts from the monitors in the host's
+facts, and passes the plugin builder that matches the running Hyprland. Ranges must not
+overlap. On the Phoenix PC: left 1–5, middle 6–10, right 11–15.
 Workspaces are persistent and monitor-bound. `phoenix_workspace_step(1)` and
 `phoenix_workspace_step(-1)` select the pointer monitor and wrap inside its
 range, including empty slots. This is a configured set, not a Hyprland hard

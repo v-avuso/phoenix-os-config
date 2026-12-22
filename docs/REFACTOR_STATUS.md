@@ -16,7 +16,7 @@ reproduces the running system exactly. 4,778 of 4,788 packages are the same. The
 | Firefox configuration | Three comments name the new folders |
 | Codex desktop | Loads the same script from its own store path instead of the whole repository |
 | System activation, udev rules, tmpfiles | Same lines in another order |
-| User activation | The same six settings files, restored in one step instead of three |
+| User activation | The same five settings files, restored in one step instead of three |
 | Repository copy and top-level system | Contain the above |
 
 The policy and toolchain fingerprints equal the installed ones. To check again, build

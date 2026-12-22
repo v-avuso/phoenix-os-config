@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.phoenix.hyprPersist;
-  # Pinned upstream plus one local patch (see the patch catalog): saved title
+  # Pinned upstream plus one local patch (see patches/README.md): saved title
   # identities let same-class windows return to their own workspaces, and
   # splash superseding during layout restore is limited to listed classes so
   # a browser restoring several windows never loses one.

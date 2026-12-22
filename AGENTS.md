@@ -33,6 +33,10 @@ Prefer events (udev, systemd, D-Bus) to polling and fixed delays.
   `nix eval --raw --no-write-lock-file .#nixosConfigurations.phoenix.config.system.build.toplevel.drvPath`
 - Changes that must not alter the system: compare that path, or `nix-diff`, before and after.
 - Never use `path:.` as a flake reference; it copies ignored private files into the store.
+- Review against the last activated source and the resulting system, not only against the
+  previous commit: scripts, hooks, root services, login, cooling and recovery.
+- Moving packaged files: keep public package names, and check in the built output that
+  links and referenced files still resolve.
 - Do not update `flake.lock` as a side effect. For a changed input that supplies modules
   or containment code, read the exact upstream difference and cite it.
 - A build proves nothing about screens, sound, fingerprints or reboots. Say so.
@@ -60,7 +64,8 @@ Prefer events (udev, systemd, D-Bus) to polling and fixed delays.
   the security policy or its overrides.
 - Before privileged work read the [agent guidance](modules/development/ai/agent/AGENTS.md)
   and [broker usage](modules/development/ai/agent/authorization/README.md).
-- Merge and deploy in one line, because others also merge to `main`:
+- Merge and deploy in one line, because others also merge to `main`. Do not pipe the merge;
+  a failed one would deploy `main` without your work:
 
   ```sh
   git merge --ff-only BRANCH && phoenix-authorize --task TASK --reason PURPOSE -- phoenix-switch --worktree /absolute/checkout

@@ -1,9 +1,8 @@
 # Agent containment and reviewed deployment
 
 The declarations are in `modules/development/ai/agent`. A successful build does not install these services or launcher entries.
-The CLI and diagnostic broker have runtime acceptance. The installed GUI completes interactive tasks and
-retains them across normal close/reopen. Exact source and runtime evidence are
-recorded in acceptance; component tests alone are insufficient.
+The CLI, the diagnostic broker and the installed GUI were tested in daily use. Component
+tests alone do not prove that a change to them works.
 
 ## Everyday use
 

@@ -25,7 +25,7 @@ for the source and hardware checks needed to retire it.
 
 ## Live activation checks
 
-`desktop.nix` registers `phoenixDesktop` in NixOS's native `system.preSwitchChecks`.
+`default.nix` registers `phoenixDesktop` in NixOS's native `system.preSwitchChecks`.
 For `test`, `switch`, and the non-activating `check` action,
 `desktop-live-check.py` compares each running Hyprland executable with the resolved
 candidate executable. A different build or an inspection error stops activation.

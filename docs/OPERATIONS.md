@@ -53,9 +53,11 @@ use `phoenix-boot` and reboot. See [desktop safety](../modules/desktop-base/READ
 
 ## Security at a glance
 
-- **On:** inbound firewall, AppArmor, ClamAV for downloads, Secure Boot with
-  encrypted disks ([setup](../hosts/phoenix/secure-boot.md)), and
+- **On:** inbound firewall, AppArmor, ClamAV for downloads, encrypted disks, and
   [fingerprint or password](../modules/security/YUBIKEY_PAM.md) for every privileged action.
+- **Prepared:** [Secure Boot](../hosts/phoenix/secure-boot.md) with automatic unlocking
+  of the disks. It works once its keys are enrolled in the firmware; `bootctl status`
+  shows the state.
 - **Observing only:** OpenSnitch records outgoing connections and blocks nothing. Read
   them with `journalctl -t opensnitchd --since '30 days ago' --all -o json`. They
   contain private information and are kept for at most 30 days.

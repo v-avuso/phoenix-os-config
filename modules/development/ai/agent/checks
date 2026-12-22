@@ -39,3 +39,4 @@ nix eval --impure --file authorization/tests/policy.nix
 nix eval --impure --file authorization/tests/presentation.nix
 nix eval --impure --file tests/shutdown.nix
 nix eval --impure --file tests/workspaces.nix
+nix eval --impure --file tests/gui-state.nix

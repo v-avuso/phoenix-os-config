@@ -30,6 +30,8 @@ desktop/kando/
 
 Only one of the two halves is needed. **Adding a folder is enough:** modules and
 their checks are found by name, so two people adding modules never edit the same list.
+To remove a module, delete its folder and the lines that name it in the parent's
+`default.nix` or the host.
 
 ## The rules
 
@@ -40,7 +42,8 @@ their checks are found by name, so two people adding modules never edit the same
    parent folder's `default.nix`. [`desktop/default.nix`](../desktop/default.nix)
    connects all desktop modules, so that file shows every dependency.
 3. **The host decides.** Anything that differs between computers belongs to
-   `hosts/<name>/`: features to enable, monitors, device addresses.
+   `hosts/<name>/`: monitors, device addresses, choices. Most modules are simply on;
+   give one an `enable` option when a computer needs to go without it.
 4. **Tests come along.** `tests/run` finds every `checks` file.
 
 `tests/architecture.py` checks these rules, and lists the few exceptions with reasons.

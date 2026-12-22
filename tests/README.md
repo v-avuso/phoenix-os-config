@@ -17,8 +17,8 @@ ones first.
   explained and links working.
 - **Real services, root and rollback:** use a disposable `runNixOSTest` VM, for example
   [the activation tests](../modules/development/ai/agent/tests/activation-runtime.nix).
-- **Not in `tests/run`,** because it opens a window in your running session:
-  `desktop/caelestia/tests/quickshell-workspace-membership/run.sh`.
+- **Not in `tests/run`:** tests that open a window, need a VM or an installed app. The
+  module's README or the first lines of the test say how to run them.
 
 Screens, sound, fingerprints, real mouse buttons and reboots need a person:
 see [after a larger desktop change](../docs/OPERATIONS.md#after-a-larger-desktop-change).

@@ -20,7 +20,14 @@ Phoenix restores the system. Documents, passwords, keys and app data come from y
 
 1. Start the NixOS installer. Partition the disks and mount them below `/mnt`.
    This is the step that can destroy data: check the disk twice.
-2. Clone this repository and check the name and paths in `config/user.nix`.
+2. Clone this repository onto the new disk, not into the installer's memory, and check the
+   name and paths in `config/user.nix`:
+
+   ```sh
+   nix-shell -p git --run 'sudo git clone URL /mnt/home/USER/repos/code/phoenix-os-config'
+   sudo chown -R 1000:100 /mnt/home/USER
+   ```
+
 3. Describe the computer:
 
    ```sh
@@ -36,10 +43,22 @@ Phoenix restores the system. Documents, passwords, keys and app data come from y
    sudo nixos-install --root /mnt --flake .#NAME
    ```
 
-6. Reboot.
+6. Set your password, or you cannot log in: `sudo nixos-enter --root /mnt -c 'passwd USER'`.
+7. Reboot.
 
 Only the disk or a monitor changed? Run the command with another name, compare the new
 folder with the existing one, and take over what differs.
+
+## The old disk is not a fallback while online
+
+The previous 1 TB disk can still hold an installation from October 2026. It has the
+**same Syncthing identity** and an outdated index: started online, it can spread old files
+and deletions to all devices.
+
+- Prefer a live USB to read its files.
+- If you must start it: unplug the network, press **e** in its boot menu, and add
+  `systemd.mask=syncthing.service systemd.mask=syncthing-init.service systemd.mask=phoenix-updates.service systemd.mask=phoenix-updates.timer systemd.mask=NetworkManager.service`.
+  Check that all five are inactive before you connect anything.
 
 ## Restore private data
 

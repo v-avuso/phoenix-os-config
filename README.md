@@ -17,8 +17,9 @@ Take single parts of it, learn from it, or use it as the starting point for your
   the system in a private copy, run the tests and deploy the result.
 - 🛂 **Agents never get root** (full control): they ask a small gatekeeper that knows a
   fixed list of commands and wants a reason for each.
-- 🛡️ **A second AI reads every change first**: it sees the exact difference, has no tools
-  and can block it. You are asked only when you want to overrule it.
+- 🛡️ **A second AI reads what agents deploy**: it sees the exact difference, has no tools
+  and can block it. You are asked only when you want to overrule it. Routine package
+  updates follow fixed rules instead.
 - ⏪ **Undo from the boot menu**: every change is a new version of the whole system. The
   earlier ones stay available.
 - 🌳 **One history for the entire system**: packages, services, desktop and security are
@@ -26,7 +27,7 @@ Take single parts of it, learn from it, or use it as the starting point for your
 - 🔄 **Updates itself carefully**: new packages are built and checked in the evening and
   wait for the next restart. Your unfinished work is left alone.
 - 🧩 **Made of independent parts**: every feature is one folder with its code, tests and
-  documentation. Remove the folder and the feature is gone.
+  documentation. One file shows how the desktop parts are connected.
 - 🩹 **Fixes with an expiry date**: every local fix for a bug in other software says why
   it exists and when it can go.
 
@@ -184,7 +185,7 @@ Based on the projects' public documentation, checked in December 2026.
 **Look around:** start with the [architecture](docs/ARCHITECTURE.md), or ask your coding
 agent what in this repository could help you.
 
-**Set it up on your computer** (with NixOS installed, or from its installer):
+**Set it up on your computer** (with NixOS installed):
 
 1. Clone the repository and enter your name and paths in
    [`config/user.nix`](config/user.nix).
@@ -203,6 +204,9 @@ agent what in this repository could help you.
 
 4. Happy with it? `sudo nixos-rebuild boot --flake .#my-pc`, then restart. Your old
    system stays in the boot menu.
+
+The `phoenix-*` deploy commands, the gatekeeper and the nightly updates recognize only
+the original computer so far. Use `nixos-rebuild` as above.
 
 A fresh disk is covered in the [recovery runbook](docs/RECOVERY_RUNBOOK.md#new-disk-or-new-computer).
 
