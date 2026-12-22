@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,8 @@ def progress(text):
     emit_progress('Phoenix update: ' + str(text) + '\n')
 
 
+# Below the timer's 24 hours, or a run that starts a second early would skip a day.
+ONE_DAY = 20 * 3600
 POLICY = 'config/updates.json'
 ALLOWED = {'flake.lock', POLICY}
 NUMERIC = re.compile(r'[0-9]+(?:\.[0-9]+){1,3}\Z')
@@ -377,6 +380,10 @@ def run(config, c):
     pending_path = state / 'pending.json'
     pending_branch = json.loads(pending_path.read_text()).get('branch') if pending_path.exists() else None
     progress('Cleaning obsolete update branches')
+    # A run stopped by a shutdown could not remove its worktree, which keeps its branch.
+    # This Git setup has its own list of worktrees, so nobody else's are pruned.
+    shutil.rmtree(state / 'worktrees', ignore_errors=True)
+    c.git(config['git'], repo, home, 'worktree', 'prune', '--expire', 'now')
     cleanup_branches(config, c, home, keep=(pending_branch,), keep_failed=False)
     source_branch = config.get('sourceBranch', 'main')
     if c.git(config['git'], repo, home, 'symbolic-ref', '--quiet', '--short', 'HEAD').decode().strip() != source_branch:
@@ -425,11 +432,8 @@ def run(config, c):
     selected['codex-desktop-sandbox'] = selected['codex-desktop-linux']
     versions = {}
     notes = []
-    desktop_revision = selected.get('codex-desktop-linux')
     try:
-        if desktop_revision is None:
-            raise ValueError('Community revision retained after protected rejection')
-        versions['codex-desktop'] = community(c, desktop_revision)
+        versions['codex-desktop'] = community(c, selected['codex-desktop-linux'])
     except Exception:
         # A publisher's pending checks do not prevent independent Nixpkgs fixes.
         selected.pop('codex-desktop-linux', None)
@@ -477,7 +481,7 @@ def run(config, c):
     attempt = state / 'attempt.json'
     if attempt.exists():
         previous = json.loads(attempt.read_text())
-        if previous.get('fingerprint') == fingerprint and time.time() - previous.get('time', 0) < 86400:
+        if previous.get('fingerprint') == fingerprint and time.time() - previous.get('time', 0) < ONE_DAY:
             return {'status': 'deferred', 'reason': 'unchanged failed candidate; retry tomorrow', 'notes': notes}
     attempt.write_text(json.dumps(dict(fingerprint=fingerprint, time=time.time())))
     stamp = time.strftime('%Y%m%d-%H%M%S')
@@ -566,7 +570,7 @@ def format_result(result):
     if result.get('stage'):
         text += ' [stage: ' + str(result['stage']) + '; code: ' + str(result.get('code', 'unknown')) + ']'
     if result.get('attentionRequired'):
-        text += '\nAttention required: updates have been deferred for at least 24 hours.'
+        text += '\nAttention required: updates have been deferred since at least yesterday.'
     if result.get('log'):
         text += '\nLog: ' + result['log']
     return text + ''.join('\n' + str(note) for note in result.get('notes', []))
@@ -583,7 +587,7 @@ def track_deferral(state, result, now=None):
     previous = json.loads(path.read_text()) if path.exists() else {}
     first_seen = previous.get('firstSeen', now) if previous.get('reason') == reason else now
     atomic_json(path, dict(reason=reason, firstSeen=first_seen, lastSeen=now))
-    if now - first_seen >= 86400:
+    if now - first_seen >= ONE_DAY:
         result['attentionRequired'] = True
 
 

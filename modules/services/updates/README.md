@@ -37,7 +37,7 @@ An unchanged day creates no commit. A failure changes nothing and shows a notifi
 
 - Unrelated changes in the checkout stay as they are, staged or not.
 - A run is postponed when another branch is checked out, Git is busy, or `flake.lock`
-  or `config/updates.json` have local changes. The same reason for 24 hours counts as
+  or `config/updates.json` have local changes. The same reason on the next day counts as
   a failure, so nothing stalls silently.
 - If `main` moves while a run is building, the update may be staged but not committed
   (`staged-pending-integration`). The next deployment of `main` resolves that. Nothing is

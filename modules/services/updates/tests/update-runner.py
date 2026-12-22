@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch, MagicMock
 
@@ -456,6 +457,23 @@ else:
             self.assertTrue(self.git('branch', '--list', branch).strip())
         self.assertEqual(json.loads((state/'failed-candidate.json').read_text()), details)
 
+    def test_interrupted_run_leaves_no_worktree(self):
+        self.setup_pipeline()
+        tree = Path(self.config['state'])/'worktrees/20261024-210015'
+        tree.parent.mkdir(parents=True, exist_ok=True)
+        home = Path(self.config['state'])/'command-home'
+        home.mkdir(exist_ok=True)
+        private = lambda *args: candidate.git(self.config['git'], self.repo, home, *args).decode()
+        private('worktree', 'add', '-b', 'codex/updates/20261024-210015', str(tree), 'HEAD')
+        other = self.root/'other-worktree'
+        self.git('worktree', 'add', '--detach', str(other), 'HEAD')
+        shutil.rmtree(other)
+        self.git('checkout', '-b', 'other-work')
+        self.assertEqual(runner.run(self.config, candidate)['status'], 'deferred')
+        self.assertFalse(tree.exists())
+        self.assertNotIn('20261024', private('worktree', 'list'))
+        self.assertIn('other-worktree', self.git('worktree', 'list'), 'foreign worktrees stay registered')
+
     def test_precommit_failure_preserves_previous_failed_candidate_details(self):
         self.setup_pipeline()
         retained = Path(self.config['state']) / 'failed-candidate.json'
@@ -492,7 +510,8 @@ else:
         runner.track_deferral(self.root, initial, now=100)
         self.assertNotIn('attentionRequired', initial)
         repeated = dict(initial)
-        runner.track_deferral(self.root, repeated, now=100+86400)
+        # The daily timer never fires exactly 24 hours apart.
+        runner.track_deferral(self.root, repeated, now=100+86399)
         self.assertTrue(repeated['attentionRequired'])
         self.assertIn('Attention required', runner.format_result(repeated))
         changed = dict(status='deferred', reason='checkout busy')
@@ -554,6 +573,18 @@ else:
         self.assertEqual(self.git('rev-parse','HEAD').strip(),self.head)
         self.assertEqual((self.repo/'flake.lock').read_bytes(),original)
         self.assertIn('codex-cli',json.loads((self.repo/runner.POLICY).read_text())['holds'])
+        # The same candidate waits today and is tried again by tomorrow's run.
+        for age, tried in ((3600, False), (86399, True)):
+            attempt = Path(self.config['state'])/'attempt.json'
+            attempt.write_text(json.dumps(json.loads(attempt.read_text()) | {'time': time.time() - age}))
+            with patch.object(runner,'revision',return_value='2'*40), patch.object(runner,'community',return_value='26.930.31730'), \
+                 patch.object(runner,'fetch',side_effect=self.public_fetch), \
+                 patch.object(runner,'controller',side_effect=runner.UpdateDenied(dict(stage='build', code='build-failed', summary='denied', diagnostics='actual Nix failure'))) as controller:
+                try:
+                    runner.run(self.config,candidate)
+                except ValueError:
+                    pass
+            self.assertEqual(controller.called, tried)
         retained = json.loads((Path(self.config['state'])/'failed-candidate.json').read_text())
         self.assertEqual(retained['diagnostics'], 'actual Nix failure')
         self.assertEqual(retained['stage'], 'build')
