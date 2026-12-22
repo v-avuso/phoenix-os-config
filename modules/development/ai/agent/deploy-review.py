@@ -125,6 +125,9 @@ class BuildError(ValueError):
         super().__init__(code)
 
 
+BUILD_HEARTBEAT = 'Phoenix update: Build still running\n'
+
+
 def run_build(argv, *, env=None, timeout=3600, progress=None):
     """Stream routine Nix build stderr; bound retained data, not build verbosity.
 
@@ -155,7 +158,7 @@ def run_build(argv, *, env=None, timeout=3600, progress=None):
                 if os.fstat(output.fileno()).st_size > 65536:
                     raise BuildError('build-output-limit', tail)
                 if progress and time.monotonic() >= next_heartbeat:
-                    progress('Phoenix update: Build still running\n')
+                    progress(BUILD_HEARTBEAT)
                     next_heartbeat = time.monotonic() + 30
                 for key, _ in selector.select(.1):
                     data = os.read(key.fileobj.fileno(), 4096)
@@ -170,7 +173,7 @@ def run_build(argv, *, env=None, timeout=3600, progress=None):
             except subprocess.TimeoutExpired:
                 raise BuildError('build-timeout', tail) from None
             if status:
-                raise BuildError('build-failed', tail)
+                raise BuildError('input-hash-mismatch' if 'NAR hash mismatch in input' in tail else 'build-failed', tail)
             if os.fstat(output.fileno()).st_size > 65536:
                 raise BuildError('build-output-limit', tail)
             output.seek(0)
@@ -628,8 +631,33 @@ def warn_deployment_diff(config, files, modes):
         pass  # The protected controller supplies the defining review/binding checks.
 
 
-FAILURE_STAGES = frozenset("request freeze baseline routine-policy build closure-binding review verdict baseline-recheck activation authentication source-transport protocol reservation disruption override".split())
-FAILURE_CODES = frozenset("policy-transition-required successor-controller-binding-invalid source-capacity-exceeded wire-capacity-exceeded review-adapter-unsupported review-cli-incompatible-suspected review-model-unavailable-suspected review-rate-limit-suspected review-transport-failed-suspected invalid-or-denied rejected-or-failed timeout invalid-json io-failed operator-authentication-required rollback-incomplete unsafe-execution-guard mutation-still-running missing-binding baseline-changed profile-changed source-mismatch spool-recovery-required invalid-capability routine-resource-busy model-denied reviewer-invocation-failed review-invocation-failed review-authentication-failed review-authentication-missing review-startup-failed review-timeout review-output-limit review-context-oversized context-compacted context-request-invalid context-request-oversized schema-invalid binding-mismatch worker-envelope-invalid security-policy-changed security-approval-required approved-checkpoint-required approval-state-changed inspection-required pending-capacity pending-binding-invalid pending-caller-invalid pending-state-changed toolchain-transition-required vouch-unavailable vouch-failed vouch-binding-invalid operator-declined operator-session-unavailable operator-session-locked operator-approval-unavailable".split())
+FAILURE_STAGES = frozenset("request freeze baseline routine-policy build sources closure-binding review verdict baseline-recheck activation authentication source-transport protocol reservation disruption override".split())
+# Every code the isolated reviewer may report; anything else is an invalid envelope.
+REVIEW_CODES = frozenset("""
+    binding-mismatch context-compacted context-request-invalid context-request-oversized
+    review-adapter-unsupported review-authentication-failed review-authentication-missing
+    review-cli-incompatible-suspected review-context-oversized review-invocation-failed
+    review-limit-exceeded review-model-unavailable-suspected review-output-limit
+    review-rate-limit-suspected review-startup-failed review-timeout review-transport-failed-suspected
+    reviewer-invocation-failed schema-invalid
+""".split())
+FAILURE_CODES = REVIEW_CODES | frozenset("""
+    approval-state-changed approved-checkpoint-required baseline-arguments-denied
+    baseline-authentication-required baseline-changed baseline-policy-mismatch
+    baseline-provenance-invalid baseline-provenance-missing baseline-runtime-mismatch
+    baseline-state-changed baseline-target-mismatch baseline-verification-failed build-failed
+    build-output-limit build-timeout download-unverified input-hash-mismatch input-origin-unverified
+    inspection-required invalid-capability invalid-json invalid-or-denied io-failed missing-binding
+    model-denied mutation-still-running operator-approval-unavailable operator-authentication-required
+    operator-declined operator-session-locked operator-session-unavailable pending-binding-invalid
+    pending-caller-invalid pending-capacity pending-state-changed policy-transition-required
+    profile-changed rejected-or-failed rollback-incomplete routine-resource-busy
+    security-approval-required security-policy-changed security-toolchain-changed
+    source-capacity-exceeded source-mismatch spool-recovery-required
+    successor-controller-binding-invalid timeout toolchain-transition-required unsafe-execution-guard
+    update-base-not-installed vouch-binding-invalid vouch-failed vouch-unavailable
+    wire-capacity-exceeded worker-envelope-invalid
+""".split())
 
 
 def reviewer_explanation(summary):
@@ -667,7 +695,7 @@ def deployment_failure(result, config=None):
     if (isinstance(findings, list) and len(findings) <= 64 and all(
             isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9_.:@-]{1,256}", item) for item in findings)):
         display["findings"] = findings
-    if code in {'policy-transition-required', 'toolchain-transition-required'}:
+    if stage == 'sources' or code in {'policy-transition-required', 'toolchain-transition-required'}:
         summary = result.get('summary', '')
         if isinstance(summary, str):
             summary = ''.join(c for c in summary[:1000] if not unicodedata.category(c).startswith('C'))

@@ -740,10 +740,7 @@ def process_inner(config, request, uid, pid, state):
                     raise DeploymentFailure('verdict', 'worker-envelope-invalid')
                 if result['status'] == 'error':
                     code = result.get('code')
-                    if code not in {'review-cli-incompatible-suspected', 'review-model-unavailable-suspected', 'review-rate-limit-suspected', 'review-transport-failed-suspected', 'review-adapter-unsupported', 'reviewer-invocation-failed', 'review-invocation-failed', 'review-startup-failed',
-                            'review-authentication-missing', 'review-authentication-failed', 'review-timeout', 'review-limit-exceeded',
-                            'review-output-limit', 'schema-invalid', 'binding-mismatch', 'context-compacted',
-                            'review-context-oversized', 'context-request-invalid', 'context-request-oversized'}:
+                    if code not in review.REVIEW_CODES:
                         code = 'worker-envelope-invalid'
                     raise DeploymentFailure('review', code)
                 if set(result) != {'status', 'verdict'}:
@@ -1521,6 +1518,8 @@ def serve(config):
                 print(json.dumps(dict(event='review-explanation-read', uid=uid, pid=pid)), flush=True)
             elif command_request:
                 print(json.dumps(dict(event='registered-command',uid=uid,pid=pid,ok=result.get('ok',False),code=result.get('code','command-error'))),flush=True)
+            elif 'authorization' in request:
+                print(json.dumps(dict(event='preflight', uid=uid, pid=pid, **result)), flush=True)
             else:
                 print(json.dumps(dict(event='activated', uid=uid, pid=pid, **result)), flush=True)
         except Exception as error:

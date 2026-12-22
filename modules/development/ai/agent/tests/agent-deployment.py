@@ -265,6 +265,22 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn('activated', journal.getvalue())
         process.assert_not_called()
 
+    def test_answered_authorization_question_is_not_journaled_as_activation(self):
+        handlers = {}; connection = mock.Mock(); listener = mock.Mock()
+        listener.accept.return_value = (connection, None)
+        connection.getsockopt.return_value = deploy.struct.pack('3i', 22, 1000, 1000)
+        connection.recv.return_value = b'{"authorization":{}}\n'
+        def preflight(*_args):
+            handlers[deploy.signal.SIGUSR1](deploy.signal.SIGUSR1, None)
+            return dict(ok=True, decision='human')
+        with mock.patch.object(deploy.os, 'getuid', return_value=0), \
+             mock.patch.object(deploy.socket, 'socket', return_value=listener), \
+             mock.patch.object(deploy.signal, 'signal', side_effect=lambda sig, handler: handlers.update({sig: handler})), \
+             mock.patch.object(deploy.authorization, 'preflight', side_effect=preflight), \
+             contextlib.redirect_stdout(io.StringIO()) as journal:
+            deploy.serve({'clientUid': 1000})
+        self.assertEqual(json.loads(journal.getvalue())['event'], 'preflight')
+
     def test_vouch_socket_request_reaches_only_the_vouch_handler(self):
         handlers = {}; connection = mock.Mock(); listener = mock.Mock()
         listener.accept.return_value = (connection, None)

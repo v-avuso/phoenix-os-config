@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Focused fixtures for frozen-source review binding; no network or activation."""
+import ast
 import importlib.util
 import contextlib
 import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import threading
@@ -28,6 +30,23 @@ def claude_result(verdict):
 
 
 class ReviewTests(unittest.TestCase):
+    def test_every_reported_failure_is_known_to_the_client(self):
+        # An unknown code reaches the operator only as "invalid-or-denied".
+        owner = Path(__file__).resolve().parents[1]
+        found = set()
+        for name in ("deployment.py", "deploy-review.py"):
+            for node in ast.walk(ast.parse((owner / name).read_text())):
+                called = getattr(node.func, "id", getattr(node.func, "attr", "")) if isinstance(node, ast.Call) else ""
+                if called not in {"DeploymentFailure", "ReviewVerdictError", "BuildError"}:
+                    continue
+                if called == "DeploymentFailure" and isinstance(node.args[0], ast.Constant):
+                    self.assertIn(node.args[0].value, review.FAILURE_STAGES)
+                code = node.args[1 if called == "DeploymentFailure" else 0]
+                found |= {item.value for item in ast.walk(code) if isinstance(item, ast.Constant)
+                          and isinstance(item.value, str) and re.fullmatch("[a-z]+(-[a-z]+)+", item.value)}
+        self.assertGreater(len(found), 30)
+        self.assertEqual(found - review.FAILURE_CODES, set())
+
     def test_native_operator_failures_reach_shared_cli_formatter(self):
         root = Path(__file__).resolve().parents[5]
         spec = importlib.util.spec_from_file_location('operator_deployment', root / 'modules/development/ai/agent/deployment.py')
