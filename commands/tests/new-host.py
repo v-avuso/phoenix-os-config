@@ -25,6 +25,7 @@ class NewHostTests(unittest.TestCase):
         self.tool('nixos-generate-config', f"echo '{HARDWARE}'; echo \"$*\" > {self.root}/arguments")
         self.tool('sudo', 'exec "$@"')
         self.tool('hyprctl', 'exit 1')
+        self.tool('swapon', 'true')
 
     def tool(self, name, body):
         path = self.bin / name
@@ -46,8 +47,8 @@ class NewHostTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         host = self.repo / 'hosts/laptop'
         self.assertEqual((host / 'hardware-configuration.nix').read_text().strip(), HARDWARE)
-        self.assertFalse((host / 'facts.nix').exists())
-        self.assertNotIn('facts', (host / 'default.nix').read_text())
+        self.assertEqual(self.value(host / 'facts.nix'), {})
+        self.assertIn('--monitors > hosts/laptop/facts.nix', result.stdout)
         tracked = subprocess.run(['git', '-C', self.repo, 'ls-files'], capture_output=True, text=True).stdout
         self.assertIn('hosts/laptop/hardware-configuration.nix', tracked)
 
@@ -57,6 +58,7 @@ class NewHostTests(unittest.TestCase):
         self.tool('hyprctl', f"echo '{json.dumps(monitors)}'")
         self.assertEqual(self.run_script('desk').returncode, 0)
         self.assertIn('./facts.nix', (self.repo / 'hosts/desk/default.nix').read_text())
+        self.assertEqual(self.run_script('--monitors').stdout, (self.repo / 'hosts/desk/facts.nix').read_text())
         self.assertEqual(self.value(self.repo / 'hosts/desk/facts.nix')['phoenix']['host']['monitors'], [
             dict(output='DP-1', mode='2560x1440@59.95', position='0x0', scale=1, firstWorkspace=1),
             dict(output='HDMI-A-1', mode='3840x2160@239.99', position='2400x0', scale=1.6,
@@ -66,6 +68,24 @@ class NewHostTests(unittest.TestCase):
         self.assertEqual(self.run_script('laptop', '--root', '/mnt').returncode, 0)
         self.assertEqual((self.root / 'arguments').read_text().split(),
                          ['--show-hardware-config', '--root', '/mnt'])
+
+    def test_the_running_installer_is_not_described(self):
+        for kind in ('tmpfs', 'overlay'):
+            self.tool('nixos-generate-config', f'''cat <<'X'
+{{ fileSystems."/" =
+    {{ device = "none";
+      fsType = "{kind}";
+    }}; }}
+X''')
+            result = self.run_script('laptop')
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('--root /mnt', result.stderr)
+        self.assertFalse((self.repo / 'hosts/laptop').exists())
+
+    def test_encrypted_swap_missing_from_the_generated_file_is_reported(self):
+        self.tool('swapon', 'echo /dev/dm-1')
+        self.tool('lsblk', 'case "$2" in TYPE) echo crypt ;; NAME) echo luks-swap ;; esac')
+        self.assertIn('boot.initrd.luks.devices."luks-swap"', self.run_script('laptop').stdout)
 
     def test_refuses_existing_hosts_bad_names_and_missing_root(self):
         (self.repo / 'hosts/laptop').mkdir()
