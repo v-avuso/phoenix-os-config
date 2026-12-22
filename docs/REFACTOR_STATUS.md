@@ -30,7 +30,8 @@ Merge and deploy each step in one sitting; the nightly update runs at 21:00.
    fingerprint, so it needs an authorized security-policy handover: deploy, then confirm the
    pending request with `phoenix-security-override`. The request must show the fingerprints
    `d1c97e47…` → `0cb9009d…`.
-2. **This branch.** Rebase onto `main`, compare fingerprints with the installed ones, and
+2. **This branch.** Rebase onto `main` (only `docs/AGENT_SANDBOX.md` and the updates
+   README conflict: keep this branch's text and write 8 MiB; tried, all checks pass), compare fingerprints with the installed ones, and
    deploy with `phoenix-test`. The difference is larger than the reviewer accepts, so it
    ends in one authorized override. Check the desktop, then `phoenix-switch`.
 3. **The name `metal-4tb`,** after one successful nightly update. The deployment policy and
@@ -47,4 +48,4 @@ Going back is always possible from the boot menu.
 - `codex/nixos-26.11-graphics-trial` is untouched. Replaying it with
   `git cherry-pick -m 2 c630204` places five of its six files by itself; its NVIDIA block now
   belongs in `hosts/phoenix/graphics.nix`. The result evaluates and its checks pass.
-- Secure Boot and TPM unlocking build to the same files as before.
+- Secure Boot and TPM unlocking (prepared, keys not yet enrolled) build to the same files as before.
