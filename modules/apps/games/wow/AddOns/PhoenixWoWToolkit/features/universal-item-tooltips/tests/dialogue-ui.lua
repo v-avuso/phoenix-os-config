@@ -2,7 +2,9 @@
 local root, upstream = assert(arg[1]), assert(arg[2])
 local toc = assert(io.open(upstream .. '/DialogueUI.toc'))
 local version = toc:read('*a'):match('## Version:%s*([^\r\n]+)'); toc:close()
-assert(version == '1.0.7' or version == '1.0.7 b' or version == '1.0.7 c', 'This investigation targets the installed Dialogue UI 1.0.7')
+assert(version, 'Dialogue UI version')
+local errors={}
+geterrorhandler=function() return function(message) errors[#errors+1]=message end end
 unpack = table.unpack or unpack
 local function noop() end
 local frames, timers, combat = {}, {}, false
@@ -196,8 +198,13 @@ end
 local found, reason = T.DialogueTooltip.Find(version)
 local shared=addon.SharedTooltip
 assert(found==shared and not reason and not shared.PreviewModel, 'find actual renderer before first quest hover')
-assert(not T.DialogueTooltip.Find('unknown'))
-assert(not T.DialogueTooltip.Find('1.0.7 unverified'), 'uninspected suffix releases still fail closed')
+assert(T.DialogueTooltip.Find('9.9 unfamiliar')==shared, 'an unfamiliar release with the same interface works')
+assert(not T.DialogueTooltip.Find(false), 'Dialogue UI is not loaded')
+for _,name in ipairs({'Layout','GetItemID','AddComparisonItems'}) do
+    local method=shared[name]; shared[name]=false
+    local none,why=T.DialogueTooltip.Find('9.9 unfamiliar'); shared[name]=method
+    assert(not none and why:find(name,1,true) and why:find('9.9 unfamiliar',1,true), 'a missing capability is named: '..tostring(why))
+end
 assert(T.feature.defaults.framing=='native' and T.feature.defaults.appearance=='dialogueUI',
     'fresh settings retain the installed background skin and Dialogue UI content')
 -- SetHyperlink alone bypasses item-aware processing in the original source.
@@ -325,9 +332,9 @@ shared:Hide(); hover()
 feature:Disable(); assert(not shared:IsShown() and source.alpha==0.6)
 -- Unavailable versions keep the original presentation and compact native option.
 feature:Enable(); hover()
-C_AddOns.GetAddOnMetadata=function() return 'changed' end
+C_AddOns.IsAddOnLoaded=function() return false end
 source:Show(); assert(not feature.adapter.lease and source.alpha==0.6)
-C_AddOns.GetAddOnMetadata=function() return version end
+C_AddOns.IsAddOnLoaded=function() return true end
 hover()
 comparisonMethod=1
 source:Show(); assert(not feature.adapter.lease and source.alpha==0.6,'unproven combined weapon comparison stays native')
@@ -620,4 +627,45 @@ assert(summon.view.PreviewModel.Model1.frameBuffer,'owned framebuffer remains in
 assert(comparison.alpha==1 and not styled.view:IsShown(),'disable restores all owned panes')
 if arg[3] then print('Executed Blizzard original CreateComparisonItem with the mirrored Dialogue UI item data') end
 print('Dialogue UI original renderer + production adapter: native annotation mirror, upstream theme/fonts/model/Shift, stable rebuilds, alpha restoration, comparison placement, quest takeover, version and non-item fallback passed')
+assert(#errors==0, errors[1])
+-- A release that breaks inside: the native tooltip stays, and the reason is kept.
+local function breaks(method)
+    source:Hide(); source.primaryData=data; comparison:Hide(); second:Hide(); drain()
+    local broken=T.DialogueTooltip.New()
+    broken.request=function() end
+    local original=shared[method]
+    assert(broken:Bind()==shared)
+    source.alpha=0.6; source.shown=true
+    shared[method]=function() error('changed in this release') end
+    local shown=broken:Show(source,data,'item:candidate')
+    shared[method]=original
+    assert(not shown and not broken.lease and source.alpha==0.6 and not shared:IsShown(), method)
+    assert(not broken.writing and not broken.rendering and broken.reason:find('changed in this release'), method)
+    assert(#errors==1, 'reported once'); errors={}
+    assert(not broken:Show(source,data,'item:candidate') and #errors==0, 'not tried again before a reload')
+end
+-- The separate panes for comparisons, mounts and pets: same promise, for all of them.
+do
+    local view=styled.view
+    local base=T.DialogueTooltip.base
+    assert(base and view)
+    comparison.primaryData=getData('item:equipped');comparison.primaryData.type=0
+    comparison:Show();comparison.alpha=0.7
+    feature.style.enabled=true
+    view.ProcessTooltipDataLines=function() error('changed in this release') end
+    view.Hide=view.ProcessTooltipDataLines
+    feature.style:Refresh(comparison)
+    assert(#errors==1,'reported once: '..tostring(errors[2] or #errors)); errors={}
+    assert(not styled.active and not styled.view and not view:IsShown() and comparison.alpha==0.7,'native pane stays visible')
+    feature.style:Refresh(comparison)
+    assert(#errors==0 and comparison.alpha==0.7,'not tried again before a reload')
+    feature.style.enabled=false;comparison:Hide();drain();T.DialogueTooltip.base=base
+end
+feature:Disable()
+breaks('SetOwner'); breaks('ProcessTooltipData'); breaks('Show')
+local init=T.DialogueTooltip.preview.Init
+T.DialogueTooltip.preview.Init=function() error('changed in this release') end
+assert(not T.DialogueTooltip.CreateBody() and #errors==1)
+T.DialogueTooltip.preview.Init=init
+assert(not T.DialogueTooltip.CreateBody() and #errors==1, 'a broken body is not tried again')
 print('NOT TESTED: GPU pixels, live bags/AH, arbitrary custom widgets, combat/taint or quest handoffs inside WoW')

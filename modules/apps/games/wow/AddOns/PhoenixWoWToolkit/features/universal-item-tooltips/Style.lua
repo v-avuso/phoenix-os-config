@@ -233,6 +233,19 @@ function Style:Release(source)
     end
 end
 
+-- Drawing failed: show the native tooltips again, without calling the broken renderer.
+function Style:DropBodies()
+    for source,state in pairs(self.states) do
+        local view=state.view
+        if view then
+            view.Hide=view.HideFrame
+            view:Hide()
+            self:Release(source)
+            state.view=nil
+        end
+    end
+end
+
 -- Chain comparison panes against the actual rendered neighbor. Native shopping
 -- anchors describe smaller Blizzard panes and cannot space our wider text views.
 function Style:Place()
@@ -319,19 +332,22 @@ function Style:Refresh(source)
     if not state.active or state.signature~=signature then
         local allowed=not source.CompareHeader or self.settings.equippedPreviews~=false
         local retained=allowed and state.view.usePreviewModel and state.view.hyperlink==link
-        state.view.previewAllowed=allowed
-        state.view.creaturePreview=creature
-        if retained then state.view.usePreviewModel=false end
-        state.view:ClearLines()
-        state.view.hyperlink=link
-        state.view.reusePreview=retained
-        if source.CompareHeader and source.CompareHeader.Label then
-            local text=source.CompareHeader.Label:GetText()
-            if public(text) and text then state.view:AddLeftLine(text,1,0.82,0,false,nil,3) end
-        end
-        state.view:ProcessTooltipDataLines(data.lines,1)
-        state.view:Show(true)
-        state.view.reusePreview=nil
+        local drawn=Toolkit.DialogueTooltip.TryBody(function()
+            state.view.previewAllowed=allowed
+            state.view.creaturePreview=creature
+            if retained then state.view.usePreviewModel=false end
+            state.view:ClearLines()
+            state.view.hyperlink=link
+            state.view.reusePreview=retained
+            if source.CompareHeader and source.CompareHeader.Label then
+                local text=source.CompareHeader.Label:GetText()
+                if public(text) and text then state.view:AddLeftLine(text,1,0.82,0,false,nil,3) end
+            end
+            state.view:ProcessTooltipDataLines(data.lines,1)
+            state.view:Show(true)
+            state.view.reusePreview=nil
+        end)
+        if not drawn then self:DropBodies();return end
         state.signature=signature
     end
     if not state.active then

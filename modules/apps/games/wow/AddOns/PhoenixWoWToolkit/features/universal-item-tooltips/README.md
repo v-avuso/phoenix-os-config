@@ -30,8 +30,7 @@ without resetting account settings.
 ## Implementation and boundaries
 
 `Comparison.lua` delegates pairing and deltas to native C_TooltipComparison APIs.
-`DialogueUI.lua` gates internal reuse to Dialogue UI **1.0.7, 1.0.7 b, and 1.0.7 c**, discovering its unique
-ordinary shared frame once. It leases the singleton for GameTooltip item hovers;
+`DialogueUI.lua` finds Dialogue UI's unique ordinary shared frame once. It leases the singleton for GameTooltip item hovers;
 Dialogue UI quest ownership takes priority. Native frames keep their original data,
 owner, processing and input, with alpha masked only after successful replacement.
 Finished public text, both columns, colors, inline icons and semantic price rows are
@@ -230,20 +229,11 @@ investigate, not evidence that a restart or another layer adjustment is needed.
 
 ## Compatibility and background ownership
 
-Dialogue UI 1.0.7, 1.0.7 b, and 1.0.7 c are explicitly accepted. The four inspected tooltip and
-callback files have identical hashes in 1.0.7 and 1.0.7 b. The installed 1.0.7 c
-renderer passes the source-backed preview, comparison, and ownership checks. Other versions remain native
-until inspected; `/pwttip` includes the full installed version. The upstream-backed
-test reads the entire TOC version line, including suffixes, so its metadata matches
-the actual client rather than silently dropping the suffix.
-
-The intended compatibility strategy is to discover the renderer across releases,
-verify the interfaces used for rendering and ownership, and keep the installed
-version in `/pwttip` for diagnosis. Keep native tooltips visible until the relevant
-replacement is ready. If initialization or rendering fails, release Toolkit
-ownership and restore native visibility and attachments. Cover an unfamiliar
-compatible version, missing capabilities, and an error after partial setup before
-retiring the current allowlist.
+Any Dialogue UI release works as long as it still has every method listed at the top of
+`DialogueUI.lua`; the version is only shown in `/pwttip`. When a method is missing, or
+Dialogue UI fails during setup or display, the native tooltip stays until the next
+reload. The error is reported once and `/pwttip` names the reason. An earlier list of
+accepted versions switched the feature off with every small upstream release.
 
 Default framing leaves native tooltip providers alone. For our replacement content,
 ElvUI Tooltip:SetStyle constructs the background on an owned ordinary frame, allowing

@@ -3,7 +3,9 @@ local Dialogue = {}
 Toolkit.DialogueTooltip = Dialogue
 local Adapter = {}; Adapter.__index = Adapter
 local required = { "ProcessInfo", "ProcessTooltipData", "ShowItemComparison", "DisplayModel", "ShowHotkey", "GetHyperlink", "SetQuestItem" }
-local baseMethods = { "InitFrame", "UpdatePixel", "HideHotkey", "GetLeftLineText", "NumLines", "ClearLines", "SetFrameAlpha", "Show", "Hide", "Layout",
+-- Used once the renderer is found. Releases may change; missing names keep native tooltips.
+local capabilities = { "GetItemID", "AddComparisonItems", "ProcessItemExternal" }
+local baseMethods = { "UpdatePixel", "HideHotkey", "GetLeftLineText", "NumLines", "ClearLines", "SetFrameAlpha", "Show", "Hide", "Layout",
     "LoadTheme", "LayoutNextUpdate", "SetOwner", "SetLineFont", "SetLineAlignment", "AcquireFontString", "AddText", "AddIcon",
     "AddLeftLine", "AddRightLine", "AddBlankLine", "ProcessTooltipDataLines" }
 local function public(value) return not (issecretvalue and issecretvalue(value)) end
@@ -13,18 +15,21 @@ local function safe(frame)
         and not (frame.IsAnchoringSecret and frame:IsAnchoringSecret())
 end
 
+local function callable(value) return public(value) and type(value) == "function" end
+-- Report an error of the other add-on once, with its stack, and carry on natively.
+local function try(action)
+    return xpcall(action, function(message) geterrorhandler()(message); return message end)
+end
+
 function Dialogue.Find(version)
-    if version ~= "1.0.7" and version ~= "1.0.7 b" and version ~= "1.0.7 c" then
-        return nil, "unverified Dialogue UI version: " .. tostring(version)
-    end
+    if not version then return nil, "Dialogue UI is not loaded" end
     local found
     local frame = EnumerateFrames()
     while frame do
         if safe(frame) then
             local matches = true
             for _, name in ipairs(required) do
-                local value = frame[name]
-                if not public(value) or type(value) ~= "function" then matches = false; break end
+                if not callable(frame[name]) then matches = false; break end
             end
             if matches then
                 if found then return nil, "ambiguous renderer" end
@@ -34,46 +39,62 @@ function Dialogue.Find(version)
         frame = EnumerateFrames(frame)
     end
     if not found then return nil, "renderer not found" end
-    if found.InitFrame and not Dialogue.base then
-        Dialogue.base = {}
-        for _, name in ipairs(baseMethods) do Dialogue.base[name] = found[name] end
-        -- These inspected 1.0.7 functions and their model callbacks use self,
-        -- unlike the singleton comparison/event closures. Keep upstream code in place.
-        if found.Init and found.GetItemID then
-            Dialogue.preview = {Init=found.Init, DisplayModel=found.DisplayModel,
-                GetItemID=found.GetItemID, GetHyperlink=found.GetHyperlink}
+    for _, names in ipairs({ capabilities, baseMethods }) do
+        for _, name in ipairs(names) do
+            if not callable(found[name]) then
+                return nil, "Dialogue UI " .. tostring(version) .. " has no " .. name
+            end
         end
+    end
+    -- Dialogue UI drops both setup functions after its own first tooltip.
+    if Dialogue.base == nil and callable(found.Init) and callable(found.InitFrame) then
+        Dialogue.base = { InitFrame = found.InitFrame }
+        for _, name in ipairs(baseMethods) do Dialogue.base[name] = found[name] end
+        -- These functions and their model callbacks use self, unlike the
+        -- singleton comparison/event closures. Keep upstream code in place.
+        Dialogue.preview = {Init=found.Init, DisplayModel=found.DisplayModel,
+            GetItemID=found.GetItemID, GetHyperlink=found.GetHyperlink}
     end
     return found
 end
 
 -- Borrow only self-based base-renderer methods. Private singleton event,
 -- comparison and hotkey closures are deliberately not cloned.
-function Dialogue.CreateBody()
-    if not Dialogue.base or not Dialogue.base.InitFrame then return end
+local function buildBody()
     local view = CreateFrame("Frame")
     view.ShowFrame, view.HideFrame = view.Show, view.Hide
     for name, method in pairs(Dialogue.base) do view[name] = method end
     view:SetIgnoreParentScale(true); view:SetIgnoreParentAlpha(true)
     view:SetFrameStrata("TOOLTIP"); view:SetClampedToScreen(true)
     view:ClearLines()
-    local preview=Dialogue.preview
-    if preview then
-        view.GetItemID,view.GetHyperlink=preview.GetItemID,preview.GetHyperlink
-        preview.Init(view)
-        -- Isolate this toolkit-owned model from other UI model depth buffers.
-        -- Set once: toggling framebuffers off can leave an existing model blank.
-        if view.PreviewModel.Model1.SetIsFrameBuffer then view.PreviewModel.Model1:SetIsFrameBuffer(true) end
-        view.DisplayModel=function(self)
-            if self.previewAllowed==false then
-                self.usePreviewModel=false;self.PreviewFrame:Hide()
-            elseif self.reusePreview then
-                self.usePreviewModel=true;self.PreviewFrame:Show()
-            elseif self.creaturePreview then Toolkit.CreaturePreview.Display(self,self.creaturePreview)
-            else preview.DisplayModel(self) end
-        end
-    else view:InitFrame() end
+    local preview = Dialogue.preview
+    view.GetItemID, view.GetHyperlink = preview.GetItemID, preview.GetHyperlink
+    preview.Init(view)
+    -- Isolate this toolkit-owned model from other UI model depth buffers.
+    -- Set once: toggling framebuffers off can leave an existing model blank.
+    if view.PreviewModel.Model1.SetIsFrameBuffer then view.PreviewModel.Model1:SetIsFrameBuffer(true) end
+    view.DisplayModel = function(self)
+        if self.previewAllowed == false then
+            self.usePreviewModel = false; self.PreviewFrame:Hide()
+        elseif self.reusePreview then
+            self.usePreviewModel = true; self.PreviewFrame:Show()
+        elseif self.creaturePreview then Toolkit.CreaturePreview.Display(self, self.creaturePreview)
+        else preview.DisplayModel(self) end
+    end
     return view
+end
+
+function Dialogue.CreateBody()
+    if not Dialogue.base then return end
+    local ok, view = Dialogue.TryBody(buildBody)
+    if ok then return view end
+end
+
+-- After an error no body is drawn again until the next reload.
+function Dialogue.TryBody(action)
+    local ok, result = try(action)
+    if not ok then Dialogue.base = false end
+    return ok, result
 end
 
 -- Mirror public rendered text, including other add-ons' additions, rather than
@@ -186,6 +207,14 @@ function Adapter:Release(skipNativeRestore, reason)
     end
 end
 
+-- Keep native tooltips until the next reload.
+function Adapter:Fail(message)
+    self.writing, self.rendering, self.refreshModel = false, false, false
+    self:Release(false, "renderer failed")
+    if safe(self.renderer) then self.writing = true; self.renderer:Hide(); self.writing = false end
+    self.renderer, self.reason = nil, "Dialogue UI " .. tostring(self.version) .. " failed: " .. tostring(message)
+end
+
 function Adapter:Bind()
     local version = C_AddOns.IsAddOnLoaded("DialogueUI") and C_AddOns.GetAddOnMetadata("DialogueUI", "Version") or false
     if self.checked and self.version == version then return self.renderer end
@@ -194,7 +223,13 @@ function Adapter:Bind()
     local renderer, reason = Dialogue.Find(version)
     self.renderer, self.reason = renderer, reason
     if not renderer then return end
-    -- 1.0.7's Show always dresses the model again, even for a text-only refresh.
+    local ok, message = try(function() self:Attach(renderer) end)
+    if not ok then self:Fail(message) end
+    return self.renderer
+end
+
+function Adapter:Attach(renderer)
+    -- Dialogue UI's Show always dresses the model again, even for a text-only refresh.
     -- Reuse only our same-item preview; upstream/quest calls retain the original path.
     local displayModel = renderer.DisplayModel
     renderer.DisplayModel = function(view, ...)
@@ -256,7 +291,6 @@ function Adapter:Bind()
             if actual ~= renderer then self.reason = "renderer identity changed"; self:Release() end
         end)
     end
-    return renderer
 end
 
 function Adapter:Place()
@@ -393,12 +427,16 @@ function Adapter:Show(source, data, link, force)
     local alpha = self.lease and self.lease.source == source and self.lease.alpha or source:GetAlpha()
     if not public(alpha) then self:Release(); return false end
     self.writing = true
-    renderer:SetOwner(owner, "ANCHOR_NONE")
-    self.rendering = true
-    self.refreshModel = force
-    renderer:ClearLines()
-    local rendered = renderer:ProcessTooltipData(snapshot)
-    if rendered then renderer:Show(true) end -- Global hover is immediate; quest delay is unchanged.
+    local ok, rendered = try(function()
+        renderer:SetOwner(owner, "ANCHOR_NONE")
+        self.rendering = true
+        self.refreshModel = force
+        renderer:ClearLines()
+        local processed = renderer:ProcessTooltipData(snapshot)
+        if processed then renderer:Show(true) end -- Global hover is immediate; quest delay is unchanged.
+        return processed
+    end)
+    if not ok then self:Fail(rendered); return false end
     self.rendering, self.writing, self.refreshModel = false, false, false
     if not rendered or not renderer:IsShown() then self:Release(); return false end
     self.lease = { source = source, owner = owner, link = link, alpha = alpha, signature = signature, data = data,
