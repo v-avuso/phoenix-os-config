@@ -1,6 +1,15 @@
-# thunar
+# Thunar
 
-User file-manager integration with safe image conversion and ZIP creation.
+The file manager with previews, image conversion, archives and live theme changes.
 
-Import `home.nix` from Home Manager. Tests and supporting fixtures live in
-`tests/`; run commands from the repository root using the [test index](../../tests/README.md).
+- **Create Archive** opens Engrampa with `.7z` as default. A password turns on
+  AES-256 encryption; "Encrypt the file list" also hides the file names.
+- **Create ZIP** and **Convert image** never overwrite a file. Conversion to JXL is
+  lossless and keeps the original.
+- **Theme:** Caelestia writes the colors, and a running window follows them. A
+  broken theme file keeps the last good colors. Removing rules can need a restart.
+- **Settings:** preferences and custom actions come from Nix. Bookmarks, history and
+  sessions belong to Thunar.
+
+`default.nix` installs Thunar with its plugins and [one patch](patches/README.md);
+`home.nix` holds preferences and actions.

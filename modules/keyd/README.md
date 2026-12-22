@@ -7,14 +7,14 @@
 - Resolve each symbol with one keyboard chord, without application-dependent
   Compose sequences, clipboard access or per-application remapping.
 
-`../default.nix` imports this module. It selects xkeyboard-config's maintained
+The module selects xkeyboard-config's maintained
 `us(altgr-weur)` variant, whose ordinary letters and punctuation retain US typing.
 Its third/fourth levels contain every required symbol. keyd emits single AltGr
 chords for those levels, and Shift+6 for the caret. Physical Right Alt also
 selects the variant's Western European symbols and dead keys.
 
-`../../desktop/caelestia/home.nix` passes the system's variant/options to Hyprland;
-`../home-manager/input.nix` does the same for Plasma. The normal locale Compose
+The [desktop wiring](../../desktop/default.nix) passes the variant and options to
+Hyprland. The normal locale Compose
 table remains available, but the Caps layer does not use it. Menu retains its
 normal meaning.
 

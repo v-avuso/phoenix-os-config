@@ -1,165 +1,84 @@
-# NixOS repository guidance
+# Working on Phoenix
 
-## Repository map and ownership
+NixOS configuration of a daily-used workstation. Read the
+[architecture](docs/ARCHITECTURE.md) before adding or moving anything, and the nested
+`AGENTS.md` of the folder you edit when your harness does not load it by itself.
+"The user" and "the operator" are the same person.
 
-- Nix files describe current configuration. The [README](README.md) is the
-  overview, the [operations guide](docs/OPERATIONS.md) covers current operation
-  and the [vision](docs/VISION.md) describes future direction.
-  Preserve cooling, authentication, and recovery constraints in the operational guides.
-- Keep reusable component sources separate from NixOS/Home Manager wiring;
-  deployment should reference those sources rather than maintain copies.
-  Multi-file Nix modules use a named directory with `default.nix`, enabled by an
-  import and minimal configuration; single-file modules may remain flat.
-  See [module boundaries](docs/ARCHITECTURE.md) for repository layout.
-- Keep agent policy and adapters under [agent containment](modules/development/ai/agent/README.md).
-- Keep local dependency patch files under `config/update-patches/`. Record why
-  each patch exists, where it applies, and the evidence required to retire it
-  in the [patch catalog](config/update-patches/README.md).
-- Build- or launch-time edits of files that routine updates replace must anchor
-  on short distinctive code, never line numbers or version/hash pins; apply all
-  or none, stay idempotent, and fail naming version, file and anchor. See the
-  [WoW patcher rule](modules/apps/games/wow/AGENTS.md) for the full checklist.
-- Read applicable nested `AGENTS.md` files before editing their subtrees when
-  your harness does not load them automatically. For [WoW add-ons](modules/apps/games/wow/AGENTS.md),
-  the [media pipeline](modules/apps/media/AGENTS.md), and
-  [Typst publishing](modules/apps/documents/typst/AGENTS.md), read the linked
-  guidance explicitly before editing, including any component guidance it names.
-- Follow the [configuration state guide](docs/CONFIGURATION_STATE.md) for application ownership.
-  Registered Caelestia/VSCodium experiments survive boot. Explicit `switch` and
-  `test` reassert baselines. Promote reviewed settings to Nix beforehand.
-- Keep [fan-policy reconciliation](hardware/fan-control/README.md) specialized and preserve hardware safety.
-- Update current operation in the operations guide/recovery/state guides and future direction
-  in VISION; component READMEs/design docs own local architecture and rationale.
+## Where to change what
 
-## Working rules
+- **A feature:** its own folder in `modules/`, `desktop/` or `hardware/`. Code, tests,
+  patches, README and agent rules stay together. Folders are found by name; add no
+  import lists. `git add` new files, or Nix does not see them.
+- **Something another module needs:** an option with a default, set in the parent's
+  `default.nix`. Never read files or options of a neighbour.
+- **Something only this computer has:** `hosts/phoenix/`.
+- **A fix for an upstream bug:** `<module>/patches/` with an entry in its `README.md`:
+  why, source, when it can go. Prefer settings and small workarounds to patches.
+- **An edit to files that updates replace** (at build or start): anchor on short
+  distinctive code, never on line numbers, versions or hashes. Apply all or nothing,
+  stay idempotent, and name version, file and anchor on failure. Full checklist:
+  [WoW rules](modules/apps/games/wow/AGENTS.md).
+- **Published modules** are edited here only; their repositories are mirrors.
+- **Working rules** like these: here or in the nearest `AGENTS.md`, never in agent memory
+  or project settings outside the repository.
 
-- This file and the nested `AGENTS.md` files are the only home for Phoenix's own
-  working rules. Commit improvements here, not to agent memory or outside project
-  settings. "The user" and "the operator" are the same person.
-- Run commands yourself, including privileged ones through the supported approval
-  flow; the user only answers the popup. Never ask them to copy-paste commands or
-  output. If blocked, fix the cause durably. Only steps that the security guidance
-  reserves for a human are exempt.
-- Prefer event-driven solutions (udev, systemd, D-Bus) over polling and fixed delays.
-- Prefer settings or small workarounds over patches that need upkeep.
+Prefer events (udev, systemd, D-Bus) to polling and fixed delays.
 
-## Local review and integration
+## Check
 
-- Use scoped Conventional Commit subjects for every commit, for example
-  `fix(wow): preserve hidden quick actions`. The body documents why the change
-  exists, for readers who arrive through `git blame`: `Problem:`, `Intent:` and
-  `Approach:` with rejected alternatives, plus `Sources:` and `Validation:` where
-  they add something, such as checks still missing. Small commits need one line of
-  intent. Apply the same format when amending or rewording commits.
+- `tests/run` runs all checks in parallel, `tests/run FOLDER` one module. See
+  [checks](tests/README.md).
+- Evaluate the system:
+  `nix eval --raw --no-write-lock-file .#nixosConfigurations.phoenix.config.system.build.toplevel.drvPath`
+- Changes that must not alter the system: compare that path, or `nix-diff`, before and after.
+- Never use `path:.` as a flake reference; it copies ignored private files into the store.
+- Do not update `flake.lock` as a side effect. For a changed input that supplies modules
+  or containment code, read the exact upstream difference and cite it.
+- A build proves nothing about screens, sound, fingerprints or reboots. Say so.
+- Changes to mutable settings, login or cooling keep the constraints in their module
+  READMEs, above all [fan control](hardware/fan-control/README.md).
 
-- This solo-maintainer project reviews and merges local branches into `main`.
-  A request for a PR/change proposal means a local review unless the operator
-  explicitly requests GitHub publication. Do not create GitHub PRs or push task
-  branches without explicit remote-publication authorization.
+## Commit
 
-- Gate deployment on the merge by chaining
-  `git merge --ff-only BRANCH && phoenix-authorize ...` without piping the merge:
-  other tasks also land on `main`, and a failed fast-forward otherwise deploys
-  `main` without the task.
+- Conventional Commits with a scope for every commit: `fix(wow): preserve hidden quick actions`.
+  The body explains why, for readers who arrive through `git blame`: `Problem:`, `Intent:`,
+  `Approach:` with rejected alternatives, `Sources:` and `Validation:` where they help.
+  A small change needs one line.
+- In a published module the commit appears unchanged in its public mirror: keep the change
+  to that module in its own commit, and keep private data out.
+- Move files in a commit of their own, so Git can follow them.
+- Work is reviewed and merged locally. A "PR" means a local review; push or publish only
+  when asked.
 
-## Configuration review and sources
+## Deploy
 
-- Review changes against the last activated source and resulting closure,
-  including relevant scripts, locked inputs, activation hooks, root services,
-  authentication, cooling, and recovery. Use the installed review boundary.
-- For changed locked dependencies supplying modules or containment code,
-  inspect the exact upstream implementation/diff and provide bounded source
-  evidence.
-- Do not silently update `flake.lock`.
-- Before inspecting an offline NixOS root or working on an SSD migration, read
-  the [storage migration guidance](hosts/metal/storage-migration/AGENTS.md).
-- Git flakes omit untracked files: the coordinator stages only owned new
-  files before combined checks.
-- Never use `path:.` on this checkout: it copies ignored private task notes
-  into the Nix store. Standalone fixtures must also use a Git-flake source
-  or a vetted disposable source tree.
-- When moving packaged sources or links, preserve public package identifiers and
-  deployment contracts unless migration is in scope. Verify referenced files and
-  relative link chains in Git-flake Nix-store sources and affected Home Manager
-  outputs, including isolated subtree copies when packaging selects a subtree.
+- Run commands yourself; the user only answers popups. Never ask for copy and paste. If
+  something blocks you, fix the cause, and never go around a boundary.
+- Finished work is merged and deployed without asking. Wait when the user says so, for
+  example while gaming. This covers neither unrelated privileged actions nor changes to
+  the security policy or its overrides.
+- Before privileged work read the [agent guidance](modules/development/ai/agent/AGENTS.md)
+  and [broker usage](modules/development/ai/agent/authorization/README.md).
+- Merge and deploy in one line, because others also merge to `main`:
 
-## Commands and validation
+  ```sh
+  git merge --ff-only BRANCH && phoenix-authorize --task TASK --reason PURPOSE -- phoenix-switch --worktree /absolute/checkout
+  ```
 
-- User PATH provides `phoenix-target --info`, `phoenix-dry-build`,
-  `phoenix-build`, `phoenix-gc`, `phoenix-test`, `phoenix-switch`, and `phoenix-boot`.
-  `phoenix-rebuild --print <action>` previews the dispatcher command.
-- `config/user.nix` owns `repoDirectory`; `PHOENIX_REPO_ROOT` overrides the
-  checkout. Root UUID selects `metal|metal-4tb`; `PHOENIX_TARGET` can confirm
-  that selection (or `vm`) but a mismatch fails closed.
-- Evaluate metal with:
-  `nix eval --no-write-lock-file .#nixosConfigurations.metal.config.system.build.toplevel.drvPath`
-  Use the corresponding `vm` output when relevant.
-- Check flake evaluation with:
-  `nix flake check --no-build --no-write-lock-file .`
-- For mutable settings, command, desktop, or security changes, run the
-  appropriate focused fixtures from the [test index](tests/README.md).
-- Run fast fixtures first; use disposable nixpkgs `runNixOSTest` VMs for real systemd,
-  root UID, socket, activation and rollback semantics; see [VM fixtures](modules/development/ai/agent/tests/activation-runtime.nix)
-  and [acceptance limits](modules/development/ai/agent/security-review.md). Prefer isolated trials to disruptive host experiments;
-  VM passes do not establish host desktop, biometric or reboot acceptance.
-- Nix download timeout/retry settings are daemon-restricted: untrusted builders'
-  `--option` overrides are ignored. Configure the daemon and verify its installed
-  settings; a boot-only deployment does not update the running daemon.
-- Metal hardware configuration is tracked. VM hardware is a tracked
-  placeholder; VM deployment requires a real reviewed snapshot.
-  Evaluation does not establish bootability.
-
-## Activation and privilege
-
-- `phoenix-dry-build` evaluates a build plan; `phoenix-build` builds without
-  activation. `test` activates now; `switch` activates and updates next boot;
-  `boot` updates next boot.
-- Merge and deploy requested features and fixes through the Phoenix pipeline by
-  default, without asking or reminding the user to save mutable desktop settings.
-  Hold when the user says so, for example while gaming (above all multiplayer) if
-  a deploy could close or freeze the game. This does not authorize unrelated
-  privileged actions, security-policy handovers or review overrides.
-  Never activate merely to validate an edit.
-- Bundle small changes from separate tasks into one generation: merge each to
-  `main` and put it live with `test`, then run one `switch` once the batch is good.
-  `test` alone is lost on reboot, so always finish the batch with a `switch`.
-- A broker/review retry can activate all pending package updates. Inspect the
-  running versus candidate desktop/compositor before retrying; prefer existing
-  review journal evidence when sufficient. Coordinate disruptive live changes
-  with the operator and preserve the running compositor/plugin ABI across reloads.
-- Builds and headless checks do not prove physical GPU/session startup. Keep a
-  working boot fallback and scoped graphics holds until recoverable cold-login
-  acceptance; do not recommend logout as evidence that an untested upgrade works.
-- Before privileged broker operations, explicitly read
-  the [agent guidance](modules/development/ai/agent/AGENTS.md) and
-  [authorization usage](modules/development/ai/agent/authorization/README.md).
-  Use the broker's named diagnostics for OpenShell containment issues.
-- For native harnesses, use `phoenix-authorize` (also installed as `ai-broker`)
-  from an admitted local session, including Claude Desktop's local Code mode.
-  Use the harness's supported command approval flow if needed. If PATH, socket
-  access or caller admission fails, report the failed layer and follow the
-  authorization usage guide.
-- Native Codex workspace-write blocks host broker sockets and can hide the root
-  UUID. Submit the exact authorized broker command (and host target diagnostics)
-  through `exec_command` with `sandbox_permissions="require_escalated"` and a
-  concrete justification. This is command-sandbox approval, not root authority;
-  preserve broker review/authentication. See the
+- `phoenix-test` is lost on reboot. For several small changes, `test` each and finish with
+  one `switch`. Never activate only to check an edit.
+- `test` and `switch` reset [mutable settings](modules/mutable-settings/README.md) to the
+  declared version; first copy experiments worth keeping.
+- **Denied by the security review:** stop. Report its reason and a safer change, or the
+  decision the user has to make. Use the override only after an explicit yes. Look at the
+  existing review journal before you retry; a retry can also activate pending updates.
+- **Changes to files or settings that define the security policy** need a handover; see the
+  agent guidance. This includes `commands/phoenix-target` and `commands/target.nix`.
+- **Graphics:** keep a working boot entry until a cold login succeeded. Never replace a
+  running compositor, and do not suggest logging out as a test.
+- **Codex workspace-write sandbox** hides the broker socket and the root disk. Run the exact
+  command through `exec_command` with `sandbox_permissions="require_escalated"`; see
   [native Codex diagnostics](modules/development/ai/agent/authorization/README.md#native-codex-command-sandbox).
-- Agents deploy through `phoenix-authorize --task TASK --reason PURPOSE -- phoenix-test
-  --worktree /absolute/selected-worktree`; use `phoenix-switch` in that mapping
-  for persistent deployment. Build/evaluate as the user first. The
-  installed controller freezes source and gates activation on the installed policy.
-  Git commits record proposed changes. The independent security review, a quick
-  sanity check with hard caps on context, turns and cost, runs on the broker
-  deployment path before activation when enabled. On `model-denied`, stop
-  and report the review rationale and a safer change or the tradeoff needing an
-  operator decision. Reassess the candidate before retrying and wait for explicit
-  operator authorization before using the exact-state override. Switch updates
-  the system profile and test leaves the boot profile unchanged.
-- Human `phoenix-test`/`phoenix-switch`/`phoenix-boot` retain terminal
-  `nixos-rebuild --sudo` authentication and progress. The pinned rebuild hardcodes
-  sudo; `NIX_SUDO=pkexec` is unsupported, not an agent deployment workaround.
-- For authorized operations not yet broker-mapped, use a supported native human
-  Polkit flow with a concrete immutable helper and reviewed arguments. A rejected
-  or unavailable review requires its explicit human fallback; never bypass that
-  boundary with direct `pkexec`, sudo or a manual profile update.
+- An operation without a broker command needs a supported Polkit dialog with a fixed helper
+  and reviewed arguments. Never use plain `pkexec`, `sudo` or a manual profile change.

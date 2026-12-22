@@ -44,9 +44,14 @@ archived capsules or system generations older than a week.
 
 ## Reusable modules
 
-Proven modules move into their own repositories. They become easier to find for
-people and agents, each gets a focused history, and agents can work on them in
-parallel with fewer merge conflicts. This repository then integrates them.
+Proven modules get repositories of their own, which people and agents find more easily.
+They stay part of Phoenix: all work happens here, and the repositories follow with their
+full history. See [published modules](ARCHITECTURE.md#published-modules).
+
+## Any computer
+
+The same configuration on different hardware, described only by files generated on that
+computer.
 
 ## Continuing goals
 

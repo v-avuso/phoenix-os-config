@@ -1,90 +1,60 @@
 # Recovery runbook
 
-This restores the system configuration. Private keys, credentials, Syncthing
-identity, application databases, and personal files require separate trusted
-restore sources. The repository is not their backup.
+Phoenix restores the system. Documents, passwords, keys and app data come from your
+[backups](../modules/services/backup/README.md); they are not in this repository.
 
-## Recover an existing installation first
+## The system does not start or misbehaves
 
-- At boot, choose a known-good NixOS generation if a newer one fails to boot or
-  log in. Metal uses Hyprland only; use a working boot generation or TTY for
-  repair. VM retains Plasma/X11.
-- From a working session or TTY, inspect the relevant service journal and Git
-  diff, correct the configuration, then build before authorizing activation.
-- The 4 TB SSD boots through signed Lanzaboote UKIs. For Secure Boot, TPM2
-  unlock and passphrase-fallback recovery, see
-  [Secure Boot and TPM2 disk unlock](../hosts/phoenix/secure-boot.md).
-- An older system generation does not undo arbitrary application writes,
-  firmware changes, or private-state loss. Restore damaged data from backups.
+1. Choose an older generation in the boot menu. It changes the system only, not
+   your files.
+2. Log in, on a text console if necessary (Ctrl+Alt+F3), and read what failed:
+   `systemctl --failed`, then `journalctl -b -u NAME`.
+3. Correct the configuration, run `phoenix-build`, then `phoenix-switch`.
 
-## Fresh installation or disk replacement
+- **The disk asks for its passphrase again:** the firmware or its keys changed. Type
+  the passphrase, then follow [Secure Boot recovery](../hosts/phoenix/secure-boot.md#recovery).
+- **An app fails after going back:** it may already have converted its data. Restore
+  that app's data from a backup, or go forward to a corrected configuration.
 
-For the already-installed 4 TB Phoenix SSD, use the
-[specific migration procedure](../hosts/metal/storage-migration/README.md).
-It preserves the 1 TB disk and `metal` target, restores all of `/home/v` offline,
-and uses `metal-4tb` for the encrypted installation. Its pending native checks
-and execution approvals take precedence over the generic steps below.
+## New disk or new computer
 
-1. Boot the NixOS installer, partition and mount the intended disks under
-   `/mnt`, and generate the installation configuration. Review the disk layout
-   before any destructive operation.
-2. Clone or copy this repository to the path configured as `repoDirectory` in
-   `config/user.nix`, or update that setting for the new machine. Review user
-   identity, host-specific assumptions, and the selected `metal` or `vm` target.
-3. Copy the newly generated hardware snapshot into
-   `hosts/<target>/hardware-configuration.nix`. For an installer mounting the
-   target at `/mnt`, the source is normally
-   `/mnt/etc/nixos/hardware-configuration.nix`; for a running installation,
-   generate a fresh snapshot with `nixos-generate-config --show-hardware-config`.
-4. Review filesystem UUIDs, boot devices, encryption, swap, and kernel modules.
-   Remove temporary mounts. These files are **tracked**, not ignored; include
-   new files in the Git index so Git-flake evaluation sees them, then commit the
-   reviewed snapshot. Helpers do not copy or generate hardware files.
-5. Build/install the explicit target. From the mounted installer environment:
+1. Start the NixOS installer. Partition the disks and mount them below `/mnt`.
+   This is the step that can destroy data: check the disk twice.
+2. Clone this repository and check the name and paths in `config/user.nix`.
+3. Describe the computer:
 
    ```sh
-   sudo nixos-install --root /mnt --flake /path/to/phoenix-os-config#metal
+   nix-shell -p git jq --run 'commands/phoenix-new-host NAME --root /mnt'
    ```
 
-   Substitute the actual checkout path and target. The VM placeholder must be
-   replaced before using `#vm`; evaluation alone does not make it bootable.
-6. Reboot into the installation. Once helper commands are available, use
-   `phoenix-build` for builds and authorized `phoenix-test`/`phoenix-switch` for
-   live activation. Until then, an explicit rebuild from the checkout is:
+4. Read `hosts/NAME/`. Remove file systems that were mounted by accident, such as USB
+   sticks. Add what the computer needs: graphics driver, device fixes, encryption.
+   [`hosts/phoenix/`](../hosts/phoenix/default.nix) is a complete example.
+5. Commit the folder, then install:
 
    ```sh
-   nixos-rebuild build --flake .#metal
-   sudo nixos-rebuild test --flake .#metal
-   sudo nixos-rebuild switch --flake .#metal
+   sudo nixos-install --root /mnt --flake .#NAME
    ```
 
-   These sudo examples are for a human-operated terminal. Agents must follow
-   the graphical authentication flow in [AGENTS.md](../AGENTS.md).
+6. Reboot.
 
-`test` activates immediately without changing the next-boot generation;
-`switch` activates immediately and updates it. Neither is a harmless check.
-Do not activate after a failed build or against stale disk identifiers.
+Only the disk or a monitor changed? Run the command with another name, compare the new
+folder with the existing one, and take over what differs.
 
-## Restore private material and user state
+## Restore private data
 
-- Restore SSH/Git signing keys, service tokens, and password-manager access
-  from trusted encrypted sources; never put their contents in Git or chat.
-- Restore or re-pair Syncthing identity, then restore selected files and
-  application profiles. Syncthing synchronization is not an independent backup
-  against deletion or corruption.
-- Re-clone code repositories; sign into accounts as needed. Skip disposable
-  caches/build outputs. Review restored files that conflict with managed config.
-- Enroll YubiKey fingerprints and create the local PAM mapping using the
-  [YubiKey guide](../modules/security/YUBIKEY_PAM.md). Keep password fallback usable.
+- SSH and signing keys, tokens and the password database: from the place where you keep
+  them encrypted. They never belong in Git or a chat.
+- Syncthing: restore its identity or pair the devices again, then let it finish before
+  you delete anything. Synchronization is not a backup.
+- YubiKey: create the [local mapping](../modules/security/YUBIKEY_PAM.md) again.
+- Repositories: clone them. Skip caches.
 
-## Verify before calling recovery complete
+## Done when
 
-- Boot and log in; check network, displays, desktop logout, and password fallback.
-- Check important services and ClamAV database/scanner readiness; configured
-  scanning does not guarantee signatures were downloaded successfully.
-- Verify firmware fan fallback and cooling using [fan control](../hardware/fan-control/README.md).
-- Verify Git/SSH, restored data, and synchronization without exposing secrets.
-
-Keep any newly discovered, actionable manual recovery gap here. Broader backup,
-secrets automation, and recovery-image proposals belong in
-[the vision](VISION.md) or the task backlog until implemented.
+- Login works with the fingerprint and with the password, on all monitors.
+- The fans follow the [cooling policy](../hardware/fan-control/README.md), and the
+  firmware takes over when it stops.
+- `systemctl --failed` is empty and ClamAV has its database.
+- Git, synchronization and one restored document work.
+- An older generation still starts.

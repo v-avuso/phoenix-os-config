@@ -61,7 +61,7 @@ The module runner also invokes Phoenix Letter's component-owned checks. From the
 repository root, use locked dependencies without activation:
 
 ```sh
-letter_nixpkgs="$(nix eval --raw --no-write-lock-file .#nixosConfigurations.metal.pkgs.path)"
+letter_nixpkgs="$(nix eval --raw --no-write-lock-file .#nixosConfigurations.phoenix.pkgs.path)"
 nix-shell -I "nixpkgs=$letter_nixpkgs" \
   -p typst nodejs poppler-utils verapdf 'python3.withPackages (p: [ p.pypdf ])' \
   --run 'python3 modules/apps/documents/typst/tests/run.py /path/to/omd-to-typst/main.js'
@@ -81,7 +81,7 @@ adapter. Stage intended new files before Git-flake checks; never use a checkout-
 ```sh
 nix build --no-link --impure --expr '
   let f = builtins.getFlake ("git+file://" + toString ./.);
-      c = f.nixosConfigurations.metal;
+      c = f.nixosConfigurations.phoenix;
       hm = builtins.head (builtins.attrValues c.config.home-manager.users);
       root = f.outPath + "/modules/apps/documents/typst";
   in import (root + "/tests/source-layout.nix") {

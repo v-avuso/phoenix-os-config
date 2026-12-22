@@ -112,8 +112,8 @@ unverified; do not infer them from a successful build or handshake.
   `portal-picker.py` answers Hue's requests with that pick, or executes the
   original native picker with other applications' args unchanged.
 - `home.nix` supplies the login-owned panel service, launcher, desktop entry and custom-picker
-  wiring. The metal host selects the portal from `portal.nix`, which applies the
-  [caller identity patch](../../config/update-patches/README.md#hyprland-screencopy-portal).
+  wiring. The desktop selects the portal from `portal.nix`, which applies the
+  [caller identity patch](patches/README.md).
 
 Lumux's Entertainment path mixes top/bottom zones into lamp outputs. Lumen's
 normal settings sample wider strips. Huenicorn's native rectangles passed the

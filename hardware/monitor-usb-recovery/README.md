@@ -43,7 +43,7 @@ controller as soon as its grace window passes without the hub.
   `journalctl -u 'phoenix-monitor-usb-recover*'`.
 
 The lock screen's slow key after resume is a separate cause, handled in the
-[Caelestia U2F patch](../../config/update-patches/README.md).
+[Caelestia U2F patch](../../desktop/caelestia/patches/README.md).
 
 ## Limits
 

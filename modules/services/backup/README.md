@@ -11,7 +11,7 @@ phone mirror and offline copies provide separate recovery locations.
 
 ## Coverage and operation
 
-The [4 TB metal configuration](../../../hosts/phoenix/backup.nix) defines
+The [Phoenix PC](../../../hosts/phoenix/backup.nix) defines
 these groups:
 
 | Group | Sources | Main exclusions and limits |

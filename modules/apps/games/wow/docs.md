@@ -252,7 +252,7 @@ and a running WoW client defers the update without recording success.
 `wow-addons scheduled-update --force` reruns enabled profiles from the shell.
 
 Set `phoenix.wow.updates.retail.enable` and `phoenix.wow.updates.forever.enable`
-in the host configuration to select scheduled clients. On metal-4tb, Retail is
+in the host configuration to select scheduled clients. On the Phoenix PC, Retail is
 enabled and Forever is paused. Manual `wow-addons sync-forever` still uses the
 explicit `wow-addons-forever.json` manifest, which starts with the installed Forever
 package set and excludes the Retail BtWQuests entries. Sync is additive.

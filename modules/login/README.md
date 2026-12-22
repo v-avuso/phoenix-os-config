@@ -1,6 +1,6 @@
 # Login
 
-Low-friction desktop login for the Hyprland host (metal). The Plasma VM keeps SDDM.
+Low-friction desktop login for Hyprland.
 
 ## Intentions
 

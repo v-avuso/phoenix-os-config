@@ -73,7 +73,7 @@ Alt-Tab remains unchanged; there is no automatic monitor selection.
 ```sh
 nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-windows.lua desktop/game-windows/game-windows.lua desktop/game-windows/classification.lua
 nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-overrides.lua desktop/game-windows/game-overrides.lua
-nix eval --no-write-lock-file .#nixosConfigurations.metal-4tb.config.system.build.toplevel.drvPath
+nix eval --no-write-lock-file .#nixosConfigurations.phoenix.config.system.build.toplevel.drvPath
 nix flake check --no-build --no-write-lock-file .
 ```
 

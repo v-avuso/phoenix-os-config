@@ -1,172 +1,71 @@
-# Operations guide
+# Operations
 
-Current operation of the Phoenix workstation: what runs, where changes belong,
-everyday commands and recovery. The [README](../README.md) gives the overview
-and the [vision](VISION.md) covers future direction.
+How to run the system day to day. If it does not start, go to the
+[recovery runbook](RECOVERY_RUNBOOK.md).
 
-## Current system
+## Commands
 
-- **Metal:** Hyprland/Caelestia on Wayland, greetd + ReGreet login ([login](../modules/login/README.md)), NVIDIA graphics, and
-  CoolerControl with a kernel-backed firmware fan fallback. Plasma is retained
-  only on the VM target.
-  Wi-Fi power saving is disabled on metal to prioritize connection reliability
-  during investigation of recurring WCN7850 stalls; an experimental
-  [receive-buffer backport and bounded diagnostic capture](../hardware/wifi/README.md)
-  target the held kernel.
-  Neither mitigation is a confirmed fix.
-  [Game window policy](../desktop/game-windows/README.md) keeps classified games tiled;
-  direct pointer release until click remains a proposed compositor extension.
-- **VM:** historical Plasma/X11 setup, currently untested. Its tracked hardware
-  file is a structural placeholder: evaluation can succeed, but deployment
-  requires a real generated hardware snapshot.
-- **Home Manager:** integrated into NixOS; owns user packages and selected
-  settings. Some settings permit live experiments; see
-  [configuration and state](CONFIGURATION_STATE.md).
-- **Desktop activation:** a [native pre-switch check](../modules/desktop-base/README.md) stops
-  compositor-changing live activations while Hyprland is running. Build success
-  alone does not establish live-session safety; stage those updates for reboot.
-- **Security:** inbound firewall, AppArmor, and ClamAV scanning of Downloads.
-  OpenSnitch currently allows outbound connections and records them for review;
-  it does **not** enforce an outbound allowlist. Audit/auditd are disabled.
-
-## Where changes belong
-
-| Path | Responsibility |
+| Command | What happens |
 | --- | --- |
-| `flake.nix`, `flake.lock` | Host outputs and pinned dependencies; `default` aliases `metal` |
-| `config/` | Shared user identity, canonical checkout path, and shared facts |
-| `hosts/metal/`, `hosts/vm/` | Host entrypoints, hardware snapshots, host-specific behavior |
-| `modules/` | Shared system services and policies |
-| `home/` | User packages, desktop integration, and application settings |
-| `commands/`, `commands/home.nix` | Packaged executables and user PATH registration |
-| [`config/update-patches/`](../config/update-patches/README.md) | Dependency diffs and their retirement conditions |
+| `phoenix-dry-build` | Shows what would be built |
+| `phoenix-build` | Builds, changes nothing |
+| `phoenix-test` | Builds and uses it now; a reboot returns to the previous state |
+| `phoenix-switch` | Builds, uses it now and from the next boot on |
+| `phoenix-boot` | Builds, uses it from the next boot on |
+| `phoenix-update` | Runs the [automatic update](../modules/services/updates/README.md) now |
+| `phoenix-gc` | Removes [old generations](../modules/services/nix-gc/README.md) now instead of on Sunday |
+| `phoenix-logout` | Leaves the desktop session cleanly |
+| `insomnia` | Keeps the computer awake until interrupted |
+| `commands/phoenix-new-host NAME` | Adds the computer it runs on |
+| `commands/phoenix-push` | Pushes Phoenix and all published modules |
 
-[Hue edge lighting](../desktop/hue-lighting/README.md) provides a login-started control
-panel with an on-demand sync toggle and linked glow control for the selected source.
+- `phoenix-switch --trust-active` also marks the running system as the reviewed
+  starting point for the next security review, after showing you the changes.
+- `phoenix-rebuild --print switch` shows the command without running it.
+- The commands work on the checkout named in [`config/user.nix`](../config/user.nix);
+  `PHOENIX_REPO_ROOT` points them to another one. They stop if the checkout does not
+  describe this computer; `phoenix-target --info` shows how it was recognized.
+- They ask for `sudo` with fingerprint or password. Agents use the
+  [broker](../modules/development/ai/agent/authorization/README.md) instead.
 
-The [architecture guide](ARCHITECTURE.md) describes reusable module boundaries
-and colocated tests. Keep modules small enough to understand; introduce abstractions
-when actual repetition warrants them. Comments and commit bodies preserve local rationale;
-there is no exhaustive decision ledger to maintain.
+## Changing settings
 
-The [agent operating guide](AGENT_SANDBOX.md) describes containment,
-launchers and reviewed deployment.
+| Kind | How it behaves | Examples |
+| --- | --- | --- |
+| Declared | Change it here; the app cannot | Services, shell, Hyprland |
+| [Mutable settings](../modules/mutable-settings/README.md) | Change it in the app; `test` and `switch` restore the declared version | Caelestia, VSCodium, Kando |
+| App data | Never touched by Phoenix | Browser profiles, databases, logins, documents |
 
-## Everyday commands
+Before `test` or `switch`, copy experiments you want to keep into the module.
+Never manage a file that mixes settings with passwords, history or sessions.
 
-Home Manager installs commands on the user's PATH for Bash, Fish, agents,
-scripts, and keybinds. `config/user.nix` defines `repoDirectory`; override the
-checkout temporarily with `PHOENIX_REPO_ROOT`. `phoenix-target --info` explains
-automatic selection from the root filesystem UUID. `PHOENIX_TARGET=metal`,
-`metal-4tb` or `vm` can confirm the selection; conflicts and unknown physical
-roots stop the command.
-Command implementations are packaged with the system generation; rebuilds use
-the selected live checkout as their flake source.
+## After a larger desktop change
 
-Human `phoenix-test`/`phoenix-switch`/`phoenix-boot` use `nixos-rebuild --sudo`,
-retaining terminal sudo/fingerprint authentication and rebuild progress. Agents
-use the separate [reasoned broker interface](../modules/development/ai/agent/authorization/README.md#command-interface)
-for immutable authenticated deployment. Broker review/reservations do not govern
-an administrator's direct sudo route.
+Tests cannot see the screen. After changes to graphics, login or the desktop:
 
-| Command | Effect |
-| --- | --- |
-| `phoenix-dry-build` | Evaluate the build plan without building or activating |
-| `phoenix-build` | Build the system without activation |
-| `phoenix-gc` | Apply the generation retention rule, then collect unreachable Nix store paths |
-| `phoenix-test` | Build and activate now; leave the next-boot generation unchanged |
-| `phoenix-switch` | Build, activate now, and select the generation for next boot |
-| `phoenix-switch --trust-active` | Switch, show commit and changed files, then on `y` trust the running system for security review with the same sudo authentication |
-| `phoenix-boot` | Build and select the generation for next boot; leave the running system unchanged |
-| `insomnia` | Inhibit sleep until interrupted |
-| `phoenix-logout` | Leave the supported active desktop session |
+1. Reboot. Log in with the fingerprint, and once with the password.
+2. Look at all monitors, the bar, sound and the network.
+3. Suspend and wake up. Lock and unlock.
+4. Check that an old generation is still in the boot menu before you remove anything.
 
-`phoenix-rebuild <action>` is the dispatcher. For example:
+`phoenix-test` and `phoenix-switch` refuse to replace Hyprland while it is running;
+use `phoenix-boot` and reboot. See [desktop safety](../modules/desktop-base/README.md).
 
-```sh
-PHOENIX_TARGET=metal phoenix-build
-phoenix-rebuild --print switch
-```
+## Security at a glance
 
-The same cleanup runs automatically every Sunday at 21:00 Europe/Berlin through
-the upstream `nix-gc` timer ([module](../modules/services/nix-gc/README.md)). The timer is
-persistent, so a run missed while powered off happens at the next boot. Run
-`phoenix-gc` for an immediate cleanup: it starts the same service with interactive
-`sudo`. Both keep all generations from the last 14 days, at least the newest 10,
-and the last known-booted ones. A desktop notification appears if storage stays
-large afterwards.
+- **On:** inbound firewall, AppArmor, ClamAV for downloads, Secure Boot with
+  encrypted disks ([setup](../hosts/phoenix/secure-boot.md)), and
+  [fingerprint or password](../modules/security/YUBIKEY_PAM.md) for every privileged action.
+- **Observing only:** OpenSnitch records outgoing connections and blocks nothing. Read
+  them with `journalctl -t opensnitchd --since '30 days ago' --all -o json`. They
+  contain private information and are kept for at most 30 days.
+- **Agents:** what they may do is described in [agent containment](AGENT_SANDBOX.md).
 
-`test` changes the live system; it is not an evaluation check. Activation needs
-authorization and interactive authentication where required. Agent workflow and
-privilege rules are in [AGENTS.md](../AGENTS.md).
+## Signed commits
 
-## Hardware and recovery
-
-Hardware snapshots are intentionally tracked. After reinstalling or changing
-storage, generate a snapshot for that installation, review filesystem UUIDs,
-boot devices, encryption and swap, then include it in Git. Temporary USB,
-bind, network, and VM shared-folder mounts must not accidentally become boot
-requirements. Helpers do not bootstrap missing hardware files.
-
-See the [recovery runbook](RECOVERY_RUNBOOK.md) for generation rollback,
-fresh installation, and private-state restoration. A NixOS rollback restores
-system configuration; it does not restore documents, databases, credentials,
-or all mutable settings.
-
-The prepared [4 TB SSD migration](../hosts/metal/storage-migration/README.md) retains
-`metal`/`default` for rollback and adds `metal-4tb`. Its QUICKSTART uses one portable
-live-USB launcher, with separate restore/install approvals. Root UUID guards bind
-commands, updater and agent deployment to the correct installed target.
-Updates and Syncthing remain held on the migration target
-until their documented acceptance checks pass.
-
-## Git commit signing
-
-Home Manager signs every commit and tag with the dedicated SSH key
-`~/.ssh/id_ed25519_git_signing` (no passphrase, signing only, never a GitHub
-authentication key), so humans and native agents sign without prompts or a
-YubiKey. Its public key is a GitHub *Signing Key* and is trusted locally via
-`~/.config/git/allowed_signers`. The private key is unencrypted local state:
-anyone running as the user can sign. If it leaks or is lost, remove it from
-GitHub, generate a new key with
-`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_git_signing`, update the
-public key in [modules/home-manager/home.nix](../modules/home-manager/home.nix) and add it to GitHub.
-Commits made by the contained `phoenix-agent` user are not signed by this key.
-The signed `trust-baseline-2026-12-15` tag vouches for the unsigned history before it.
-
-[Media viewers](../modules/apps/README.md): local audio/video in mpv and images in swayimg.
-
-## Operational guides
-
-- [Automatic updates](UPDATES.md): scheduled checks, source selection,
-  conditional holds, safe Git integration and next-boot staging.
-- [Dependency patches](../config/update-patches/README.md) records each local diff,
-  why it exists and what would allow its removal.
-- [Rustic backups](../modules/services/backup/README.md): local snapshots, retention,
-  integrity checks, and recovery.
-- [Fan control](../hardware/fan-control/README.md): safety ownership, hardware discovery,
-  reconciliation, and fallback checks.
-- [YubiKey PAM](../modules/security/YUBIKEY_PAM.md): enrollment, local authentication, and
-  password fallback.
-- [Configuration and state](CONFIGURATION_STATE.md): declarative baselines,
-  live experiments, and settings persistence.
-- [Cryptography audit](../modules/security/CRYPTOGRAPHY_AUDIT.md): observed algorithms,
-  configuration owners, and recheck points for future migrations.
-- [Media workflow](../modules/apps/media/MEDIA_WORKFLOW.md): fallback-tagged yt-dlp downloads,
-  conservative AcoustID/MusicBrainz matching, and Picard review.
-- [Validation](VALIDATION.md): build checks and one combined manual
-  acceptance pass after authorized activation.
-
-OpenSnitch observation is deliberately permissive to avoid repeated connection
-prompts. Review local events with
-`journalctl -t opensnitchd --since '30 days ago' --all -o json`. Journald's
-`MESSAGE` may be a byte array; JSON output preserves its bytes for CLI analysis.
-Logs contain private process/network information. Retention is capped at
-30 days and 1 GB,
-so volume can shorten the available history. Review traffic and test essential
-workflows before designing enforcement rules.
-
-Media commands (`dlm`, `dlv`) and their codec, staging and metadata policies are
-documented in [Media workflow](../modules/apps/media/MEDIA_WORKFLOW.md). Video defaults to AV1/Opus
-WebM with selective stream copying and NVIDIA encoding; unsuccessful optimization
-retains the validated source. `--original` bypasses conversion.
+Commits are signed with an SSH key that is used for nothing else,
+`~/.ssh/id_ed25519_git_signing`. It has no passphrase, so agents can sign too, and so
+could anyone who runs programs as you. If it is lost or leaked: remove it on GitHub,
+run `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_git_signing`, put the public key
+into [`config/user.nix`](../config/user.nix) and add it to GitHub as a signing key.
+The signed tag `trust-baseline-2026-12-15` vouches for the unsigned commits before it.

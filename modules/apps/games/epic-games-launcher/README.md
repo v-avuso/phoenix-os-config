@@ -21,7 +21,7 @@ third-party `nixos-eac` flake. To bring it back:
 
 1. Turn on [Secure Boot](../../../../hosts/phoenix/secure-boot.md) first.
 2. `git revert 46275e5` restores the `nixos-eac` input, `eac.nix`, its flag and
-   the guide `hosts/metal/ssd4tb/eac.md`. Keep the current nixpkgs launcher; on
+   the guide `eac.md`. Keep the current nixpkgs launcher; on
    2026-12-22 only this README conflicted.
 3. Review the `nixos-eac` revision and get the operator's approval for it.
 4. Follow the restored guide, which also covers enabling the flag.

@@ -2,9 +2,7 @@
 
 Caelestia display blanking and command-transition fixtures.
 
-`../home.nix` consumes these helpers; they are not a standalone module. Tests
-and supporting fixtures live in `tests/`; run commands from the repository root using
-the [test index](../../../tests/README.md).
+`../home.nix` consumes these helpers; they are not a standalone module.
 
 `blank` maps an overlay on every output at once and fades it to black. For one second,
 mouse and keyboard input leave it black. The next movement, click, scroll, or

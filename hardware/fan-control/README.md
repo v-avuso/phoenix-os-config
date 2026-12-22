@@ -1,7 +1,7 @@
 # Bare-Metal Fan Control
 
 Phoenix uses the NixOS `programs.coolercontrol` module for the CoolerControl
-GUI and its `coolercontrold` systemd daemon. The metal host also installs
+GUI and its `coolercontrold` systemd daemon. It also installs
 `lm_sensors` and builds/loads the NCT6687D kernel module from its active
 `boot.kernelPackages` set. The package option is
 `phoenix.hardware.fanControl.nct6687dPackage`; if a newer kernel package set is
@@ -64,7 +64,7 @@ Fan policy assignments remain as described below.
 
 ## Intended Fan Policy
 
-The metal host declares these CoolerControl 4.3.1 profiles in
+The module declares these CoolerControl 4.3.1 profiles in
 `hardware/fan-control/default.nix`. A pre-start reconciler validates the NCT device
 and all eight hwmon fan labels, then merges only Phoenix-owned profiles and
 assignments into writable `/etc/coolercontrol/config.toml`. It also reconciles

@@ -1,8 +1,7 @@
 # Agent containment and reviewed deployment
 
 The declarations are in `modules/development/ai/agent`. A successful build does not install these services or launcher entries.
-The CLI and diagnostic broker have runtime acceptance. Earlier model-reviewed
-deployment acceptance is historical; mandatory AI review is now suspended. The installed GUI completes interactive tasks and
+The CLI and diagnostic broker have runtime acceptance. The installed GUI completes interactive tasks and
 retains them across normal close/reopen. Exact source and runtime evidence are
 recorded in acceptance; component tests alone are insufficient.
 
@@ -18,8 +17,8 @@ recorded in acceptance; component tests alone are insufficient.
 | `codex-sandbox-exec COMMAND...` | Tool execution inside the managed sandbox |
 | `phoenix-review-login` | One-time reviewer sign-in; existing login reports saved status |
 | `phoenix-deploy-bootstrap` | One-time graphical installation of protected reviewer authentication |
-| `phoenix-deploy-review --target metal --reason "…" --action test` | Authenticate/build a frozen working-tree snapshot and activate now |
-| `phoenix-deploy-review --target metal --reason "…" --action switch` | Authenticate/build a working-tree snapshot and activate now plus next boot |
+| `phoenix-deploy-review --target metal-4tb --reason "…" --action test` | Authenticate/build a frozen working-tree snapshot and activate now |
+| `phoenix-deploy-review --target metal-4tb --reason "…" --action switch` | Authenticate/build a working-tree snapshot and activate now plus next boot |
 
 Launchers start their required services automatically. The current declaration favours the
 sandboxed GUI entry; fuzzy matching and usage history still affect search order.
@@ -108,8 +107,8 @@ Native conversation that must remain alive.
   selected tracing metadata and selected service status. Kernel logs may contain
   task data or identifiers; this read capability is intentional. Reasons must be
   nonempty, bounded and contain no control characters; only their hash is audited.
-- **Mutation:** only allowlisted xHCI wakeup settings can change. Metal allows
-  `0000:10:00.4`; VM allows none. Cooling and recovery protections remain.
+- **Mutation:** only allowlisted xHCI wakeup settings can change, and only for the
+  devices the host names in `phoenix.agent.wakeupDevices`. Cooling and recovery protections remain.
 - **Development:** Nix uses an isolated store/database without the host daemon.
   Preinstalled tools are root-owned; added build outputs are writable.
 
@@ -138,17 +137,16 @@ The upstream Codex Auto-review policy is retained with `on-request` approvals.
 It reviews eligible requests, not commands already allowed by OpenShell. Scoped
 worker instructions explain broker use and escalation; they are not reviewer
 policy or kernel enforcement. The built-in reviewer has no verified configurable
-model selector; the separate deployment reviewer uses GPT-6.1 Sol / medium.
+model selector; the separate deployment reviewer is a pinned Claude Code
+without tools.
 
 ## Reviewing and deploying configuration
 
 Authenticated deployment is independent from optional **deployment security review**.
 `services.phoenixDeployment.securityReview.enable` is the single review switch,
-false by default. The former `modelReview.enable` name is a deprecated alias of
+false by default and on for the Phoenix PC. The former `modelReview.enable` name is a deprecated alias of
 that same option. Turning review off removes its policy, override command and
 reviewer login commands; it retains authenticated deployment and protected state.
-Do not enable live review until the real model, denial/override and activation
-workflow passes isolated acceptance. Current fixtures are not that acceptance.
 
 Human `phoenix-test` (also switch/boot) retains `nixos-rebuild --sudo` with
 terminal sudo/fingerprint authentication, rebuild progress, source selectors and
@@ -178,10 +176,10 @@ When enabled, security review receives the diff and changed-file index, not the
 whole repository. It checks dangerous authority, executable hooks, destructive
 behavior and private-data exposure rather than code style. Distributor/package
 updates do not generate automatic dependency-review batches. The controller can
-invoke Codex at most twice: the first response may request up to eight frozen
+invoke the reviewer at most twice: the first response may request up to eight frozen
 baseline/candidate line ranges, totaling at most 128 KiB; the second must conclude.
 There is no arbitrary shell/network context tool. These are controller invocation
-bounds, not a guarantee about Codex's internal API call count or exact AI cost.
+bounds, not a guarantee about its internal API call count or exact AI cost.
 
 Root-owned checkpoints retain the exact approved source, built closure, target
 and policy identity. Context selects the smallest diff among all independently
@@ -204,14 +202,14 @@ approving. PAM determines available authentication methods, including configured
 fingerprint support. This does not automatically prove a rejection was false.
 
 Source transport has an 8 MiB file-content guard and 32 MiB wire guard; that is build
-input, not AI input. Serialized AI instructions/context have a 256 KiB resource
+input, not AI input. Serialized AI instructions/context have a 256 KiB
 limit, bounded output and deadlines. A roughly 24,000-token diff estimate produces
 a warning rather than rejection; it is not an exact token count or bill. Safe
 failure categories distinguish model denial, startup/authentication, timeout,
 context and malformed output. Never expose native auth stderr or credentials.
 
 Routine automatic updates use the separate deterministic `update` action and
-stage next boot without AI or Polkit. See [automatic updates](UPDATES.md).
+stage next boot without AI or Polkit. See [automatic updates](../modules/services/updates/README.md).
 Existing reviewer credentials remain protected; do not reconcile or disclose them.
 Changed controllers finish the current request before graceful reload; legacy
 controllers need one authenticated restart during migration.
@@ -268,8 +266,8 @@ application identity. Executable store paths detect version selection, but do
 not distinguish malware launching the legitimate executable. The diagnostic broker grants
 no arbitrary shell, file access, service control or NixOS activation. A separate
 protected deployment controller accepts deterministic boot-only updates; manual
-test/switch/boot requires graphical operator authentication while AI review is
-suspended. Executable hashes do not authenticate an application or its intent.
+test/switch/boot goes through the security review, and needs graphical operator
+authentication when that is off, unavailable or overridden. Executable hashes do not authenticate an application or its intent.
 
 The trusted host launcher/gateway owns sandbox OAuth refresh. The worker gets
 endpoint-scoped opaque handles, not reusable bearer tokens. Native, sandbox and
@@ -298,8 +296,8 @@ trial; never reset the profile to hide lock errors.
 Live writable repositories require OpenShell's unsafe host-bind opt-in and
 relaxed driver resource admission. Host kernel/runtime and gateway remain
 trusted. Workers can damage their workspaces or plant changes for later host
-execution. With AI review suspended, operator authentication approves deployment;
-it does not establish that workspace content is safe.
+execution. Neither the AI review nor operator authentication establishes that
+workspace content is safe.
 Allowed traffic can still disclose accessible workspace data. OpenShell is alpha.
 
 Declaration changes create a new sandbox and retain previous state for deliberate

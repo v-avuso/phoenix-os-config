@@ -5,10 +5,6 @@ required, so the YubiKey Bio asks for an enrolled fingerprint. The module uses
 `sufficient` control: successful key verification authenticates directly; an
 absent key or failed verification falls through to the normal Unix password.
 NixOS applies the U2F default to PAM services; SSH is explicitly excluded.
-For Plasma 6.6, `kde` remains the password service and U2F runs through
-`kde-fingerprint`, which KScreenLocker treats as a non-interactive authenticator
-and starts automatically. This compatibility route can be removed when Phoenix
-moves to native `kde-u2f` support or stops using Plasma.
 
 ## Enroll the Bio key
 
@@ -37,8 +33,8 @@ login; an encrypted home that is unlocked only after login cannot supply it.
 
 ## Services and cue visibility
 
-Interactive local PAM services include TTY login, KDE screen unlock, `sudo`,
-`sudo -i`, `su`, `su -`, and Polkit. The greetd (metal) and SDDM (VM) PAM stacks include `login`,
+Interactive local PAM services include TTY login, `sudo`,
+`sudo -i`, `su`, `su -`, and Polkit. The greetd PAM stack includes `login`,
 so it uses the same U2F rule without adding a second module invocation. Polkit's
 `polkit-1` PAM stack uses a custom Bio→PIN→password U2F sequence. Because that
 disables the generated rule, Phoenix itself relaxes the socket-activated helper
@@ -49,7 +45,7 @@ home access for the mapping and HID access for the key.
 | --- | --- | --- |
 | Terminal `sudo` | `sudo` | Visible in the terminal's PAM conversation. |
 | Login (ReGreet) | `greetd` → `login` | PAM starts as soon as the user is selected; ReGreet shows the cue and offers the password after the key fails or is absent. See [login](../login/README.md). |
-| KDE lock screen | `kde-fingerprint` | The non-interactive authenticator starts automatically. The user verified that a Bio touch immediately unlocks the screen. |
+| Lock screen | Caelestia | Waits for the key and the password at once; see its [U2F patch](../../desktop/caelestia/patches/README.md). |
 | Polkit | `polkit-1` | KDE forwards PAM information; the operator reports no visible Bio hint in the current dialog. |
 
 Caelestia starts the maintained KDE Polkit agent through its existing single

@@ -20,7 +20,7 @@ Evaluate Wi-Fi under normal use before treating the kernel change as a remedy.
 The held desktop package set applies [Aquamarine PR #498](https://github.com/hyprwm/aquamarine/pull/498)
 locally to reject expired framebuffers during monitor restore after suspend.
 The guard addresses the compositor crash. Display mode recovery still needs
-physical testing. See the [Aquamarine patch entry](../../config/update-patches/README.md#aquamarine)
+physical testing. See the [Aquamarine patch entry](../../desktop/hyprland/patches/README.md)
 for the source and hardware checks needed to retire it.
 
 ## Live activation checks

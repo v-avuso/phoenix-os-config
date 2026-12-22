@@ -22,8 +22,8 @@
 - Addon-manifest tasks include deployment through the normal Phoenix workflow and
   post-deployment verification of the installed manifest, unless explicitly requested
   otherwise. A repository edit or successful sync alone does not update the deployed manifest.
-- Build/check `nixosConfigurations.metal-4tb` for WoW integration: the generic
-  `metal` target succeeds with this module disabled. Confirm the expected package
+- A host enables the module with `phoenix.wow.enable`; other hosts build
+  successfully without it. Confirm the expected package
   and user units are present before treating a system build as WoW validation.
 - When replacing a Lutris launcher, manage its existing `xdg.dataFile` path:
   `xdg.desktopEntries` alone installs a package entry that the local file shadows.

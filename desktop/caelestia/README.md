@@ -1,0 +1,19 @@
+# Caelestia
+
+The [Caelestia](https://github.com/caelestia-dots) shell on Hyprland: bar,
+launcher, lock screen, notifications, volume and theme.
+
+- **Settings:** `shell.json` is a [mutable setting](../../modules/mutable-settings/README.md).
+  Try changes in the shell, then copy the ones worth keeping into `home.nix`.
+- **Idle and lock:** the screens go black after 300 seconds without input and keep
+  their signal, so windows stay where they are. See [display blanking](idle/README.md).
+  Super+Shift+L and the down gesture suspend the computer.
+- **Unlock:** YubiKey fingerprint or password.
+- **Discord:** stays on ordinary workspaces. Its class is left out of the
+  communication overlay, and Super+D neither starts nor moves it.
+- **Service:** Caelestia's own user service owns the shell process. A package
+  change restarts it, so commands always reach the running version.
+- **Local changes:** [patches](patches/README.md), each with its removal condition.
+
+`home.nix` offers options for monitors, keyboard layout, extra Lua and commands to
+run before logout. The [desktop wiring](../default.nix) fills them in.

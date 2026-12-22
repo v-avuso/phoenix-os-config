@@ -10,8 +10,8 @@ module does not duplicate that option or add standalone Wine packages.
 
 ## Steam UI scaling
 
-Hyprland uses the shared `1.6` desktop scale in
-[`config/desktop-scale.nix`](../../../config/desktop-scale.nix). Steam owns its
+The monitors use a scale of `1.6`, set in the
+[host's facts](../../../hosts/phoenix/facts.nix). Steam owns its
 UI scale in mutable client settings; Phoenix does not write or replace Steam's
 configuration. To match the desktop scale, set Steam's native
 **Settings → Accessibility → UI Scaling** slider to **160%**. Steam does not

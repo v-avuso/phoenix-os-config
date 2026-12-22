@@ -2,7 +2,7 @@
 
 ## Claude Desktop
 
-The Phoenix metal hosts package Anthropic's official x86-64 Linux beta using
+Phoenix packages Anthropic's official x86-64 Linux beta using
 the [danielbodart flake](https://github.com/danielbodart/claude-desktop).
 Update the reviewed revision and lock together after checking the new package
 against Anthropic's signed apt index. Nightly updates leave this pin alone. Each

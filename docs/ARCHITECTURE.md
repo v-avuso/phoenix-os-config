@@ -1,39 +1,77 @@
-# Module boundaries
+# Architecture
 
-Modules own their implementation, tests, fixtures, documentation and local
-guidance. Prefer an import plus minimal configuration so a module can be shared
-or extracted without collecting scattered support files. Explicit dependencies
-on other modules and host wiring remain visible.
+A folder is a module. Everything a feature needs lives in it: code, tests,
+patches and documentation. That keeps a feature easy to understand, to remove, to
+work on in parallel, and to publish on its own.
 
-One or two related files may remain flat. Normally group three or more files,
-including tests, under a named feature directory; use concise filenames such as
-`default.nix`, `helper.py` and `tests/`. A cohesive module may keep tests at module
-level rather than create a directory for every implementation file. Encapsulate
-when effort is low; avoid speculative abstractions or promising standalone reuse
-where application or host dependencies remain.
+## Where things go
 
-`home/` owns user integration; `modules/` owns system policy and services;
-`home/integrations/` owns couplings between two user modules, such as
-[Firefox window identity](../desktop/firefox-window-identity/README.md),
-so each side exposes only plain options;
-`commands/` owns packaged command implementations. Their tests live with those
-owners. Shared integration fixtures live at the nearest common owner, such as
-`modules/desktop-base/tests/`; the root [test index](../tests/README.md) contains commands and
-verification limits. Root documentation covers cross-module operation.
+| Folder | Contents | Used by |
+| --- | --- | --- |
+| `hosts/<name>/` | One computer: generated hardware file, monitors, device addresses, choices | `nixosConfigurations.<name>` |
+| `modules/` | System services and applications | every host |
+| `desktop/` | The Hyprland desktop | hosts that import `desktop` |
+| `hardware/` | Fixes for one specific device | hosts that name the device |
+| `commands/` | The `phoenix-*` commands | every host |
+| `config/` | User identity, held packages, list of published modules | everything |
 
-`assets/phoenix-logo.svg` is the single shared logo for Phoenix tools and docs;
-reference or package it from there instead of copying it.
+## A module
 
-Checked-in dependency diffs live in the [patch catalog](../config/update-patches/README.md).
-Component modules own their application order, version selection and fixtures.
-[Kando](../desktop/kando/README.md) owns package integration and menu selection
-fixtures. The [mouse adapter](../hardware/mouse-side-button-debounce/README.md)
-owns system input handling and its synthetic tests.
+```text
+desktop/kando/
+├── home.nix      user half (Home Manager)
+├── default.nix   system half (NixOS)
+├── README.md     what it does and how to use it
+├── AGENTS.md     rules an agent would otherwise get wrong, if any
+├── checks        test commands, one per line
+├── tests/
+└── patches/      with a README.md: why, source, when to remove
+```
 
-Hyprland-specific gaming behavior belongs under
-[`desktop/game-windows/`](../desktop/game-windows/README.md).
-Its pure window-metadata classifier is shared by tiling actions and Kando routing.
-Kando's parent module owns reusable settings, menus, packaging and persistence;
-[`desktop/kando/hyprland/`](../desktop/kando/hyprland/README.md) owns its concrete desktop
-commands, bindings, session target, window rules and compositor tests. Caelestia
-composes them without changing the public configuration options.
+Only one of the two halves is needed. **Adding a folder is enough:** modules and
+their checks are found by name, so two people adding modules never edit the same list.
+
+## The rules
+
+1. **Know nothing about neighbours.** A module never reads a file outside its
+   folder or an option of another feature. What it needs is an option with a
+   sensible default.
+2. **The parent connects.** Values that come from another module are set in the
+   parent folder's `default.nix`. [`desktop/default.nix`](../desktop/default.nix)
+   connects all desktop modules, so that file shows every dependency.
+3. **The host decides.** Anything that differs between computers belongs to
+   `hosts/<name>/`: features to enable, monitors, device addresses.
+4. **Tests come along.** `tests/run` finds every `checks` file.
+
+`tests/architecture.py` checks these rules, and lists the few exceptions with reasons.
+The [agent module](../modules/development/ai/agent/README.md) has its own structure,
+because the installed deployment policy refers to its paths.
+
+## Published modules
+
+A module that is useful on its own can also have its own repository. It is a
+**mirror**: people can use, watch and fork it, while all work happens here.
+
+- **One commit, one push.** `commands/phoenix-push` pushes Phoenix and every mirror.
+  It derives a mirror from Phoenix's history, so no second commit exists.
+- **Full history.** Commits keep their message, author and date, also from before the
+  module moved. Signatures cannot survive that; the signed originals are here.
+- **Stable hashes.** The same history always gives the same commits, so a mirror
+  only moves forward. If something was committed there directly, the push stops.
+- **To prepare one,** add it to [`config/published-modules`](../config/published-modules)
+  and look at the result with `commands/phoenix-push --export NAME DIRECTORY`.
+  Without a `url` nothing is published. Its README must make sense without Phoenix,
+  name its status, and say that development happens here.
+
+Submodules were rejected: every change would need a commit in the module, a second
+one here for the new version, and a push for each.
+
+## A computer
+
+`commands/phoenix-new-host NAME` describes the computer it runs on: disks and boot
+modules from `nixos-generate-config`, monitors from Hyprland. The result is committed
+and reviewed like any other change. Reading the hardware during each build would be
+shorter, but a build could then change without a commit.
+
+The `phoenix-*` deploy commands and the agent gatekeeper recognize only the Phoenix PC so
+far. On another computer use `nixos-rebuild switch --sudo --flake .#NAME`.
