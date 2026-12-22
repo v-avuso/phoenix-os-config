@@ -46,3 +46,16 @@ automates list-based gold/item transfers on bank open, not right-click routing.
   reports a busy item, record it here; a delayed fallback may be needed.
 - Warband tab open: soulbound items keep the native refusal.
 - Disable in `/pwt`: right-click deposits natively again.
+
+## Status and follow-ups (2026-12-22)
+
+- Reported dead in game (no move, no routing note) with no Lua error or blocked
+  action. `/pwtbank` toggles a chat trace (bank window source, hooked buttons,
+  bank type, open tab, per-click decision); the first in-game trace is pending.
+  If it shows a chosen move that never happens, the client blocks
+  `PickupContainerItem` for add-ons, which would also rule out the sort below.
+- Requested, not built: the bank sort button (ElvUI and Blizzard) asks for
+  confirmation and then sorts only the open tab, on by default. Blizzard has no
+  per-tab sort API, so it needs add-on moves; build it after the trace confirms
+  moves work. Native per-tab "Assigned to" settings drive Blizzard's auto deposit
+  and cleanup; a new item could prefer its assigned tab (offered, undecided).
