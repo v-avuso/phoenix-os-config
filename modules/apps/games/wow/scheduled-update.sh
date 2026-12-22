@@ -41,7 +41,14 @@ wow_update_profile() {
   for delay in 0 60 300 900; do
     if (( delay > 0 )); then
       echo "Retrying scheduled WoW $profile add-on update in $delay seconds." >&2
+      # Commands by hand and the launcher need not wait for a retry.
+      flock -u 9
       sleep "$delay"
+    fi
+    # Still held on the first attempt, unless the other client lost it.
+    if ! flock -w 3600 9; then
+      echo "The add-ons are in use; giving up the scheduled $profile update." >&2
+      return 75
     fi
     wow_check_or_skip
     if ! wow_online; then

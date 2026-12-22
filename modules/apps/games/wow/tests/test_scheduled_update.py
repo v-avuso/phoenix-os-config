@@ -1,6 +1,7 @@
 """Deterministic boundary tests; no network, add-on writes, or real sleeps."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,7 @@ HELPER = Path(__file__).resolve().parents[1] / "scheduled-update.sh"
 
 
 class ScheduledUpdateTests(unittest.TestCase):
-    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False, routes="1", failures=None):
+    def run_update(self, sync_failures=0, update_failures=0, guards="1", native_guard=False, existing=(), forever=True, force=False, routes="1", failures=None, lock_lost=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for profile in existing:
@@ -30,8 +31,15 @@ i=$(cat "$TEST_ROOT/route-index" 2>/dev/null || echo 0)
 read -ra routes <<< "$ROUTES"
 echo $((i+1)) > "$TEST_ROOT/route-index"
 if (( ${routes[$i]:-${routes[-1]}} )); then echo "default via 192.0.2.1 dev test0"; fi''',
-                "sleep": 'echo "sleep:$1" >> "$TEST_ROOT/events"',
+                # While waiting, others may use the lock; while working, they may not.
+                "sleep": '''echo "sleep:$1" >> "$TEST_ROOT/events"
+flock -n "$TEST_ROOT/lock" true || echo locked-while-waiting >> "$TEST_ROOT/events"
+[[ $LOCK_LOST != true ]] || touch "$TEST_ROOT/taken"''',
+                # Another command that takes the lock during the wait and keeps it.
+                "flock": '''[[ ! -e $TEST_ROOT/taken || $1 == -u ]] || exit 1
+exec "$REAL_FLOCK" "$@"''',
                 "instawow": '''echo "update:$3" >> "$TEST_ROOT/events"
+! flock -n "$TEST_ROOT/lock" true || echo unlocked-while-writing >> "$TEST_ROOT/events"
 i=$(cat "$TEST_ROOT/update-index" 2>/dev/null || echo 0)
 echo $((i+1)) > "$TEST_ROOT/update-index"
 (( i >= UPDATE_FAILURES )) || exit 23''',
@@ -52,6 +60,8 @@ wow_sync() {
 wow_sync_forever() { echo forever-sync >> "$TEST_ROOT/events"; }
 wow_manifest=fixture
 wow_state=$TEST_ROOT
+exec 9>"$TEST_ROOT/lock"
+flock 9
 wow_forever_enabled=$FOREVER_ENABLED
 wow_retail_enabled=true
 date() { echo '2026-12-02 12'; }
@@ -63,6 +73,7 @@ source "$helper"
                 ["bash", "-c", script, "test", str(HELPER), *(["--force"] if force else [])],
                 env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
                      "TEST_ROOT": str(root), "GUARDS": guards, "ROUTES": routes, "FOREVER_ENABLED": str(forever).lower(),
+                     "LOCK_LOST": str(lock_lost).lower(), "REAL_FLOCK": shutil.which("flock"),
                      "SYNC_FAILURES": str(sync_failures), "UPDATE_FAILURES": str(update_failures)},
                 capture_output=True, text=True,
             )
@@ -91,6 +102,11 @@ source "$helper"
         result, events = self.run_update(sync_failures=1)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sync", "sleep:60", "sync", "update:phoenix-retail"])
+
+    def test_a_lock_that_stays_taken_stops_both_clients(self):
+        result, events = self.run_update(update_failures=1, lock_lost=True)
+        self.assertEqual(events, ["forever-sync", "update:phoenix-forever", "sleep:60"])
+        self.assertEqual(result.failures, {"phoenix-forever": "2026-12-02 1", "phoenix-retail": "2026-12-02 1"})
 
     ALL_RETRIES = ["sleep:60", "sleep:300", "sleep:900"]
 
