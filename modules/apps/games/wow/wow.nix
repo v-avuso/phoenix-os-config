@@ -254,6 +254,7 @@ let
 in
 {
   options.phoenix.wow = {
+    enable = lib.mkEnableOption "World of Warcraft add-ons, updates and companion apps";
     retailAddonDirectory = lib.mkOption {
       type = lib.types.strMatching "/.+";
       default = "${user.homeDirectory}/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_retail_/Interface/AddOns";
@@ -288,7 +289,7 @@ in
       description = "Deploy Phoenix WoW Toolkit; disabling removes only its recognized Nix-store symlink on activation.";
     };
   };
-  config = lib.mkIf (config.phoenix.target == "metal-4tb") {
+  config = lib.mkIf config.phoenix.wow.enable {
     system.build.phoenixWowToolkit = toolkit;
     nixpkgs.config.allowUnfreePackages = [ "wowup-cf" ];
     environment.systemPackages = [

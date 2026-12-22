@@ -28,6 +28,5 @@ let
     };
 in
 map check [
-  "metal"
-  "metal-4tb"
+  "phoenix"
 ]

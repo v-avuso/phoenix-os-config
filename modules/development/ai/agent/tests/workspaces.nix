@@ -1,7 +1,7 @@
 # Composition defaults append narrowly; an explicit operator list still replaces them.
 { flake }:
 let
-  base = flake.nixosConfigurations.metal;
+  base = flake.nixosConfigurations.phoenix;
   lib = flake.inputs.nixpkgs.lib;
   user = import ../../../../../config/user.nix { inherit lib; };
   defaults = base.options.phoenix.agent.workspaces.default;

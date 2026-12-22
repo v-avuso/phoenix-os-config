@@ -1,15 +1,14 @@
 # Run with: nix build --impure --file commands/tests/commands-packaging.nix --no-link
 let
   flake = builtins.getFlake ("git+file://" + toString ../..);
-  config = flake.nixosConfigurations.metal.config;
-  newConfig = flake.nixosConfigurations.metal-4tb.config;
+  config = flake.nixosConfigurations.phoenix.config;
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   user = import ../../config/user.nix { inherit (pkgs) lib; };
   sandboxCommands = import ../. {
     inherit pkgs user;
     includeDesktopCommands = false;
     targetProbe = pkgs.writeShellScript "fixture-root-probe" ''
-      printf '%s\n' e9d1b391-3f86-4254-9970-aa47df230474
+      printf '%s\n' b1756a78-0da5-47a3-a73c-38112d1ac945
     '';
   };
   # Only root identity is synthetic; compile the real packaged command flow.
@@ -20,12 +19,10 @@ let
     defaultTarget = c.phoenix.target;
     nixosRebuild = c.system.build.nixos-rebuild;
     targetProbe = pkgs.writeShellScript "fixture-root-probe" ''
-      printf '%s\n' ${pkgs.lib.escapeShellArg (if c.phoenix.target == "metal-4tb" then
-        "b1756a78-0da5-47a3-a73c-38112d1ac945" else "e9d1b391-3f86-4254-9970-aa47df230474")}
+      printf '%s\n' b1756a78-0da5-47a3-a73c-38112d1ac945
     '';
   };
   commands = commandsFor config;
-  newCommands = commandsFor newConfig;
   nativeBroker = builtins.head (builtins.filter (package: (package.name or "") == "ai-broker")
     config.home-manager.users.${user.name}.home.packages);
   sandboxBroker = import ../../modules/development/ai/agent/authorization/adapter.nix {
@@ -37,8 +34,7 @@ let
       (name: "${config.system.build.phoenixDeploymentSandboxClient}/bin/phoenix-deploy-review");
   };
 in
-assert (builtins.fromJSON config.system.build.phoenixAuthorizationPolicy.text).target == "metal";
-assert (builtins.fromJSON newConfig.system.build.phoenixAuthorizationPolicy.text).target == "metal-4tb";
+assert (builtins.fromJSON config.system.build.phoenixAuthorizationPolicy.text).target == config.phoenix.target;
 pkgs.runCommand "phoenix-command-packaging" { } ''
   # This checkout deliberately contains an unusable dispatcher. The installed
   # executable must use its packaged implementation while reading flake.nix
@@ -51,15 +47,14 @@ pkgs.runCommand "phoenix-command-packaging" { } ''
 
   export PHOENIX_REPO_ROOT="$checkout"
   unset PHOENIX_TARGET
-  ${newCommands}/bin/phoenix-target --info > selected
+  ${commands}/bin/phoenix-target --info > selected
   grep -Fxq 'target=metal-4tb source=root-filesystem:b1756a78-0da5-47a3-a73c-38112d1ac945' selected
-  ${newCommands}/bin/phoenix-rebuild --print switch > new-activation
+  ${commands}/bin/phoenix-rebuild --print switch > new-activation
   grep -Fq '#metal-4tb' new-activation
   grep -Fq 'nixos-rebuild --sudo switch' new-activation
-  export PHOENIX_TARGET=metal
   ${commands}/bin/phoenix-rebuild --print build > result
   grep -Fq 'nixos-rebuild build --flake ' result
-  grep -Fq '#metal' result
+  grep -Fq '#metal-4tb' result
   if grep -Fq -- '--sudo' result; then
     echo 'build unexpectedly requests privilege' >&2
     exit 1
@@ -93,7 +88,7 @@ pkgs.runCommand "phoenix-command-packaging" { } ''
       for action in ('test', 'switch', 'boot'):
           command = adapter.prepare(broker_config, ['--task','fixture','--reason','Requested deployment','--',
                                                     'phoenix-' + action,'--worktree',str(Path.cwd())])
-          assert command == [helper,'--target','metal','--action',action,'--task','fixture',
+          assert command == [helper,'--target','${config.phoenix.target}','--action',action,'--task','fixture',
                              '--reason','Requested deployment','--worktree',str(Path.cwd())]
   PY_CHECK
   touch "$out"

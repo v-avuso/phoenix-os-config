@@ -14,7 +14,7 @@
 [Lanzaboote](https://github.com/nix-community/lanzaboote) v1.2.0. It installs a
 signed systemd-boot to the same ESP paths the firmware entry already uses and
 one signed UKI per generation: 20 menu entries, with slots reserved for known-booted
-generations ([retention rule](../../../modules/services/nix-gc/README.md#boot-menu)).
+generations ([retention rule](../../modules/services/nix-gc/README.md#boot-menu)).
 
 - **Keys:** `generate-sb-keys.service` creates root-only keys in
   `/var/lib/sbctl` on the first boot. Until then installs are unsigned.

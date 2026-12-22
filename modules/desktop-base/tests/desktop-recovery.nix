@@ -1,7 +1,7 @@
 # Check host, generated overview and IPC commands consume the held package set.
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
-  host = flake.nixosConfigurations.metal-4tb;
+  host = flake.nixosConfigurations.phoenix;
   config = host.config;
   user = config.home-manager.users.v;
   lua = user.xdg.configFile."caelestia/hypr-user.lua".text;

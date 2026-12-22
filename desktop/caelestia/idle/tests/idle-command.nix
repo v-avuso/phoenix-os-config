@@ -3,7 +3,7 @@ let
   flake = builtins.getFlake ("git+file://" + toString ../../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   user = import ../../../../config/user.nix { inherit (pkgs) lib; };
-  home = flake.nixosConfigurations.metal.config.home-manager.users.${user.name};
+  home = flake.nixosConfigurations.phoenix.config.home-manager.users.${user.name};
   shellPackage = home.programs.caelestia.package;
   blankPackage = pkgs.lib.findFirst (
     package: (package.name or "") == "blank"

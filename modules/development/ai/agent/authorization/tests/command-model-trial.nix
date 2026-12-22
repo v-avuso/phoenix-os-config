@@ -3,8 +3,8 @@
 let
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   lib = pkgs.lib;
-  production = flake.nixosConfigurations.metal.config;
-  on = (flake.nixosConfigurations.metal.extendModules {
+  production = flake.nixosConfigurations.phoenix.config;
+  on = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ {
       services.phoenixDeployment.securityReview.enable = true;
       phoenix.authorization.commands = {

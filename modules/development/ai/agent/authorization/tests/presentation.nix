@@ -2,8 +2,8 @@
 let
   flake = builtins.getFlake ("git+file://" + toString ../../../../../..);
   lib = flake.inputs.nixpkgs.lib;
-  off = flake.nixosConfigurations.metal.config;
-  on = (flake.nixosConfigurations.metal.extendModules {
+  off = flake.nixosConfigurations.phoenix.config;
+  on = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { phoenix.authorization.explanation.enable = true; } ];
   }).config;
   settings = cfg: builtins.fromJSON (builtins.unsafeDiscardStringContext cfg.system.build.phoenixAuthorizationPresentation.text);

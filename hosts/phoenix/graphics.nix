@@ -1,3 +1,4 @@
+# NVIDIA driver and the kernel it is built for.
 {
   config,
   inputs,
@@ -10,31 +11,9 @@ let
   desktopPackages = import ../../desktop/hyprland/packages.nix { inherit inputs pkgs; };
 in
 {
-  imports = map (device: ../../hardware + "/${device}") [
-    "audio"
-    "dji-hibernate-wakeup"
-    "fan-control"
-    "monitor-resignal"
-    "monitor-usb-recovery"
-    "mouse-side-button-debounce"
-    "wifi"
-    "yubikey-resume-probe"
-  ];
-
-  # Bare-metal desktop options belong here.
-
-  # Favor desktop connection reliability while investigating recurring WCN7850
-  # stalls. Power saving is a candidate trigger, not a confirmed root cause.
-  networking.networkmanager.wifi.powersave = false;
-
   services.xserver.videoDrivers = [ "nvidia" ];
   boot.kernelPackages = lib.mkForce desktopPackages.kernel.linuxPackages_latest;
 
-  # AusweisApp discovers a paired smartphone card reader through UDP broadcast
-  # on port 24727. Its eID activation endpoint is localhost-only.
-  networking.firewall.allowedUDPPorts = [ 24727 ];
-
-  hardware.bluetooth.enable = true;
   hardware.graphics.enable = true;
 
   hardware.nvidia = {
@@ -60,19 +39,4 @@ in
     "nvidia-x11"
     "nvidia-settings"
   ];
-
-  # Preserve existing Home Manager backup files, choosing a numbered suffix
-  # when the configured backup name is already occupied.
-  home-manager.backupFileExtension = lib.mkForce "backup-20260930";
-  home-manager.backupCommand = pkgs.writeShellScript "phoenix-home-manager-backup" ''
-    target="$1"
-    extension="''${HOME_MANAGER_BACKUP_EXT:-backup}"
-    backup="$target.$extension"
-    suffix=1
-    while [ -e "$backup" ] || [ -L "$backup" ]; do
-      backup="$target.$extension.$suffix"
-      suffix=$((suffix + 1))
-    done
-    exec ${pkgs.coreutils}/bin/mv -- "$target" "$backup"
-  '';
 }

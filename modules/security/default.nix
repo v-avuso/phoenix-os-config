@@ -251,7 +251,7 @@
     # SSH authentication password-based; the Bio key is for local prompts.
     sshd.u2f.enable = lib.mkForce false;
 
-    # The greetd (and VM SDDM) PAM stacks include the `login` service.
+    # The greetd PAM stack includes the `login` service.
     login.u2f.enable = true;
 
     # sudo-rs provides separate PAM services for regular and login shells.
@@ -317,18 +317,6 @@
             args = [ "file=${u2fFallbackMessage}" ];
           };
         };
-    };
-  } // lib.optionalAttrs config.services.desktopManager.plasma6.enable {
-    # Plasma 6.6 lacks KScreenLocker's native `kde-u2f` authenticator. Use its
-    # non-interactive fingerprint PAM channel only on hosts with Plasma enabled.
-    kde.u2f.enable = false;
-    "kde-fingerprint" = {
-      u2f = {
-        enable = true;
-        control = "sufficient";
-      };
-      fprintAuth = false;
-      p11Auth = false;
     };
   };
 

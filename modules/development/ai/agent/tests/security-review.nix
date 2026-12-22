@@ -3,14 +3,14 @@
 { flake ? builtins.getFlake ("git+file://" + toString ../../../../..) }:
 let
   lib = flake.inputs.nixpkgs.lib;
-  repository = flake.nixosConfigurations.metal.config;
-  off = (flake.nixosConfigurations.metal.extendModules {
+  repository = flake.nixosConfigurations.phoenix.config;
+  off = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { services.phoenixDeployment.securityReview.enable = lib.mkForce false; } ];
   }).config;
-  on = (flake.nixosConfigurations.metal.extendModules {
+  on = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { services.phoenixDeployment.securityReview.enable = true; } ];
   }).config;
-  custom = (flake.nixosConfigurations.metal.extendModules {
+  custom = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ {
       services.phoenixDeployment.securityReview = {
         enable = true;
@@ -19,7 +19,7 @@ let
       };
     } ];
   }).config;
-  codex = (flake.nixosConfigurations.metal.extendModules {
+  codex = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { services.phoenixDeployment.securityReview = { enable = true; adapter = "codex"; }; } ];
   }).config;
   baselinePolicy = "polkit-1/actions/org.phoenix.security-review-baseline.policy";
@@ -31,7 +31,7 @@ assert (builtins.fromJSON (builtins.unsafeDiscardStringContext on.environment.et
   target = (builtins.fromJSON (builtins.unsafeDiscardStringContext on.system.build.phoenixAuthorizationPolicy.text)).target;
   source = toString on.environment.etc."phoenix-agent/activated-source".source;
 };
-assert flake.nixosConfigurations.metal.options.services.phoenixDeployment.securityReview.enable.default == false;
+assert flake.nixosConfigurations.phoenix.options.services.phoenixDeployment.securityReview.enable.default == false;
 assert repository.services.phoenixDeployment.securityReview.enable;
 assert !off.services.phoenixDeployment.securityReview.enable;
 assert !(off.environment.etc ? ${baselinePolicy});

@@ -30,6 +30,10 @@ in
     }
   ];
 
+  # Favor desktop connection reliability while investigating recurring WCN7850
+  # stalls. Power saving is a candidate trigger, not a confirmed root cause.
+  networking.networkmanager.wifi.powersave = false;
+
   # Enable observability without changing driver/firmware or graphics versions.
   boot.kernelPatches = [
     {

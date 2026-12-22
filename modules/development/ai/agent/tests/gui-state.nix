@@ -3,8 +3,8 @@
 let
   flake = builtins.getFlake ("git+file://" + toString ../../../../..);
   lib = flake.inputs.nixpkgs.lib;
-  on = flake.nixosConfigurations.metal.config;
-  off = (flake.nixosConfigurations.metal.extendModules {
+  on = flake.nixosConfigurations.phoenix.config;
+  off = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { phoenix.agent.gui.sharedState.enable = lib.mkForce false; } ];
   }).config;
   gui = cfg: builtins.fromJSON (builtins.unsafeDiscardStringContext cfg.system.build.phoenixAgentGuiConfig.text);

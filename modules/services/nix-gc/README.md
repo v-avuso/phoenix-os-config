@@ -29,7 +29,7 @@ new. Boots before this module was installed are unknown, except the running one.
 The boot partition is 1 GiB and one kernel and initrd pair takes 45 MB. Generations
 share identical pairs (27 shared one in December 2026), but the worst case is one
 pair each, so the menu stays at 20 entries. The
-[Lanzaboote hook](../../../hosts/metal/ssd4tb/secure-boot.nix) reserves entries for
+[Lanzaboote hook](../../../hosts/phoenix/secure-boot.nix) reserves entries for
 the pinned generations and fills the rest with the newest. Older kept generations
 stay selectable with `nix-env -p /nix/var/nix/profiles/system --switch-generation N`
 followed by `/run/current-system/bin/switch-to-configuration boot`, which adds it to the

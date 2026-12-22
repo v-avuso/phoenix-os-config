@@ -19,7 +19,7 @@ They also need a signed-kernel boot, which is prepared but not in the current
 configuration: `46275e5` removed it because the security review denied the
 third-party `nixos-eac` flake. To bring it back:
 
-1. Turn on [Secure Boot](../../../../hosts/metal/ssd4tb/secure-boot.md) first.
+1. Turn on [Secure Boot](../../../../hosts/phoenix/secure-boot.md) first.
 2. `git revert 46275e5` restores the `nixos-eac` input, `eac.nix`, its flag and
    the guide `hosts/metal/ssd4tb/eac.md`. Keep the current nixpkgs launcher; on
    2026-12-22 only this README conflicted.

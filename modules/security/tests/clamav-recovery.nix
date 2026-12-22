@@ -1,7 +1,7 @@
 # Run with: nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
-  config = flake.nixosConfigurations.metal.config;
+  config = flake.nixosConfigurations.phoenix.config;
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   recovery = config.systemd.services.clamav-db-recovery;
   freshclam = config.systemd.services.clamav-freshclam;

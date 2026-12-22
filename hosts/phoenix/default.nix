@@ -1,20 +1,40 @@
+# The Phoenix PC: which hardware it has and which features it uses.
 { lib, ... }:
 {
   imports = [
-    ../common.nix
+    ../../desktop
+    ../../modules
     ./backup.nix
+    ./facts.nix
+    ./graphics.nix
     ./hardware-configuration.nix
     ./secure-boot.nix
+    ./sync.nix
+  ]
+  ++ map (device: ../../hardware + "/${device}") [
+    "audio"
+    "dji-hibernate-wakeup"
+    "fan-control"
+    "monitor-resignal"
+    "monitor-usb-recovery"
+    "mouse-side-button-debounce"
+    "wifi"
+    "yubikey-resume-probe"
   ];
 
-  # Use the existing 4 TB firmware entry; preserve the old SSD's boot priority.
-  boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
+  networking.hostName = "phoenix";
+  # Name of this machine in the installed deployment policy.
   phoenix.target = "metal-4tb";
-  phoenix.wow.updates = {
-    forever.enable = false;
-    warnOnlyAddons = [ "github:mantaskazlauskas/chattylittlenpc-vanilla-voiceovers" ];
-  };
+  # The firmware entry already exists; do not change the boot order.
+  boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
+  phoenix.agent.wakeupDevices = [ "0000:10:00.4" ];
+  hardware.bluetooth.enable = true;
 
-  # Migration accepted: inherit normal Syncthing and update services. The old
-  # SSD must remain offline or boot with the rollback masks in the runbook.
+  phoenix.wow = {
+    enable = true;
+    updates = {
+      forever.enable = false;
+      warnOnlyAddons = [ "github:mantaskazlauskas/chattylittlenpc-vanilla-voiceovers" ];
+    };
+  };
 }

@@ -6,16 +6,14 @@ let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   user = import ../../../config/user.nix { inherit (pkgs) lib; };
-  metal = flake.nixosConfigurations.metal.config.home-manager.users.${user.name};
-  vm = flake.nixosConfigurations.vm.config.home-manager.users.${user.name};
-  unit = metal.systemd.user.services.hypr-persist;
+  host = flake.nixosConfigurations.phoenix.config.home-manager.users.${user.name};
+  unit = host.systemd.user.services.hypr-persist;
   package = builtins.head (
-    builtins.filter (p: (p.pname or "") == "hypr-persist") metal.home.packages
+    builtins.filter (p: (p.pname or "") == "hypr-persist") host.home.packages
   );
   configPath = builtins.elemAt (pkgs.lib.splitString " --config " (builtins.head unit.Service.ExecStart)) 1;
-  baseline = metal.xdg.dataFile."caelestia/shell.json.nix-baseline".source;
+  baseline = host.xdg.dataFile."caelestia/shell.json.nix-baseline".source;
 in
-assert !(vm.systemd.user.services ? hypr-persist);
 assert unit.Unit.PartOf == [ "hyprland-session.target" ];
 assert unit.Unit.BindsTo == [ "hyprland-session.target" ];
 assert unit.Unit.After == [ "hyprland-session.target" ];
@@ -34,7 +32,7 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
   settings = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
   assert settings['general'] == {
       'save_interval': 120,
-      'session_dir': '${metal.xdg.stateHome}/phoenix-hypr-persist',
+      'session_dir': '${host.xdg.stateHome}/phoenix-hypr-persist',
       'restore_on_start': True,
       'per_window_launch': True,
       'restore_geometry': True,

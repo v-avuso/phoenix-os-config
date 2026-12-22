@@ -3,15 +3,13 @@ let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   user = import ../../../config/user.nix { inherit (pkgs) lib; };
-  home = flake.nixosConfigurations.metal.config.home-manager.users.${user.name};
-  vmHome = flake.nixosConfigurations.vm.config.home-manager.users.${user.name};
+  home = flake.nixosConfigurations.phoenix.config.home-manager.users.${user.name};
   service = home.systemd.user.services.phoenix-timewall;
   theme = home.systemd.user.services.phoenix-timewall-theme;
   configFile = home.xdg.configFile."timewall/config.toml".source;
   cli = home.programs.caelestia.cli.package;
   timewall = flake.inputs.timewall.packages.x86_64-linux.default;
 in
-assert !(vmHome.systemd.user.services ? phoenix-timewall);
 assert service.Service.RuntimeDirectory == "phoenix-timewall";
 assert service.Service.RuntimeDirectoryMode == "0700";
 assert builtins.elem "TIMEWALL_RUNTIME_DIR=%t/phoenix-timewall" service.Service.Environment;

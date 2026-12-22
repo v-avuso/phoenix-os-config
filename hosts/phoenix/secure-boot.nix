@@ -1,4 +1,4 @@
-# Staged Secure Boot and TPM2 disk unlock for the 4 TB Phoenix SSD.
+# Staged Secure Boot and TPM2 disk unlock for the Phoenix PC.
 # Lanzaboote signs systemd-boot and per-generation UKIs. Until the operator
 # puts the firmware into Setup Mode, Secure Boot stays off and boot behaves
 # as before; see secure-boot.md for the enrollment procedure and recovery.
@@ -11,6 +11,14 @@
 }:
 let
   cfg = config.boot.lanzaboote;
+  # Root and swap (hibernation resume), as the generated hardware file names them.
+  encryptedDevices = map (lib.removePrefix "/dev/mapper/") (
+    lib.unique (
+      lib.filter (lib.hasPrefix "/dev/mapper/") (
+        [ config.fileSystems."/".device ] ++ map (swap: swap.device) config.swapDevices
+      )
+    )
+  );
 in
 {
   imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
@@ -54,10 +62,9 @@ in
 
   # Try a TPM2 token first; without an enrolled token or after a PCR 7
   # change, systemd-cryptsetup falls back to the existing passphrase.
-  boot.initrd.luks.devices = lib.genAttrs [
-    "luks-d9756988-1532-4903-b6d9-6e89735248f7" # root
-    "luks-8c5388a9-cb79-4c29-8de1-65cf542437e1" # swap (hibernation resume)
-  ] (_: { crypttabExtraOpts = [ "tpm2-device=auto" ]; });
+  boot.initrd.luks.devices = lib.genAttrs encryptedDevices (_: {
+    crypttabExtraOpts = [ "tpm2-device=auto" ];
+  });
 
   environment.systemPackages = [ pkgs.sbctl ];
 }

@@ -2,11 +2,11 @@
 # Exact upstream schemas and selection code; no Electron/hardware is started.
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
-  metal = flake.nixosConfigurations.metal;
-  # Use the held Kando selected by metal for both the wrapper and source fixtures.
-  pkgs = metal.pkgs;
+  host = flake.nixosConfigurations.phoenix;
+  # Use the held Kando selected by the host for both the wrapper and source fixtures.
+  pkgs = host.pkgs;
   user = import ../../../config/user.nix { inherit (pkgs) lib; };
-  home = metal.config.home-manager.users.${user.name};
+  home = host.config.home-manager.users.${user.name};
   wrapped = pkgs.lib.findFirst (
     p: p.name == "kando-phoenix-${pkgs.kando.version}"
   ) null home.home.packages;

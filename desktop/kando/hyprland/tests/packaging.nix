@@ -3,8 +3,7 @@ let
   flake = builtins.getFlake ("git+file://" + toString ../../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   user = import ../../../../config/user.nix { inherit (pkgs) lib; };
-  metal = flake.nixosConfigurations.metal.config;
-  vm = flake.nixosConfigurations.vm.config;
+  host = flake.nixosConfigurations.phoenix.config;
   fixture = bypass: import ../../tests/fixture.nix {
     nixpkgsPath = flake.inputs.nixpkgs.outPath;
     gameBypass = bypass;
@@ -15,7 +14,7 @@ let
     nixpkgsPath = flake.inputs.nixpkgs.outPath;
     gameButtons = "keys";
   }).lua;
-  mouse = metal.systemd.services."phoenix-mouse-debounce@".serviceConfig;
+  mouse = host.systemd.services."phoenix-mouse-debounce@".serviceConfig;
 in
 assert pkgs.lib.hasInfix ''configureKandoShortcuts(phoenixIsGameWindow, "mouse")'' lua;
 assert pkgs.lib.hasInfix ''configureKandoShortcuts(phoenixIsGameWindow, "keys")'' keyLua;
@@ -24,8 +23,6 @@ assert !(pkgs.lib.hasInfix ''hl.bind("F24"'' lua);
 assert pkgs.lib.hasInfix ''hl.bind("F23", hl.dsp.global("menu.kando.Kando:global-menu")'' rollbackLua;
 assert pkgs.lib.hasInfix ''hl.bind("F24", hl.dsp.global("menu.kando.Kando:contextual-menu")'' rollbackLua;
 assert !(pkgs.lib.hasInfix "configureKandoShortcuts" rollbackLua);
-assert !(vm.systemd.services ? "phoenix-mouse-debounce@");
-assert !(vm.home-manager.users.${user.name}.systemd.user.services ? kando);
 assert mouse.User == "phoenix-mouse-debounce";
 assert mouse.Group == "phoenix-mouse-debounce";
 assert mouse.SupplementaryGroups == [ "input" "uinput" ];

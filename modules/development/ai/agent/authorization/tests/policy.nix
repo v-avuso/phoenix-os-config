@@ -6,7 +6,7 @@ let
   user = import ../../../../../../config/user.nix { inherit lib; };
   evaluate = modules:
     let
-      config = (flake.nixosConfigurations.metal.extendModules {
+      config = (flake.nixosConfigurations.phoenix.extendModules {
         modules = [ { services.phoenixUpdates.enable = lib.mkForce true; } ] ++ modules;
       }).config;
     in {

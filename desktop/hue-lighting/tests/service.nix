@@ -1,7 +1,7 @@
 # Non-activating integration checks for the generated login service.
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
-  config = flake.nixosConfigurations.metal-4tb.config.home-manager.users.v;
+  config = flake.nixosConfigurations.phoenix.config.home-manager.users.v;
   unit = config.systemd.user.services.phoenix-hue-control;
 in
 assert unit.Install.WantedBy == [ "hyprland-session.target" ];

@@ -1,7 +1,7 @@
 # Run with: nix eval --impure --file modules/security/tests/opensnitch-observation.nix
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
-  config = flake.nixosConfigurations.metal.config;
+  config = flake.nixosConfigurations.phoenix.config;
   rules = config.services.opensnitch.rules;
 in
 assert config.services.opensnitch.settings.DefaultAction == "allow";

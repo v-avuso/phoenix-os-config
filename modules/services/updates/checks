@@ -1,2 +1,2 @@
 python3 -B tests/update-runner.py
-nix build --impure --no-link --expr 'let f = builtins.getFlake "git+file://${toString ../../..}"; in import ./tests/notification-runtime.nix { pkgs = f.inputs.nixpkgs.legacyPackages.x86_64-linux; notifierServiceConfig = f.nixosConfigurations.metal.config.systemd.services.phoenix-updates-notify.serviceConfig; }'
+nix build --impure --no-link --expr 'let f = builtins.getFlake "git+file://${toString ../../..}"; in import ./tests/notification-runtime.nix { pkgs = f.inputs.nixpkgs.legacyPackages.x86_64-linux; notifierServiceConfig = f.nixosConfigurations.phoenix.config.systemd.services.phoenix-updates-notify.serviceConfig; }'

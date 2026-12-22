@@ -2,23 +2,23 @@
 { flake ? builtins.getFlake ("git+file://" + toString ../.) }:
 let
   lib = flake.inputs.nixpkgs.lib;
-  repository = flake.nixosConfigurations.metal.config;
-  off = (flake.nixosConfigurations.metal.extendModules {
+  repository = flake.nixosConfigurations.phoenix.config;
+  off = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { services.phoenixDeployment.securityReview.enable = lib.mkForce false; } ];
   }).config;
   on =
-    (flake.nixosConfigurations.metal.extendModules {
+    (flake.nixosConfigurations.phoenix.extendModules {
       modules = [ { services.phoenixDeployment.securityReview.enable = true; } ];
     }).config;
   alias =
-    (flake.nixosConfigurations.metal.extendModules {
+    (flake.nixosConfigurations.phoenix.extendModules {
       modules = [ { services.phoenixDeployment.modelReview.enable = true; } ];
     }).config;
   ordering =
-    (flake.nixosConfigurations.metal.extendModules {
+    (flake.nixosConfigurations.phoenix.extendModules {
       modules = [ { phoenix.agent.shutdownOrdering.enable = true; } ];
     }).config;
-  protectedOrdering = (flake.nixosConfigurations.metal.extendModules {
+  protectedOrdering = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { phoenix.agent.shutdownOrdering.enable = true; phoenix.agent.identity.enable = true; } ];
   }).config;
   # Assertions inspect IDs only; runtime config retains the immutable manifest dependency.

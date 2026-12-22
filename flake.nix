@@ -14,12 +14,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    plasma-manager = {
-      url = "github:nix-community/plasma-manager";
-      inputs.home-manager.follows = "home-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     caelestia-shell = {
       url = "github:caelestia-dots/shell";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -102,19 +96,17 @@
           specialArgs = { inherit inputs user; };
           modules = [ hostPath ];
         };
-      metal = mkHost ./hosts/metal/configuration.nix;
-      metal-4tb = mkHost ./hosts/metal/ssd4tb/configuration.nix;
-      vm = mkHost ./hosts/vm/configuration.nix;
+      phoenix = mkHost ./hosts/phoenix;
     in
     {
       # Keep a stable attribute for version checks; the actual package recipe
       # and its companion/bubblewrap/ripgrep layout come from Nixpkgs.
       packages.${system}.codex-cli = inputs.nixpkgs-unstable.legacyPackages.${system}.codex;
-      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = metal-4tb; };
+      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = phoenix; };
       nixosConfigurations = {
-        inherit metal metal-4tb vm;
-
-        default = metal;
+        inherit phoenix;
+        # Name of the same machine in the installed deployment policy.
+        metal-4tb = phoenix;
       };
     };
 }

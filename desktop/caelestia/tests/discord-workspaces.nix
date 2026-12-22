@@ -4,7 +4,7 @@ let
   flake = builtins.getFlake flakeSource;
   pkgs = flake.inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
   user = import ../../../config/user.nix { lib = pkgs.lib; };
-  files = flake.nixosConfigurations.metal.config.home-manager.users.${user.name}.xdg.configFile;
+  files = flake.nixosConfigurations.phoenix.config.home-manager.users.${user.name}.xdg.configFile;
 in pkgs.runCommand "discord-workspaces" { nativeBuildInputs = [ pkgs.lua ]; } ''
   mkdir -p config/caelestia
   cp ${files."caelestia/cli.json".source} config/caelestia/cli.json

@@ -1,1 +1,0 @@
-nix eval --impure --file tests/target.nix

@@ -3,7 +3,7 @@
 let
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   lib = pkgs.lib;
-  on = (flake.nixosConfigurations.metal.extendModules {
+  on = (flake.nixosConfigurations.phoenix.extendModules {
     modules = [ { services.phoenixDeployment.securityReview.enable = true; } ];
   }).config;
   parts = lib.splitString " " on.systemd.services.phoenix-deploy.serviceConfig.ExecStart;
