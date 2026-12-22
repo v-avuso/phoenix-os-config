@@ -128,7 +128,17 @@ function Toolkit:BuildOptions()
                     self.Options.Text(content, section, y, "GameFontNormalLarge")
                     y = y - 28
                 end
-                for _, feature in ipairs(page.sections[section]) do y = feature:RegisterSettings(content, y) end
+                for _, feature in ipairs(page.sections[section]) do
+                    local ok, result = self.Try(feature, "RegisterSettings", content, y)
+                    feature.hasSettings = ok
+                    if ok then y = result end
+                    local failure = feature.failed or not ok and result
+                    if failure then
+                        self.Options.Text(content, "|cffff6060Stopped after an error. /reload tries again.|r\n"
+                            .. failure, y, "GameFontHighlightSmall")
+                        y = y - 60
+                    end
+                end
                 y = y - 20
             end
             if #page.order == 0 then
@@ -171,7 +181,9 @@ function Toolkit:CreateOptions()
     end
     local function refresh()
         if self.optionsDirty then self:BuildOptions() end
-        for _, feature in ipairs(self.features) do feature:RefreshSettings() end
+        for _, feature in ipairs(self.features) do
+            if feature.hasSettings then feature.hasSettings = self.Try(feature, "RefreshSettings") end
+        end
     end
     self.optionsDirty = true
     panel.OnRefresh = refresh

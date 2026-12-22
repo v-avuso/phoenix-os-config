@@ -1,5 +1,5 @@
--- Load the actual Forever manifest and initialize Settings with absent optional APIs.
-local root = assert(arg[1])
+-- Load an actual client manifest and initialize Settings with absent optional APIs.
+local root, manifest = assert(arg[1]), assert(arg[2])
 local frames = {}
 local object
 local function noop() end
@@ -31,26 +31,28 @@ SlashCmdList = {}
 InCombatLockdown = function() return false end
 C_AddOns = {IsAddOnLoaded = function() return false end, GetAddOnMetadata = function() return nil end}
 UnitClass = function() return 'Druid', 'DRUID' end
-WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = 11, 11
+local forever = manifest:find('Camelot')
+WOW_PROJECT_ID, WOW_PROJECT_CAMELOT = forever and 11 or 1, 11
+geterrorhandler = function() return error end
 local toolkit = {}
-for line in io.lines(root .. '/PhoenixWoWToolkit_Camelot.toc') do
+for line in io.lines(root .. '/' .. manifest) do
     if line ~= '' and line:sub(1, 1) ~= '#' then
         assert(loadfile(root .. '/' .. line))('PhoenixWoWToolkit', toolkit)
     end
 end
 frames[1].scripts.OnEvent(frames[1], 'ADDON_LOADED', 'PhoenixWoWToolkit')
 assert(toolkit.initialized)
-assert(toolkit.byID.objectiveTracker and toolkit.byID.objectiveTracker.active)
-assert(toolkit.byID.opieVisualDelay and not toolkit.byID.opieVisualDelay.active)
-assert(toolkit.byID.opieVisualDelay.settings.enabled == false)
-assert(toolkit.byID.universalItemTooltips and toolkit.byID.comparisonCleanup)
-assert(toolkit.byID.elvuiHoldToCast)
-assert(toolkit.byID.wowProButtonBar and not toolkit.byID.wowProButtonBar.active)
-assert(toolkit.byID.combatTracking and not toolkit.byID.combatTracking.active)
-assert(toolkit.byID.combatTracking.settings.enabled == false)
-assert(toolkit.byID.combatTracking.enableCheckbox)
-assert(toolkit.byID.objectiveTracker.globalCheckbox)
-assert(toolkit.byID.universalItemTooltips.checkbox)
+for _, feature in ipairs(toolkit.features) do
+    assert(not feature.failed, feature.failed)
+    assert(feature.hasSettings, feature.id .. ' has settings')
+end
+assert(toolkit.byID.objectiveTracker.active, 'needs no other add-on')
+assert(not toolkit.byID.wowProButtonBar.active, 'waits for WoW-Pro')
 assert(toolkit.selectedOptionsTab == 'Tooltip')
 assert(SLASH_PHOENIXWOWTOOLKIT1 == '/pwt')
-print('Forever manifest: all feature files load and Tooltip/Combat/add-on override settings initialize')
+if forever then
+    assert(toolkit.byID.elvuiHoldToCast)
+    assert(toolkit.byID.combatTracking.settings.enabled == false)
+    assert(toolkit.byID.opieVisualDelay.settings.enabled == false)
+end
+print(manifest .. ': all files load, start without optional add-ons and show their settings')

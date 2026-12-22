@@ -67,6 +67,34 @@ if arg[2] == 'extensions' then
     print('Core: override-only settings select the populated add-on page')
     return
 end
+if arg[2] == 'failures' then
+    local errors = {}
+    geterrorhandler = function() return function(message) errors[#errors + 1] = message end end
+    local before = feature('before', 'Page')
+    local check, start = feature('check', 'Page'), feature('start', 'Page')
+    local stop, page = feature('stop', 'Page'), feature('page', 'Page')
+    local after = feature('after', 'Page')
+    function check:GetAvailability() error('no check') end
+    function start:Enable() self.starts = self.starts + 1; error('no start') end
+    function stop:Disable() self.stops = self.stops + 1; error('no stop') end
+    function page:RegisterSettings() error('no settings') end
+    frames[1].scripts.OnEvent(frames[1], 'ADDON_LOADED', 'PhoenixWoWToolkit')
+    assert(before.active and after.active and stop.active, 'the others start')
+    assert(not check.active and not start.active and start.stops == 1, 'a partial start is undone')
+    assert(SLASH_PHOENIXWOWTOOLKIT1 == '/pwt' and toolkit.panel, 'settings stay reachable')
+    assert(#errors == 3, 'check, start and settings are reported')
+    stop.settings.enabled = false
+    toolkit:RefreshFeatures(); toolkit:RefreshFeatures()
+    assert(#errors == 4 and start.starts == 1 and stop.stops == 1, 'no retry before a reload')
+    category.panel.OnRefresh()
+    local text = ''
+    for _, label in ipairs(toolkit.contents['Overrides:Page'].labels) do text = text .. (label.text or '') .. '\n' end
+    for _, reason in ipairs({'no check', 'no start', 'no stop', 'no settings'}) do
+        assert(text:find(reason, 1, true), 'settings name the failure: ' .. reason)
+    end
+    print('Core: one failing feature neither stops the others nor the settings')
+    return
+end
 local a = feature('a', 'Shared section')
 PhoenixWoWToolkitDB = { features = { a = { enabled = false }, unrelated = { value = 7 } } }
 frames[1].scripts.OnEvent(frames[1], 'ADDON_LOADED', 'PhoenixWoWToolkit')

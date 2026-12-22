@@ -77,7 +77,8 @@ Forever behavior still requires in-game acceptance.
 ## Architecture and extension
 
 - `Core.lua`: versioned feature registration, saved preferences, lifecycle, dependency
-  refresh and `/pwt`. It knows no OPie, tracker or tooltip implementation details.
+  refresh and `/pwt`. A feature that fails is reported once, undone and stopped until the
+  next reload; the others and the settings page, which names the error, keep working.
 - `Options.lua`: a scrollable native Settings canvas with Tooltip, Combat and Add-on overrides
   tabs. Features may set `optionsTab` (`Tooltip`, `Combat`, `Overrides`); omitted, unknown,
   `General` and `Extensions` use Add-on overrides, where `overrides` (else the section)

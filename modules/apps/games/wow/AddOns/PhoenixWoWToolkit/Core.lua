@@ -23,17 +23,41 @@ function Toolkit:RegisterFeature(feature)
     return feature
 end
 
+-- Call one method of a feature. An error reaches the player's error display with
+-- its stack, but never the other features. Returns success, then the results.
+function Toolkit.Try(feature, method, ...)
+    local first, second = ...
+    return xpcall(function() return feature[method](feature, first, second) end, function(message)
+        geterrorhandler()(message)
+        return tostring(message)
+    end)
+end
+
+-- A failed feature stays off until the next reload, so the error does not repeat.
+local function fail(feature, message)
+    feature.failed = feature.failed or message
+    feature.available, feature.reason = false, feature.failed
+    Toolkit.optionsDirty = true
+end
+
 function Toolkit:RefreshFeatures()
     for _, feature in ipairs(self.features) do
-        local available, reason = feature:GetAvailability()
-        feature.available, feature.reason = available, reason
-        local wanted = available and feature.settings.enabled
+        local ok, available, reason = false, nil, nil
+        if not feature.failed then
+            ok, available, reason = self.Try(feature, "GetAvailability")
+            if ok then feature.available, feature.reason = available, reason else fail(feature, available) end
+        end
+        local wanted = ok and available and feature.settings.enabled
+        local message
         if wanted and not feature.active then
-            feature:Enable()
+            ok, message = self.Try(feature, "Enable")
             feature.active = true
-        elseif not wanted and feature.active then
-            feature:Disable()
+            if not ok then fail(feature, message); wanted = false end
+        end
+        if not wanted and feature.active then
             feature.active = false
+            ok, message = self.Try(feature, "Disable")
+            if not ok then fail(feature, message) end
         end
     end
 end
