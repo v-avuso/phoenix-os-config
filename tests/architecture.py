@@ -87,6 +87,19 @@ class ArchitectureTests(unittest.TestCase):
                     broken.append(f'{name}: {link}')
         self.assertEqual([], broken)
 
+    def test_published_modules_stand_alone(self):
+        """Their documents must not link to files that only exist in Phoenix."""
+        config = subprocess.run(['git', 'config', '-f', 'config/published-modules', '--get-regexp', r'\.path$'],
+                                cwd=ROOT, check=True, capture_output=True, text=True).stdout
+        for module in (line.split()[1] for line in config.splitlines()):
+            self.assertIn(module + '/README.md', TRACKED)
+            self.assertIn('Developed inside', (ROOT / module / 'README.md').read_text())
+            for name in FILES:
+                if name.startswith(module + '/') and name.endswith('.md'):
+                    for link in re.findall(r'\]\((\.\.[^)#\s]*)', (ROOT / name).read_text()):
+                        target = os.path.normpath(os.path.join(os.path.dirname(name), link))
+                        self.assertTrue(target.startswith(module), f'{name} links to {link} outside the module')
+
     def test_readme_lists_published_modules(self):
         """A repository is linked exactly when phoenix-push publishes it."""
         listed = dict(re.findall(r'^\| \[([\w-]+)\]\([^)]+\) \|.*\| (.+) \|$', (ROOT / 'README.md').read_text(), re.M))
