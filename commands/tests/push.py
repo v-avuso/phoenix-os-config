@@ -98,13 +98,25 @@ class Push(unittest.TestCase):
         (self.repo / 'tools').mkdir()
         self.git('mv', 'modules/tool', 'tools/tool')
         self.path = 'tools/tool'
-        self.publish('former = old.py==>new.py\nformer = modules/tool/==>\n')
+        self.publish('former = modules/tool/==>\nformer = old.py==>new.py\n')
         self.commit('tools/tool/new.py', 'after the move')
         result = self.push()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.git('merge-base', '--is-ancestor', published, 'main', cwd=self.root / 'tool')
         self.assertEqual(self.log('tool')[0], 'change tools/tool/new.py')
         self.assertEqual(self.git('show', 'main:new.py', cwd=self.root / 'tool'), 'after the move')
+        # So does the next move, with something else now living at the first folder.
+        published = self.git('rev-parse', 'main', cwd=self.root / 'tool')
+        self.git('mv', 'tools/tool', 'final')
+        self.path = 'final'
+        self.publish('former = tools/tool/==>\nformer = modules/tool/==>\nformer = old.py==>new.py\n')
+        self.commit('modules/tool/new.py', 'a different module')
+        self.commit('final/new.py', 'after the second move')
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.git('merge-base', '--is-ancestor', published, 'main', cwd=self.root / 'tool')
+        self.assertNotIn('change modules/tool/new.py', self.log('tool'))
+        self.assertEqual(self.git('show', 'main:new.py', cwd=self.root / 'tool'), 'after the second move')
 
     def test_export_writes_a_local_repository(self):
         target = self.root / 'export'

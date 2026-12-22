@@ -7,8 +7,8 @@
 #     former = <earlier folder/ or file>==><place inside the module>
 #
 # former keeps the history from before a move. When a published module moves,
-# add its old folder as "former = old/folder/==>"; existing lines stay, so
-# the published commits keep their hashes.
+# put its old folder first in the list ("former = old/folder/==>"). The order
+# is newest move first; a line added at the end would change published hashes.
 
 [module "phoenix-wow-toolkit"]
 	path = modules/apps/games/wow/AddOns/PhoenixWoWToolkit
@@ -20,7 +20,7 @@
 	former = modules/apps/documents/typst/tests/dates.typ==>template/tests/dates.typ
 	former = modules/apps/documents/typst/tests/pagination.py==>template/tests/pagination.py
 	former = modules/apps/documents/typst/tests/standalone.typ==>template/tests/standalone.typ
-	former = modules/apps/documents/typst/tests/optional-sender.typ==>template/tests/standalone.typ
+	former = modules/apps/documents/typst/tests/optional-sender.typ==>template/tests/optional-sender.typ
 	former = modules/apps/documents/typst/tests/window.py==>template/tests/window.py
 	former = modules/apps/documents/typst/tests/accessibility.py==>tests/accessibility.py
 	former = modules/apps/documents/typst/tests/german-letter.md==>tests/german-letter.md
