@@ -15,7 +15,6 @@ let
   keybindingsPath = "${config.xdg.configHome}/VSCodium/User/keybindings.json";
   settingsBaseline = config.home.file.${settingsPath}.source;
   keybindingsBaseline = config.home.file.${keybindingsPath}.source;
-  settingsWriter = import ../../mutable-settings/writer.nix { inherit pkgs; };
 in
 {
   programs.vscodium = {
@@ -136,16 +135,15 @@ in
   # preferences as writable files. Profile/storage/session data remain separate.
   home.file.${settingsPath}.enable = lib.mkForce false;
   home.file.${keybindingsPath}.enable = lib.mkForce false;
-  xdg.dataFile."vscodium/settings.json.nix-baseline".source = settingsBaseline;
-  xdg.dataFile."vscodium/keybindings.json.nix-baseline".source = keybindingsBaseline;
-
-  home.activation.vscodiumMutableSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mode=reassert
-    if [ "''${PHOENIX_PRESERVE_MUTABLE_BASELINES:-0}" = 1 ]; then
-      mode=preserve
-    fi
-    run ${settingsWriter} "$mode" ${settingsBaseline} ${lib.escapeShellArg settingsPath} object
-    run ${settingsWriter} "$mode" ${keybindingsBaseline} ${lib.escapeShellArg keybindingsPath} array
-  '';
-
+  phoenix.mutableSettings.files = {
+    "vscodium/settings.json" = {
+      source = settingsBaseline;
+      target = "VSCodium/User/settings.json";
+    };
+    "vscodium/keybindings.json" = {
+      source = keybindingsBaseline;
+      target = "VSCodium/User/keybindings.json";
+      type = "array";
+    };
+  };
 }

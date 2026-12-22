@@ -60,8 +60,6 @@ assert.ok(data.wrapper.includes('Exec=$out/bin/kando'));
 assert.ok(data.service.Service.ExecStart.endsWith('/bin/kando --close-menu'));
 assert.equal(data.service.Service.ExecStartPre.length, 2);
 assert.equal(data.service.Unit['X-Restart-Triggers'].length, 2);
-assert.deepEqual(data.activation.before, ['reloadSystemd']);
-assert.deepEqual(data.activation.after, ['writeBoundary']);
 assert.equal(data.settings.warpMouse, false);
 assert.ok(data.wrapper.includes('--set KANDO_HOLD_SHORTCUT_IDS global-menu,contextual-menu'));
 for (const name of ['Firefox', 'ChatGPT']) {

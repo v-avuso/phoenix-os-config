@@ -147,7 +147,6 @@ let
   caelestiaShellBaseline = pkgs.writeText "caelestia-shell-baseline.json" (
     builtins.toJSON caelestiaSettings + "\n"
   );
-  caelestiaSettingsWriter = import ../../modules/mutable-settings/writer.nix { inherit pkgs; };
   blank = pkgs.writeShellScriptBin "blank" ''
     usage() {
       echo "usage: blank [off|focus]" >&2
@@ -331,21 +330,8 @@ in
     "-${caelestiaShell}/bin/caelestia-shell kill"
   ];
 
-  # Keep one Nix-owned baseline while leaving shell.json as a normal writable
-  # file so Caelestia's Settings UI and file watcher can operate on it.
-  xdg.dataFile."caelestia/shell.json.nix-baseline".source = caelestiaShellBaseline;
-
-  # Boot initializes missing files but keeps experiments. Direct HM activation
-  # and NixOS switch/test reassert the complete baseline with the same writer.
-  home.activation.caelestiaShellSettings =
-    lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ]
-      ''
-        mode=reassert
-        if [ "''${PHOENIX_PRESERVE_MUTABLE_BASELINES:-0}" = 1 ]; then
-          mode=preserve
-        fi
-        run ${caelestiaSettingsWriter} "$mode" ${caelestiaShellBaseline} ${lib.escapeShellArg "${config.xdg.configHome}/caelestia/shell.json"} object
-      '';
+  # The Settings UI and file watcher need a writable shell.json.
+  phoenix.mutableSettings.files."caelestia/shell.json".source = caelestiaShellBaseline;
 
   # Deploy upstream dotfiles as static, store-backed files. Home Manager's
   # recursive linking leaves the directories themselves writable, including

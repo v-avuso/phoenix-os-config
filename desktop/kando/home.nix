@@ -9,8 +9,6 @@
 let
   cfg = config.phoenix.kando;
   desktop = import ./hyprland { inherit config inputs pkgs; };
-  directory = "${config.xdg.configHome}/phoenix-kando/kando";
-  writer = import ../../modules/mutable-settings/writer.nix { inherit pkgs; };
   # Exact 2.3 schemas: top-level settings; --config-dir is silently ignored.
   settings = {
     version = "2.3.0";
@@ -172,14 +170,16 @@ in
     ];
     _module.args.phoenixKandoHyprLua = desktop.lua;
     home.packages = [ wrapped ];
-    xdg.dataFile."kando/config.json.nix-baseline".source = configBaseline;
-    xdg.dataFile."kando/menus.json.nix-baseline".source = menusBaseline;
-    home.activation.kandoSettings = lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] ''
-      mode=reassert
-      if [ "''${PHOENIX_PRESERVE_MUTABLE_BASELINES:-0}" = 1 ]; then mode=preserve; fi
-      run ${writer} "$mode" ${configBaseline} ${lib.escapeShellArg "${directory}/config.json"} object
-      run ${writer} "$mode" ${menusBaseline} ${lib.escapeShellArg "${directory}/menus.json"} object
-    '';
+    phoenix.mutableSettings.files = {
+      "kando/config.json" = {
+        source = configBaseline;
+        target = "phoenix-kando/kando/config.json";
+      };
+      "kando/menus.json" = {
+        source = menusBaseline;
+        target = "phoenix-kando/kando/menus.json";
+      };
+    };
     systemd.user.services.kando-shortcut-recovery = desktop.shortcutRecoveryService;
     # Requested restart semantics: only these two declarations reset at every
     # start, including login. Promote GUI experiments before restarting Kando.
@@ -196,8 +196,8 @@ in
       };
       Service = {
         ExecStartPre = [
-          "${writer} reassert ${configBaseline} ${directory}/config.json object"
-          "${writer} reassert ${menusBaseline} ${directory}/menus.json object"
+          config.phoenix.mutableSettings.files."kando/config.json".reassert
+          config.phoenix.mutableSettings.files."kando/menus.json".reassert
         ];
         # A recognized no-op startup action suppresses 2.3's default editor window.
         ExecStart = "${wrapped}/bin/kando --close-menu";

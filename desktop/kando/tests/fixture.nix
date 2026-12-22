@@ -2,9 +2,7 @@
 { nixpkgsPath, gameBypass ? true, gameButtons ? "mouse" }:
 let
   upstreamLib = import (nixpkgsPath + "/lib");
-  lib = upstreamLib // {
-    hm.dag.entryBetween = before: after: text: { inherit before after text; };
-  };
+  lib = upstreamLib;
   package = name: { outPath = "/nix/store/fixture-${name}"; };
   pkgs = {
     stdenv.hostPlatform.system = "x86_64-linux";
@@ -33,16 +31,18 @@ let
       phoenix.kando.gameButtons = gameButtons;
       xdg.configHome = "/home/fixture/.config";
       home.homeDirectory = "/home/fixture";
+      phoenix.mutableSettings.files = lib.mapAttrs (name: _: {
+        reassert = "reassert ${name}";
+      }) c.phoenix.mutableSettings.files;
     };
     inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hyprland = package "hyprland";
   };
   c = module.config.content;
 in
 {
-  settings = builtins.fromJSON c.xdg.dataFile."kando/config.json.nix-baseline".source.text;
-  menus = builtins.fromJSON c.xdg.dataFile."kando/menus.json.nix-baseline".source.text;
+  settings = builtins.fromJSON c.phoenix.mutableSettings.files."kando/config.json".source.text;
+  menus = builtins.fromJSON c.phoenix.mutableSettings.files."kando/menus.json".source.text;
   wrapper = (builtins.head c.home.packages).postBuild;
   lua = c._module.args.phoenixKandoHyprLua;
   service = c.systemd.user.services.kando;
-  activation = c.home.activation.kandoSettings;
 }
