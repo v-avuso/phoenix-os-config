@@ -6,11 +6,9 @@
   Keep game files in the existing Lutris installation and preserve unrelated add-ons,
   WTF, profiles and global GitHub authentication. Never start a new OAuth flow for
   an already authenticated installation or print tokens/debug credential payloads.
-- `README.md` owns first-play workflows; `docs.md` owns technical sources, resolved
-  paths, status, and settings decisions. `wow.nix` owns integration, `default.nix`
-  is the directory import, and `wow-addons.json` owns desired packages. `VISION.md` describes future direction,
-  not current implementation.
-  Keep the 05:00 Europe/Berlin timer dedicated to package updates, never settings.
+- `README.md` describes the present for the player and for you. Add what someone needs next
+  time, not versions, test counts or what a session did. `VISION.md` is not the present.
+- Keep the 05:00 Europe/Berlin timer dedicated to package updates, never settings.
   Scheduled runs must skip successfully when WoW is running, retry silently after
   1, 5 and 15 minutes (also without a default route), skip a failed day quietly
   and notify only on the third consecutive failed update day (V, 2026-12-19). Preserve the single shared update lock.
@@ -67,8 +65,6 @@
   next `/reload` or game restart. A deployment activates everything pending on `main`:
   if any of it could freeze or disturb the running game, wait until the game is closed.
   Batch trials with `phoenix-test`, then finish with one `phoenix-switch`.
-- The deployed package is immutable: checkout edits require deployment before a
-  client reload/restart sees them. A restart cannot make undeployed code appear.
 
 ## Future add-on configuration
 
@@ -83,9 +79,7 @@
 - Back up affected settings privately before modification. Preserve unrelated values,
   account/realm/character mappings, private data and existing profiles. Validate
   restore/import on a disposable profile where possible, then request player checks.
-- Record durable configuration decisions, responsibility ownership, compatible
-  versions, import order and required manual steps in the owning documentation.
-  Add per-add-on exports/scripts only for concrete requirements with a reliable,
+- Add per-add-on exports/scripts only for concrete requirements with a reliable,
   tested mechanism; do not build a generic importer/exporter speculatively.
 - Distinguish two future deliverables: a complete private personal backup/restore
   procedure, and a sanitized portable preset plus declarative manifest. Private

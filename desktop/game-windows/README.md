@@ -110,7 +110,7 @@ XWayland or `wow.exe` on native Wine Wayland) stays fullscreen on
   `excludedClasses` to opt out. Dialogs and other titles are untouched.
 - **Runtime check:** on the next natural launch, `hyprctl -j activewindow` should show
   `fullscreen: 2` on the pinned monitor, including after a device recovery.
-  The device-loss cause itself is in the [WoW docs](../../modules/apps/games/wow/docs.md#d3d12-device-loss).
+  The device-loss cause itself is in the [WoW docs](../../modules/apps/games/wow/README.md#known-problems).
 
 ## Persistent grabbing cursor: diagnosis pending
 
