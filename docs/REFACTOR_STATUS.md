@@ -2,13 +2,13 @@
 
 Temporary. Delete this file with the last step.
 
-Branch `refactor/architecture`. Nothing is merged, deployed or pushed. The goal, layout
-and rules are in the [architecture](ARCHITECTURE.md).
+**Live since 2026-12-22, 20:40**, permanent and checked on the running desktop: monitors,
+sound, network and all services. Not yet checked: a restart with login. The goal, layout and
+rules are in the [architecture](ARCHITECTURE.md). Step 3 below is still open.
 
 ## Proof that nothing changes
 
-Both complete systems were built and compared file by file, ignoring store hashes. `main`
-reproduces the running system exactly. 4,778 of 4,788 packages are the same. The rest:
+The systems before and after were built and compared file by file, ignoring store hashes. 4,778 of 4,788 packages are the same. The rest:
 
 | What differs | Why |
 | --- | --- |
@@ -19,21 +19,12 @@ reproduces the running system exactly. 4,778 of 4,788 packages are the same. The
 | User activation | The same five settings files, restored in one step instead of three |
 | Repository copy and top-level system | Contain the above |
 
-The policy and toolchain fingerprints equal the installed ones. To check again, build
-`nixosConfigurations.metal-4tb` from both branches.
-
 ## Going live
 
-Merge and deploy each step in one sitting; the nightly update runs at 21:00.
-
-1. **Source limit 8 MiB**, branch `fix/deployment-source-limit`. Changes the policy
-   fingerprint, so it needs an authorized security-policy handover: deploy, then confirm the
-   pending request with `phoenix-security-override`. The request must show the fingerprints
+1. **Done: source limit 8 MiB** (`327ae3a`), confirmed by the operator. Policy fingerprint
    `d1c97e47…` → `0cb9009d…`.
-2. **This branch.** Rebase onto `main` (only `docs/AGENT_SANDBOX.md` and the updates
-   README conflict: keep this branch's text and write 8 MiB; tried, all checks pass), compare fingerprints with the installed ones, and
-   deploy with `phoenix-test`. The difference is larger than the reviewer accepts, so it
-   ends in one authorized override. Check the desktop, then `phoenix-switch`.
+2. **Done: the refactoring** (`8f9ecec`), same fingerprint. The AI review refused it only for
+   its size; the operator confirmed it.
 3. **The name `metal-4tb`,** after one successful nightly update. The deployment policy and
    `commands/phoenix-target` still know the computer under its old name and by its disk ID.
    Replace that by the host name and a check of the disks the new system declares, before
@@ -46,9 +37,9 @@ Merge and deploy each step in one sitting; the nightly update runs at 21:00.
 The boot menu alone is not enough: `main` still contains the new version, and the next
 update at 21:00 can prepare it again for the following start.
 
-1. Before each merge, note `git rev-parse main` as BEFORE. After it, note the new one as
-   AFTER.
-2. If something is wrong, start the previous generation from the boot menu.
+1. BEFORE and AFTER are `327ae3a` and `8f9ecec` for the refactoring, `4db6387` and `327ae3a`
+   for the limit. Take out the refactoring first.
+2. Start the previous generation from the boot menu.
 3. Pause the updates: `sudo systemctl stop phoenix-updates.timer`. This lasts until the
    next start, so repeat it after a reboot until step 4 is done.
 4. Take the step out of `main` and deploy the result in the normal way:
@@ -58,6 +49,11 @@ update at 21:00 can prepare it again for the following start.
    ```
 
 5. Start the timer again: `sudo systemctl start phoenix-updates.timer`.
+
+## Follow-up
+
+Two modules still depend on another without an option, and the checks miss it: the sandboxed
+Codex app on the normal Codex module, and Secure Boot on the cleanup module.
 
 ## Kept working
 
