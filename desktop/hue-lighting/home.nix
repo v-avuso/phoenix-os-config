@@ -1,5 +1,6 @@
 {
-  osConfig,
+  config,
+  lib,
   pkgs,
   ...
 }:
@@ -16,7 +17,7 @@ let
   '';
   picker = pkgs.writeShellScript "phoenix-hue-source-picker" ''
     exec ${pkgs.python3}/bin/python3 -B ${sources}/portal-picker.py \
-      --picker ${osConfig.programs.hyprland.portalPackage}/bin/hyprland-share-picker \
+      --picker ${config.phoenix.hueLighting.portalPackage}/bin/hyprland-share-picker \
       --systemctl ${pkgs.systemd}/bin/systemctl "$@"
   '';
   server = pkgs.writeShellApplication {
@@ -49,6 +50,12 @@ let
   };
 in
 {
+  options.phoenix.hueLighting.portalPackage = lib.mkOption {
+    type = lib.types.package;
+    default = import ./portal.nix { portal = pkgs.xdg-desktop-portal-hyprland; };
+    defaultText = lib.literalExpression "the portal from pkgs with portal.nix applied";
+    description = "Running screen-sharing portal, patched with portal.nix.";
+  };
   config = {
     home.packages = [ launcher ];
     systemd.user.services.phoenix-hue-control = {

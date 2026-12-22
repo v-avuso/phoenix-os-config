@@ -1,8 +1,8 @@
 # Concrete Hyprland adapter for Phoenix Kando; no other desktop is implied.
-{ config, inputs, pkgs }:
+{ config, pkgs }:
 let
   cfg = config.phoenix.kando;
-  hypr = (import ../../hyprland/packages.nix { inherit inputs pkgs; }).hyprland.hyprland;
+  hypr = cfg.hyprland;
   recoverShortcuts = pkgs.writeShellApplication {
     name = "phoenix-kando-recover-shortcuts";
     runtimeInputs = [
@@ -29,15 +29,12 @@ in
     Install.WantedBy = [ "hyprland-session.target" ];
   };
   commands = {
-    overview = ''${hypr}/bin/hyprctl eval 'hl.plugin.hyprexpo.expo("on all")' '';
-    nextWorkspace = "${hypr}/bin/hyprctl eval 'phoenix_workspace_step(1)'";
-    previousWorkspace = "${hypr}/bin/hyprctl eval 'phoenix_workspace_step(-1)'";
     closeWindow = "${hypr}/bin/hyprctl dispatch 'hl.dsp.window.close()'";
   };
   lua = ''
     ${if cfg.gameBypass or true then ''
     local configureKandoShortcuts = dofile("${./shortcuts.lua}")
-    configureKandoShortcuts(phoenixIsGameWindow, ${builtins.toJSON (cfg.gameButtons or "mouse")})
+    configureKandoShortcuts(${cfg.isGameWindow}, ${builtins.toJSON (cfg.gameButtons or "mouse")})
     '' else ''
     hl.bind("F23", hl.dsp.global("menu.kando.Kando:global-menu"), { transparent = true })
     hl.bind("F24", hl.dsp.global("menu.kando.Kando:contextual-menu"), { transparent = true })

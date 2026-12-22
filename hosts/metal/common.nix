@@ -1,5 +1,6 @@
 {
   imports = [
+    ./facts.nix
     ./metal.nix
     ../../desktop
     ../../modules

@@ -1,6 +1,104 @@
-# Phoenix's Hyprland desktop.
-{ user, ... }:
+# Phoenix's Hyprland desktop. The folders here know nothing about each other;
+# this file is the only place that connects them.
+{
+  config,
+  inputs,
+  lib,
+  user,
+  ...
+}:
+let
+  inherit (config.phoenix.host) monitors;
+  primary = lib.findFirst (monitor: monitor.primary) null monitors;
+  hyprlandPackages = config.phoenix.hyprland.packages;
+in
 {
   imports = import ../modules/discover.nix "default.nix" ./.;
-  home-manager.users.${user.name}.imports = import ../modules/discover.nix "home.nix" ./.;
+
+  # Hue sync needs app identities in screen-sharing requests.
+  programs.hyprland.portalPackage = import ./hue-lighting/portal.nix {
+    portal = hyprlandPackages.xdg-desktop-portal-hyprland;
+  };
+
+  phoenix.claudeDesktop.browser =
+    config.home-manager.users.${user.name}.programs.firefox.finalPackage;
+
+  phoenix.sourcegit.screenScales = map (monitor: { inherit (monitor) output scale; }) (
+    lib.filter (monitor: monitor.primary) monitors ++ lib.filter (monitor: !monitor.primary) monitors
+  );
+
+  home-manager.users.${user.name} =
+    {
+      config,
+      osConfig,
+      phoenixAgentGuiHyprLua,
+      ...
+    }:
+    let
+      cfg = config.phoenix;
+    in
+    {
+      imports = import ../modules/discover.nix "home.nix" ./.;
+
+      phoenix = {
+        caelestia = {
+          inherit monitors;
+          hyprland = hyprlandPackages.hyprland;
+          keyboard = { inherit (osConfig.services.xserver.xkb) variant options; };
+          # hypr-persist saves the session while the compositor still runs.
+          stopBeforeExit = [ "hypr-persist.service" ];
+          # Prefer the contained entry without renaming it or favouriting Native.
+          # Query ordering still depends on Caelestia's fuzzy match/frequency score.
+          settings.launcher.favouriteApps = [ "codex-desktop-sandboxed" ];
+          # The order matters: Kando uses the predicate that game windows defines.
+          extraLua = lib.concatStringsSep "\n" [
+            cfg.gameWindows.lua
+            cfg.kando.lua
+            phoenixAgentGuiHyprLua
+            cfg.workspaces.lua
+          ];
+        };
+
+        kando = {
+          enable = true;
+          hyprland = hyprlandPackages.hyprland;
+          blankCommand = "${cfg.caelestia.blank}/bin/blank";
+          isGameWindow = cfg.gameWindows.predicate;
+          inherit (cfg.workspaces) overviewCommand nextCommand previousCommand;
+        };
+
+        workspaces = {
+          inherit hyprlandPackages;
+          monitors = lib.listToAttrs (
+            map (monitor: lib.nameValuePair monitor.output { first = monitor.firstWorkspace; }) monitors
+          );
+        };
+
+        refreshGuard = lib.mkIf (primary != null) { inherit (primary) output mode; };
+
+        timewall = {
+          package = inputs.timewall.packages.${hyprlandPackages.stdenv.hostPlatform.system}.default;
+          caelestia = "${config.programs.caelestia.cli.package}/bin/caelestia";
+        };
+
+        hueLighting.portalPackage = osConfig.programs.hyprland.portalPackage;
+
+        hyprPersist = {
+          source = inputs.hypr-persist;
+          # Both main apps remain restorable. Exact supported overrides prevent the
+          # /proc fallback from launching a sandbox's bare Electron executable.
+          # Current-system paths keep remembered commands valid across deployments.
+          launchCommands = {
+            codex-desktop = "/run/current-system/sw/bin/codex-desktop";
+            codex-desktop-sandboxed = "/run/current-system/sw/bin/codex-desktop-sandboxed";
+          };
+        };
+      };
+
+      # Firefox follows Caelestia's colours in every profile.
+      programs.firefox.profiles = lib.genAttrs [ "hardened" "compat" "clean" ] (_: {
+        userChrome = cfg.caelestia.firefoxChrome + "\n";
+        settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+      });
+    };
 }

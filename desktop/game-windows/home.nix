@@ -27,8 +27,19 @@ in
       example = "HDMI-A-2";
       description = "Monitor that keeps WoW's main window fullscreen; null only enforces fullscreen.";
     };
+    lua = lib.mkOption {
+      type = lib.types.lines;
+      readOnly = true;
+      description = "Hyprland configuration of this module.";
+    };
+    predicate = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      description = "Lua function in that configuration that recognizes game windows.";
+    };
   };
-  config._module.args.phoenixGameWindowsHyprLua = ''
+  config.phoenix.gameWindows.predicate = "phoenixIsGameWindow";
+  config.phoenix.gameWindows.lua = ''
     local gameWindowOptions = {
       enable = ${if cfg.enable then "true" else "false"},
       extra_classes = ${luaList cfg.extraClasses},

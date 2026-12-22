@@ -1,11 +1,11 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
 let
+  cfg = config.phoenix.hyprPersist;
   # Pinned upstream plus one local patch (see the patch catalog): saved title
   # identities let same-class windows return to their own workspaces, and
   # splash superseding during layout restore is limited to listed classes so
@@ -13,8 +13,8 @@ let
   package = pkgs.rustPlatform.buildRustPackage {
     pname = "hypr-persist";
     version = "0.1.2";
-    src = inputs.hypr-persist;
-    cargoLock.lockFile = inputs.hypr-persist + "/Cargo.lock";
+    src = cfg.source;
+    cargoLock.lockFile = cfg.source + "/Cargo.lock";
     patches = [ ./patches/window-identity-splash-allowlist.patch ];
     nativeBuildInputs = [
       pkgs.python3
@@ -47,7 +47,7 @@ let
       restore_geometry = true;
       restore_layout = true;
     };
-    rules.identity = config.phoenix.hyprPersist.identity;
+    rules.identity = cfg.identity;
     # Discord opens a transient splash window; every other class keeps all of
     # its windows during layout restore.
     rules.splash_supersede = [ "discord" ];
@@ -60,13 +60,7 @@ let
       "^caelestia([.-].*)?$"
       "^hyprpicker$"
     ];
-    # Both main apps remain restorable. Exact supported overrides prevent the
-    # /proc fallback from launching a sandbox's bare Electron executable.
-    # Current-system paths keep remembered commands valid across deployments.
-    overrides = {
-      codex-desktop = "/run/current-system/sw/bin/codex-desktop";
-      codex-desktop-sandboxed = "/run/current-system/sw/bin/codex-desktop-sandboxed";
-    };
+    overrides = cfg.launchCommands;
   };
   configuration = (pkgs.formats.toml { }).generate "phoenix-hypr-persist.toml" settings;
 in
@@ -82,6 +76,16 @@ in
       (first capture group, else the whole match). Restore returns windows
       with a saved identity to that identity's workspace.
     '';
+  };
+
+  options.phoenix.hyprPersist.launchCommands = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    description = "Window class to the command that starts it again, where the running process does not tell.";
+  };
+  options.phoenix.hyprPersist.source = lib.mkOption {
+    type = lib.types.path;
+    description = "Source of the hypr-persist release that the patch was written for.";
   };
 
   config = {

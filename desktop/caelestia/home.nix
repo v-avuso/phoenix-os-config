@@ -1,27 +1,15 @@
 {
   config,
   inputs,
-  nixosConfig,
   lib,
   pkgs,
-  phoenixKandoHyprLua,
-  phoenixAgentGuiHyprLua ? "",
-  phoenixWorkspacesHyprLua,
-  phoenixGameWindowsHyprLua,
   ...
 }:
 
 let
+  cfg = config.phoenix.caelestia;
   dots = inputs.caelestia-dots;
   system = pkgs.stdenv.hostPlatform.system;
-  hyprlandPackages = (import ../hyprland/packages.nix { inherit inputs pkgs; }).hyprland;
-  desktopScale = import ../../config/desktop-scale.nix;
-  # Center monitor: Hyprland falls back to its preferred 60 Hz mode when the
-  # 4K high-refresh modes fail on resume from standby; see ./refresh-guard.
-  centerMonitor = {
-    output = "HDMI-A-2";
-    mode = "3840x2160@240";
-  };
   # The CLI owns palette generation. Its custom patchPhase skips the standard
   # patch hooks, so append explicitly and use this same CLI in both launch paths.
   caelestiaCli =
@@ -74,7 +62,7 @@ let
   # Stop while the compositor still has clients: upstream SIGTERM saves their
   # final state before graceful shutdown starts closing applications.
   logout = pkgs.writeShellScript "phoenix-hyprland-logout" ''
-    ${pkgs.systemd}/bin/systemctl --user stop hypr-persist.service || exit $?
+    ${lib.concatMapStringsSep "\n" (unit: "${pkgs.systemd}/bin/systemctl --user stop ${unit} || exit $?") cfg.stopBeforeExit}
     exec ${pkgs.hyprshutdown}/bin/hyprshutdown --vt 1
   '';
   # Reboot and power-off otherwise race the compositor: the final save then
@@ -83,7 +71,7 @@ let
   savedPowerAction =
     action:
     pkgs.writeShellScript "phoenix-${action}" ''
-      ${pkgs.systemd}/bin/systemctl --user stop hypr-persist.service || true
+      ${lib.concatMapStringsSep "\n" (unit: "${pkgs.systemd}/bin/systemctl --user stop ${unit} || true") cfg.stopBeforeExit}
       exec ${pkgs.systemd}/bin/systemctl ${action}
     '';
 
@@ -119,9 +107,6 @@ let
           "bluetooth"
           "battery"
         ];
-    # Prefer the contained entry without renaming it or favouriting Native.
-    # Query ordering still depends on Caelestia's fuzzy match/frequency score.
-    launcher.favouriteApps = [ "codex-desktop-sandboxed" ];
     # Caelestia's upstream idle defaults lock after 180 seconds. Phoenix
     # handles display blanking separately; do not lock or power off outputs.
     general.idle = {
@@ -136,7 +121,7 @@ let
     };
 
     session.commands.logout = [
-      "${hyprlandPackages.hyprland}/bin/hyprctl"
+      "${cfg.hyprland}/bin/hyprctl"
       "dispatch"
       "hl.dsp.exec_cmd('${logout}')"
     ];
@@ -145,7 +130,7 @@ let
   };
 
   caelestiaShellBaseline = pkgs.writeText "caelestia-shell-baseline.json" (
-    builtins.toJSON caelestiaSettings + "\n"
+    builtins.toJSON (lib.recursiveUpdate caelestiaSettings cfg.settings) + "\n"
   );
   blank = pkgs.writeShellScriptBin "blank" ''
     usage() {
@@ -219,8 +204,8 @@ let
 
   hyprUser = ''
     hl.config({ input = {
-      kb_variant = ${builtins.toJSON nixosConfig.services.xserver.xkb.variant},
-      kb_options = ${builtins.toJSON nixosConfig.services.xserver.xkb.options},
+      kb_variant = ${builtins.toJSON cfg.keyboard.variant},
+      kb_options = ${builtins.toJSON cfg.keyboard.options},
     } })
     -- Audio left the Kando Global menu for Focus blank (2026-12-19).
     hl.bind("SUPER + A", hl.dsp.exec_cmd("${pkgs.pwvucontrol}/bin/pwvucontrol"))
@@ -231,32 +216,16 @@ let
       order = -1000,
     })
     ${builtins.readFile ./idle/blank-cursor.lua}
-    ${phoenixGameWindowsHyprLua}
-    ${phoenixKandoHyprLua}
-    ${phoenixAgentGuiHyprLua}
-    ${phoenixWorkspacesHyprLua}
+    ${cfg.extraLua}
 
-    hl.monitor({
-      output = "DP-1",
-      mode = "3840x2160@144",
-      position = "0x0",
-      scale = ${toString desktopScale},
-    })
-
-    hl.monitor({
-      output = "${centerMonitor.output}",
-      mode = "${centerMonitor.mode}",
-      position = "2400x0",
-      scale = ${toString desktopScale},
-    })
-
-    hl.monitor({
-      output = "DP-2",
-      mode = "3840x2160@144.05",
-      position = "4800x0",
-      scale = ${toString desktopScale},
-    })
-
+    ${lib.concatMapStringsSep "\n" (monitor: ''
+      hl.monitor({
+        output = "${monitor.output}",
+        mode = "${monitor.mode}",
+        position = "${monitor.position}",
+        scale = ${toString monitor.scale},
+      })
+    '') cfg.monitors}
     -- Phoenix-specific SDDM + NVIDIA adaptation for Caelestia issue #1754
     -- (https://github.com/caelestia-dots/shell/issues/1754):
     -- Session.Terminate() tears down start-hyprland with the session scope. Use
@@ -277,8 +246,6 @@ let
     })
   '';
 
-  caelestiaFirefoxChrome = builtins.readFile (dots + "/firefox/userChrome.css");
-  phoenixFirefoxChrome = "";
   upstreamStarship = builtins.fromTOML (builtins.readFile (dots + "/starship.toml"));
   gtkTheme = {
     name = "adw-gtk3-dark";
@@ -290,179 +257,220 @@ in
     inputs.caelestia-shell.homeManagerModules.default
   ];
 
-  phoenix.kando.enable = true;
-  phoenix.refreshGuard = centerMonitor;
-  phoenix.workspaces.monitors = {
-    "DP-1".first = 1;
-    "HDMI-A-2".first = 6;
-    "DP-2".first = 11;
+  options.phoenix.caelestia = {
+    monitors = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      default = [ ];
+      description = "Monitors with output, mode, position and scale; the rest follow Caelestia's defaults.";
+    };
+    keyboard = {
+      variant = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "XKB layout variant.";
+      };
+      options = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "XKB options.";
+      };
+    };
+    hyprland = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.hyprland;
+      defaultText = lib.literalExpression "pkgs.hyprland";
+      description = "Package of the running Hyprland, for its hyprctl.";
+    };
+    settings = lib.mkOption {
+      inherit (pkgs.formats.json { }) type;
+      default = { };
+      description = "Shell settings added to those of this module.";
+    };
+    extraLua = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Hyprland configuration of other modules.";
+    };
+    stopBeforeExit = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "User services to stop before logout, reboot and shutdown end the compositor.";
+    };
+    blank = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "Command that blanks the screens.";
+    };
+    firefoxChrome = lib.mkOption {
+      type = lib.types.lines;
+      readOnly = true;
+      description = "Firefox style that follows the desktop colours.";
+    };
   };
-  _module.args.phoenixBlankCommand = "${blank}/bin/blank";
 
-  # Mirror only Home Manager Hyprland's generic session lifecycle: import the
-  # compositor environment, then activate the target linked to the graphical
-  # session. Caelestia itself remains independently dot-started below.
-  systemd.user.targets.hyprland-session.Unit = {
-    Description = "Hyprland compositor session";
-    Documentation = [ "man:systemd.special(7)" ];
-    BindsTo = [ "graphical-session.target" ];
-    Wants = [ "graphical-session-pre.target" ];
-    After = [ "graphical-session-pre.target" ];
-  };
+  config = {
+    phoenix.caelestia = {
+      inherit blank;
+      firefoxChrome = builtins.readFile (dots + "/firefox/userChrome.css");
+    };
 
-  programs.caelestia = {
-    enable = true;
-    package = caelestiaShell;
-    # Package changes must replace the running shell: IPC selects its store path.
-    systemd = {
+    # Mirror only Home Manager Hyprland's generic session lifecycle: import the
+    # compositor environment, then activate the target linked to the graphical
+    # session. Caelestia itself remains independently dot-started below.
+    systemd.user.targets.hyprland-session.Unit = {
+      Description = "Hyprland compositor session";
+      Documentation = [ "man:systemd.special(7)" ];
+      BindsTo = [ "graphical-session.target" ];
+      Wants = [ "graphical-session-pre.target" ];
+      After = [ "graphical-session-pre.target" ];
+    };
+
+    programs.caelestia = {
       enable = true;
-      target = "hyprland-session.target";
-    };
-    cli = {
-      enable = true;
-      package = caelestiaCli;
-    };
-  };
-
-  # Adopt a matching unmanaged instance during migration to service ownership.
-  # The package wrapper scopes kill to this config path, not other Quickshell apps.
-  systemd.user.services.caelestia.Service.ExecStartPre = [
-    "-${caelestiaShell}/bin/caelestia-shell kill"
-  ];
-
-  # The Settings UI and file watcher need a writable shell.json.
-  phoenix.mutableSettings.files."caelestia/shell.json".source = caelestiaShellBaseline;
-
-  # Deploy upstream dotfiles as static, store-backed files. Home Manager's
-  # recursive linking leaves the directories themselves writable, including
-  # hypr/scheme for the runtime-generated current.lua.
-  xdg.configFile = {
-    # Disabling the entry prevents both launch-on-special and move-on-toggle.
-    # move=false alone would still launch a missing Discord into the overlay.
-    "caelestia/cli.json".text = builtins.toJSON {
-      toggles.communication.discord.enable = false;
+      package = caelestiaShell;
+      # Package changes must replace the running shell: IPC selects its store path.
+      systemd = {
+        enable = true;
+        target = "hyprland-session.target";
+      };
+      cli = {
+        enable = true;
+        package = caelestiaCli;
+      };
     };
 
-    "hypr" = {
-      source = "${caelestiaDots}/hypr";
-      recursive = true;
-    };
-
-    "caelestia/hypr-vars.lua".text = "return ${renderLuaTable hyprVars}\n";
-    "caelestia/hypr-user.lua".text = hyprUser;
-    "caelestia/user-config.fish".text = "# Phoenix Fish extension point; managed by Home Manager.\n";
-
-    # Set an explicit save path so Swappy does not fall back to XDG Desktop.
-    # Swappy 1.8.0 supports PNG output only.
-    "swappy/config".text = ''
-      [Default]
-      save_dir=${config.home.homeDirectory}/Pictures/Screenshots
-      save_filename_format=swappy-%Y%m%d_%H%M%S.png
-    '';
-
-    "fish" = {
-      source = dots + "/fish";
-      recursive = true;
-    };
-    "foot/foot.ini".source = dots + "/foot/foot.ini";
-    "fastfetch" = {
-      source = dots + "/fastfetch";
-      recursive = true;
-    };
-    "btop/btop.conf".source = dots + "/btop/btop.conf";
-    "micro/settings.json".source = dots + "/micro/settings.json";
-  };
-
-  # Caelestia's launcher matches names only, not keywords. Override the packaged
-  # entry under its own ID so "sound", "audio" and "pipewire" all find the mixer.
-  xdg.desktopEntries."com.saivert.pwvucontrol" = {
-    name = "Sound & Audio (PipeWire)";
-    genericName = "Volume Control";
-    exec = "pwvucontrol";
-    icon = "com.saivert.pwvucontrol";
-    categories = [
-      "Audio"
-      "System"
+    # Adopt a matching unmanaged instance during migration to service ownership.
+    # The package wrapper scopes kill to this config path, not other Quickshell apps.
+    systemd.user.services.caelestia.Service.ExecStartPre = [
+      "-${caelestiaShell}/bin/caelestia-shell kill"
     ];
-    settings.Keywords = "PipeWire;Volume;Audio;Mixer;Control;Sound;";
-  };
 
-  xdg.userDirs = {
-    enable = true;
-    setSessionVariables = true;
-  };
+    # The Settings UI and file watcher need a writable shell.json.
+    phoenix.mutableSettings.files."caelestia/shell.json".source = caelestiaShellBaseline;
 
-  programs.starship = {
-    enable = true;
-    settings = upstreamStarship;
-  };
+    # Deploy upstream dotfiles as static, store-backed files. Home Manager's
+    # recursive linking leaves the directories themselves writable, including
+    # hypr/scheme for the runtime-generated current.lua.
+    xdg.configFile = {
+      # Disabling the entry prevents both launch-on-special and move-on-toggle.
+      # move=false alone would still launch a missing Discord into the overlay.
+      "caelestia/cli.json".text = builtins.toJSON {
+        toggles.communication.discord.enable = false;
+      };
 
-  home.packages = with pkgs; [
-    bat
-    bluez
-    btop
-    blank
-    cliphist
-    coreutils
-    curl
-    direnv
-    eza
-    fastfetch
-    fish
-    foot
-    gammastep
-    glib
-    gnome-keyring
-    hyprpicker
-    jq
-    lazygit
-    libnotify
-    micro
-    procps
-    pwvucontrol
-    ripgrep
-    systemd
-    trash-cli
-    papirus-folders
-    xdg-user-dirs
-    wl-clipboard
-    zoxide
-  ];
+      "hypr" = {
+        source = "${caelestiaDots}/hypr";
+        recursive = true;
+      };
 
-  # Upstream defaults for GTK/Qt theme components, expressed declaratively.
-  gtk = {
-    enable = true;
-    theme = gtkTheme;
-    gtk4.theme = gtkTheme;
-    iconTheme = {
-      name = "Papirus-Dark";
-      package = pkgs.papirus-icon-theme;
+      "caelestia/hypr-vars.lua".text = "return ${renderLuaTable hyprVars}\n";
+      "caelestia/hypr-user.lua".text = hyprUser;
+      "caelestia/user-config.fish".text = "# Phoenix Fish extension point; managed by Home Manager.\n";
+
+      # Set an explicit save path so Swappy does not fall back to XDG Desktop.
+      # Swappy 1.8.0 supports PNG output only.
+      "swappy/config".text = ''
+        [Default]
+        save_dir=${config.home.homeDirectory}/Pictures/Screenshots
+        save_filename_format=swappy-%Y%m%d_%H%M%S.png
+      '';
+
+      "fish" = {
+        source = dots + "/fish";
+        recursive = true;
+      };
+      "foot/foot.ini".source = dots + "/foot/foot.ini";
+      "fastfetch" = {
+        source = dots + "/fastfetch";
+        recursive = true;
+      };
+      "btop/btop.conf".source = dots + "/btop/btop.conf";
+      "micro/settings.json".source = dots + "/micro/settings.json";
+    };
+
+    # Caelestia's launcher matches names only, not keywords. Override the packaged
+    # entry under its own ID so "sound", "audio" and "pipewire" all find the mixer.
+    xdg.desktopEntries."com.saivert.pwvucontrol" = {
+      name = "Sound & Audio (PipeWire)";
+      genericName = "Volume Control";
+      exec = "pwvucontrol";
+      icon = "com.saivert.pwvucontrol";
+      categories = [
+        "Audio"
+        "System"
+      ];
+      settings.Keywords = "PipeWire;Volume;Audio;Mixer;Control;Sound;";
+    };
+
+    xdg.userDirs = {
+      enable = true;
+      setSessionVariables = true;
+    };
+
+    programs.starship = {
+      enable = true;
+      settings = upstreamStarship;
+    };
+
+    home.packages = with pkgs; [
+      bat
+      bluez
+      btop
+      blank
+      cliphist
+      coreutils
+      curl
+      direnv
+      eza
+      fastfetch
+      fish
+      foot
+      gammastep
+      glib
+      gnome-keyring
+      hyprpicker
+      jq
+      lazygit
+      libnotify
+      micro
+      procps
+      pwvucontrol
+      ripgrep
+      systemd
+      trash-cli
+      papirus-folders
+      xdg-user-dirs
+      wl-clipboard
+      zoxide
+    ];
+
+    # Upstream defaults for GTK/Qt theme components, expressed declaratively.
+    gtk = {
+      enable = true;
+      theme = gtkTheme;
+      gtk4.theme = gtkTheme;
+      iconTheme = {
+        name = "Papirus-Dark";
+        package = pkgs.papirus-icon-theme;
+      };
+    };
+
+    qt = {
+      enable = true;
+      platformTheme.name = "kde";
+      style = {
+        name = "Darkly";
+        package = pkgs.darkly;
+      };
+    };
+
+    home.pointerCursor = {
+      enable = true;
+      name = "Sweet-cursors";
+      package = pkgs.sweet-nova;
+      size = 24;
+      gtk.enable = true;
+      x11.enable = true;
     };
   };
-
-  qt = {
-    enable = true;
-    platformTheme.name = "kde";
-    style = {
-      name = "Darkly";
-      package = pkgs.darkly;
-    };
-  };
-
-  home.pointerCursor = {
-    enable = true;
-    name = "Sweet-cursors";
-    package = pkgs.sweet-nova;
-    size = 24;
-    gtk.enable = true;
-    x11.enable = true;
-  };
-
-  # Caelestia supplies the CSS baseline; append any Phoenix chrome CSS after it.
-  # Firefox privacy, policy, extensions, and profile settings remain in the
-  # existing Phoenix Firefox module and merge with these profile additions.
-  programs.firefox.profiles = lib.genAttrs [ "hardened" "compat" "clean" ] (_: {
-    userChrome = caelestiaFirefoxChrome + "\n" + phoenixFirefoxChrome;
-    settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
-  });
 }

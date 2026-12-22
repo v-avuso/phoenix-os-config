@@ -12,8 +12,8 @@ let
   app = inputs.claude-desktop.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop.override {
     withGnomeSearchProvider = false;
   };
+  inherit (config.phoenix.claudeDesktop) browser;
   desktopFile = "com.anthropic.Claude.desktop";
-  firefox = config.home-manager.users.${user.name}.programs.firefox.finalPackage;
   launcher = pkgs.writeShellScript "claude-desktop-launch" ''
     # Desktop Code downloads its own generic Linux executable. Supply its ELF
     # interpreter privately while retaining the native session and user PATH.
@@ -24,7 +24,7 @@ let
     fi
     export NIXOS_OZONE_WL=1
     # Claude narrows PATH before xdg-open runs. Firefox lives in Home Manager.
-    export BROWSER=${lib.getExe firefox}
+    ${lib.optionalString (browser != null) "export BROWSER=${lib.getExe browser}"}
     exec ${lib.getExe pkgs.bubblewrap} \
       --bind / / --dev-bind /dev /dev \
       --ro-bind ${runtimePkgs.stdenv.cc.bintools.dynamicLinker} "$interpreter" \
@@ -43,21 +43,29 @@ let
   };
 in
 {
-  imports = [ inputs.claude-desktop.nixosModules.default ];
-
-  nixpkgs.config.allowUnfreePackages = [ "claude-desktop" ];
-
-  programs.claude-desktop = {
-    enable = true;
-    package = desktop;
-    cowork = {
-      enable = true;
-      users = [ user.name ];
-    };
+  options.phoenix.claudeDesktop.browser = lib.mkOption {
+    type = lib.types.nullOr lib.types.package;
+    default = null;
+    description = "Browser that opens links from Claude; null leaves the choice to xdg-open.";
   };
 
-  home-manager.users.${user.name}.xdg.mimeApps = {
-    defaultApplications."x-scheme-handler/claude" = [ desktopFile ];
-    associations.added."x-scheme-handler/claude" = [ desktopFile ];
+  imports = [ inputs.claude-desktop.nixosModules.default ];
+
+  config = {
+    nixpkgs.config.allowUnfreePackages = [ "claude-desktop" ];
+
+    programs.claude-desktop = {
+      enable = true;
+      package = desktop;
+      cowork = {
+        enable = true;
+        users = [ user.name ];
+      };
+    };
+
+    home-manager.users.${user.name}.xdg.mimeApps = {
+      defaultApplications."x-scheme-handler/claude" = [ desktopFile ];
+      associations.added."x-scheme-handler/claude" = [ desktopFile ];
+    };
   };
 }

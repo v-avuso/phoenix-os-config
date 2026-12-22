@@ -1,23 +1,16 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
 
 let
-  system = pkgs.stdenv.hostPlatform.system;
-  timewall = inputs.timewall.packages.${system}.default;
-  caelestiaCli = "${config.programs.caelestia.cli.package}/bin/caelestia";
+  cfg = config.phoenix.timewall;
+  timewall = cfg.package;
+  caelestiaCli = cfg.caelestia;
   timewallCli = "${timewall}/bin/timewall";
   python = "${pkgs.python3}/bin/python3";
-
-  # This third-party HEIC is intentionally an external runtime asset, not
-  # redistributed with Phoenix. Place it at ~/Pictures/Wallpapers/futuristic-city.heic.
-  # Keeping this as a string means flake evaluation/builds do not depend on it;
-  # a missing or unreadable file uses the generated black fallback below.
-  wallpaperPath = "${config.home.homeDirectory}/Pictures/Wallpapers/futuristic-city.heic";
 
   helper = pkgs.writeText "phoenix-timewall-helper.py" (builtins.readFile ./helper.py);
 
@@ -68,7 +61,7 @@ let
     exec ${python} ${helper} start \
       ${lib.escapeShellArgs [
         timewallCli
-        wallpaperPath
+        cfg.wallpaper
         caelestiaCli
         (toString blackFallback)
       ]}
@@ -91,40 +84,61 @@ let
   };
 in
 {
-  home.packages = [ timewall ];
-
-  xdg.configFile."timewall/config.toml".source = timewallConfig;
-
-  systemd.user.services.phoenix-timewall = {
-    Unit = sessionBoundUnit // {
-      Description = "Timewall dynamic wallpaper for Caelestia";
+  options.phoenix.timewall = {
+    package = lib.mkOption {
+      type = lib.types.package;
+      description = "Timewall package.";
     };
-    Service = {
-      Type = "simple";
-      ExecStart = "${timewallStart}";
-      # Timewall stores the daemon PID here. systemd removes this private
-      # per-run directory on stop, so restarts cannot inherit stale PID state.
-      RuntimeDirectory = "phoenix-timewall";
-      RuntimeDirectoryMode = "0700";
-      Environment = [
-        "TIMEWALL_CONFIG_DIR=${config.xdg.configHome}/timewall"
-        "TIMEWALL_RUNTIME_DIR=%t/phoenix-timewall"
-      ];
-      Restart = "no";
-      TimeoutStopSec = 15;
+    caelestia = lib.mkOption {
+      type = lib.types.str;
+      default = "caelestia";
+      description = "Caelestia command that sets wallpaper and colours.";
     };
-    Install.WantedBy = [ sessionTarget ];
+    # A string, so evaluation and builds do not depend on this external file.
+    wallpaper = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.home.homeDirectory}/Pictures/Wallpapers/futuristic-city.heic";
+      defaultText = "~/Pictures/Wallpapers/futuristic-city.heic";
+      description = "Dynamic HEIC wallpaper, not part of Phoenix. Black is used while it is missing.";
+    };
   };
 
-  systemd.user.services.phoenix-timewall-theme = {
-    Unit = sessionBoundUnit // {
-      Description = "Apply Caelestia dark mode at session start";
+  config = {
+    home.packages = [ timewall ];
+
+    xdg.configFile."timewall/config.toml".source = timewallConfig;
+
+    systemd.user.services.phoenix-timewall = {
+      Unit = sessionBoundUnit // {
+        Description = "Timewall dynamic wallpaper for Caelestia";
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = "${timewallStart}";
+        # Timewall stores the daemon PID here. systemd removes this private
+        # per-run directory on stop, so restarts cannot inherit stale PID state.
+        RuntimeDirectory = "phoenix-timewall";
+        RuntimeDirectoryMode = "0700";
+        Environment = [
+          "TIMEWALL_CONFIG_DIR=${config.xdg.configHome}/timewall"
+          "TIMEWALL_RUNTIME_DIR=%t/phoenix-timewall"
+        ];
+        Restart = "no";
+        TimeoutStopSec = 15;
+      };
+      Install.WantedBy = [ sessionTarget ];
     };
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${themeSync}";
-      Restart = "no";
+
+    systemd.user.services.phoenix-timewall-theme = {
+      Unit = sessionBoundUnit // {
+        Description = "Apply Caelestia dark mode at session start";
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${themeSync}";
+        Restart = "no";
+      };
+      Install.WantedBy = [ sessionTarget ];
     };
-    Install.WantedBy = [ sessionTarget ];
   };
 }

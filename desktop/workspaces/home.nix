@@ -1,13 +1,19 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
 let
+  output =
+    type: description:
+    lib.mkOption {
+      inherit type description;
+      readOnly = true;
+    };
   cfg = config.phoenix.workspaces;
-  hyprPkgs = (import ../hyprland/packages.nix { inherit inputs pkgs; }).hyprland;
+  hyprPkgs = cfg.hyprlandPackages;
+  hyprctl = "${hyprPkgs.hyprland}/bin/hyprctl";
   overview = import ./overview.nix { pkgs = hyprPkgs; };
   ranges = lib.mapAttrsToList (monitor: range: {
     inherit monitor;
@@ -57,6 +63,16 @@ in
       default = { };
       description = "Monitor names and their dedicated workspace ranges.";
     };
+    hyprlandPackages = lib.mkOption {
+      type = lib.types.pkgs;
+      default = pkgs;
+      defaultText = lib.literalExpression "pkgs";
+      description = "Package set of the running Hyprland; the overview plugin must match it.";
+    };
+    lua = output lib.types.lines "Hyprland configuration of this module.";
+    overviewCommand = output lib.types.str "Command showing the workspace overview.";
+    nextCommand = output lib.types.str "Command switching to the monitor's next workspace.";
+    previousCommand = output lib.types.str "Command switching to the monitor's previous workspace.";
   };
   config = {
     assertions = [
@@ -65,7 +81,12 @@ in
         message = "Monitor workspace ranges must not overlap.";
       }
     ];
-    _module.args.phoenixWorkspacesHyprLua = lua;
+    phoenix.workspaces = {
+      inherit lua;
+      overviewCommand = ''${hyprctl} eval 'hl.plugin.hyprexpo.expo("on all")' '';
+      nextCommand = "${hyprctl} eval 'phoenix_workspace_step(1)'";
+      previousCommand = "${hyprctl} eval 'phoenix_workspace_step(-1)'";
+    };
     home.packages = [ overview ];
   };
 }

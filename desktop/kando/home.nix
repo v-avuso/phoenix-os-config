@@ -1,14 +1,12 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
-  phoenixBlankCommand,
   ...
 }:
 let
   cfg = config.phoenix.kando;
-  desktop = import ./hyprland { inherit config inputs pkgs; };
+  desktop = import ./hyprland { inherit config pkgs; };
   # Exact 2.3 schemas: top-level settings; --config-dir is silently ignored.
   settings = {
     version = "2.3.0";
@@ -46,6 +44,8 @@ let
       isolated = true;
       delayed = true;
     };
+  # Entries for commands that this desktop does not offer are left out.
+  optional = value: entry: if value == null then null else entry value;
   hotkey =
     name: icon: angle: key:
     item name icon angle "hotkey" {
@@ -68,7 +68,8 @@ let
       # Hover gestures execute final actions while the side button is held.
       hoverMode = true;
       root = {
-        inherit name children;
+        inherit name;
+        children = builtins.filter (entry: entry != null) children;
         type = "submenu";
         icon = "apps";
         iconTheme = "material-symbols-rounded";
@@ -80,17 +81,13 @@ let
     collections = [ ];
     menus = [
       (menu "Global" "global-menu" null [
-        (command "Overview" "view_quilt" 0
-          desktop.commands.overview
-        )
+        (optional cfg.overviewCommand (command "Overview" "view_quilt" 0))
         (command "Terminal" "terminal" 45 "${pkgs.foot}/bin/foot")
-        (command "Next workspace" "arrow_forward" 90 desktop.commands.nextWorkspace)
-        (command "Blank screen" "bedtime" 135 phoenixBlankCommand)
+        (optional cfg.nextCommand (command "Next workspace" "arrow_forward" 90))
+        (optional cfg.blankCommand (command "Blank screen" "bedtime" 135))
         (command "Close window" "close" 180 desktop.commands.closeWindow)
-        (command "Focus blank" "contrast" 225 "${phoenixBlankCommand} focus")
-        (command "Previous workspace" "arrow_back" 270
-          desktop.commands.previousWorkspace
-        )
+        (optional cfg.blankCommand (blank: command "Focus blank" "contrast" 225 "${blank} focus"))
+        (optional cfg.previousCommand (command "Previous workspace" "arrow_back" 270))
         (command "Files" "folder" 315 "${pkgs.xdg-utils}/bin/xdg-open \"${config.home.homeDirectory}\"")
       ])
       (menu "Context" "contextual-menu" null [
@@ -148,9 +145,36 @@ let
         --replace-fail 'Exec=kando %U' "Exec=$out/bin/kando %U"
     '';
   };
+  menuCommand =
+    action:
+    lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Command that ${action}. Null removes the menu entry.";
+    };
 in
 {
-  options.phoenix.kando.enable = lib.mkEnableOption "Phoenix's contextual Kando menus";
+  options.phoenix.kando.enable = lib.mkEnableOption "contextual Kando menus";
+  options.phoenix.kando.hyprland = lib.mkOption {
+    type = lib.types.package;
+    default = pkgs.hyprland;
+    defaultText = lib.literalExpression "pkgs.hyprland";
+    description = "Package of the running Hyprland, for its hyprctl.";
+  };
+  options.phoenix.kando.lua = lib.mkOption {
+    type = lib.types.lines;
+    readOnly = true;
+    description = "Hyprland configuration of this module.";
+  };
+  options.phoenix.kando.isGameWindow = lib.mkOption {
+    type = lib.types.str;
+    default = "function() return false end";
+    description = "Lua expression for a function that recognizes game windows.";
+  };
+  options.phoenix.kando.blankCommand = menuCommand "blanks the screens; `focus` keeps the middle one";
+  options.phoenix.kando.overviewCommand = menuCommand "shows the workspace overview";
+  options.phoenix.kando.nextCommand = menuCommand "switches to the next workspace";
+  options.phoenix.kando.previousCommand = menuCommand "switches to the previous workspace";
   options.phoenix.kando.gameBypass = lib.mkOption {
     type = lib.types.bool;
     default = true;
@@ -168,7 +192,7 @@ in
         message = "Review Kando schemas and adapter before upgrading Phoenix's pinned 2.3 integration.";
       }
     ];
-    _module.args.phoenixKandoHyprLua = desktop.lua;
+    phoenix.kando.lua = desktop.lua;
     home.packages = [ wrapped ];
     phoenix.mutableSettings.files = {
       "kando/config.json" = {

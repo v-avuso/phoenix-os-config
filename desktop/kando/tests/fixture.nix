@@ -24,18 +24,23 @@ let
   };
   module = import ../home.nix {
     inherit lib pkgs;
-    phoenixBlankCommand = "/nix/store/fixture-blank/bin/blank";
     config = {
-      phoenix.kando.enable = true;
-      phoenix.kando.gameBypass = gameBypass;
-      phoenix.kando.gameButtons = gameButtons;
+      phoenix.kando = {
+        enable = true;
+        inherit gameBypass gameButtons;
+        hyprland = package "hyprland";
+        isGameWindow = "phoenixIsGameWindow";
+        blankCommand = "/nix/store/fixture-blank/bin/blank";
+        overviewCommand = "hyprctl eval overview";
+        nextCommand = "hyprctl eval next";
+        previousCommand = "hyprctl eval previous";
+      };
       xdg.configHome = "/home/fixture/.config";
       home.homeDirectory = "/home/fixture";
       phoenix.mutableSettings.files = lib.mapAttrs (name: _: {
         reassert = "reassert ${name}";
       }) c.phoenix.mutableSettings.files;
     };
-    inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hyprland = package "hyprland";
   };
   c = module.config.content;
 in
@@ -43,6 +48,6 @@ in
   settings = builtins.fromJSON c.phoenix.mutableSettings.files."kando/config.json".source.text;
   menus = builtins.fromJSON c.phoenix.mutableSettings.files."kando/menus.json".source.text;
   wrapper = (builtins.head c.home.packages).postBuild;
-  lua = c._module.args.phoenixKandoHyprLua;
+  lua = c.phoenix.kando.lua;
   service = c.systemd.user.services.kando;
 }

@@ -69,12 +69,12 @@ for (const name of ['Firefox', 'ChatGPT']) {
   assert.equal(new Set(children.map(i => i.angle)).size, children.length);
   assert.ok(children.find(i => i.name === 'Copy'));
 }
-assert.ok(global.root.children.find(i=>i.name==='Next workspace').data.command.includes('phoenix_workspace_step(1)'));
-assert.ok(global.root.children.find(i=>i.name==='Previous workspace').data.command.includes('phoenix_workspace_step(-1)'));
+assert.ok(global.root.children.find(i=>i.name==='Next workspace').data.command.endsWith('hyprctl eval next'));
+assert.ok(global.root.children.find(i=>i.name==='Previous workspace').data.command.endsWith('hyprctl eval previous'));
 for (const [name, angle] of [['Overview',0],['Blank screen',135],['Close window',180],['Focus blank',225],['Files',315]]) {
   assert.equal(global.root.children.find(i=>i.name===name).angle, angle);
 }
-assert.ok(global.root.children.find(i=>i.name==='Overview').data.command.includes('hl.plugin.hyprexpo.expo("on all")'));
+assert.ok(global.root.children.find(i=>i.name==='Overview').data.command.endsWith('hyprctl eval overview'));
 console.log('Kando: exact upstream schemas, real context selection, angle mappings and launch ownership passed');
 
 // Execute patched upstream TypeScript directly. No Electron or input injection.
