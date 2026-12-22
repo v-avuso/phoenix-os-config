@@ -39,7 +39,7 @@ attack and is a possible follow-up.
 2. **First reboot (Secure Boot still off):** the passphrase prompt appears as
    before. Afterwards check `sudo sbctl status`, `sudo sbctl verify` and
    `ls /boot/loader/keys/auto`. Remove the stale systemd-boot entries:
-   `sudo rm /boot/loader/entries/nixos-generation-*.conf`.
+   `sudo rm /boot/loader/entries/nixos-*.conf`.
 3. **Firmware (MSI Click BIOS):** reboot into the firmware setup. Under
    Settings, Security, Secure Boot set the mode to *Custom*, open Key
    Management, delete only the **Platform Key (PK)**

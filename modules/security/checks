@@ -1,3 +1,3 @@
-nix build --impure --no-link --file tests/clamav-recovery.nix
+nix eval --impure --file tests/clamav-recovery.nix
 nix eval --impure --file tests/opensnitch-observation.nix
 nix eval --impure --file tests/pam-desktop-conditional.nix

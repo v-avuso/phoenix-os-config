@@ -124,7 +124,8 @@
   ];
 
   services.journald.settings.Journal = {
-    SystemMaxUse = "1G";
+    # Room for the 30 days below: outgoing connections alone filled 1G in two.
+    SystemMaxUse = "8G";
     RuntimeMaxUse = "512M";
     MaxRetentionSec = "30day";
   };
@@ -148,9 +149,8 @@
 
   # First-run robustness: clamd cannot start before freshclam has created
   # /var/lib/clamav/*.cvd/*.cld signature databases. Keep the switch from
-  # failing if databases are absent, then recover both services after a
-  # successful update. The recovery unit runs as root because freshclam itself
-  # runs as clamav and must not receive systemctl privileges.
+  # failing if databases are absent; a successful update then starts both
+  # services. Starting a running service changes nothing.
   systemd.services.clamav-daemon.unitConfig.ConditionPathExistsGlob = "/var/lib/clamav/*.c[vl]d";
   systemd.services.clamav-clamonacc = {
     wants = [ "clamav-daemon.service" ];
@@ -164,7 +164,10 @@
     # after a successful timer-triggered download. Preserve real failure status.
     wantedBy = lib.mkForce [ ];
     unitConfig = {
-      OnSuccess = [ "clamav-db-recovery.service" ];
+      OnSuccess = [
+        "clamav-daemon.service"
+        "clamav-clamonacc.service"
+      ];
       StartLimitIntervalSec = "30min";
       StartLimitBurst = 3;
     };
@@ -182,28 +185,6 @@
   # The pinned NixOS module makes clamd Want freshclam. Keep its After ordering,
   # but remove that Want so recovery starts cannot enqueue the updater again.
   systemd.services.clamav-daemon.wants = lib.mkForce [ ];
-
-  systemd.services.clamav-db-recovery = {
-    description = "Start ClamAV scanning after signature databases become available";
-    after = [ "clamav-freshclam.service" ];
-    unitConfig.ConditionPathExistsGlob = "/var/lib/clamav/*.c[vl]d";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = pkgs.writeShellScript "clamav-db-recovery" ''
-        set -euo pipefail
-
-        systemctl=${pkgs.systemd}/bin/systemctl
-
-        # Skip active units so recovery leaves healthy services undisturbed.
-        if ! "$systemctl" is-active --quiet clamav-daemon.service; then
-          "$systemctl" start clamav-daemon.service
-        fi
-        if ! "$systemctl" is-active --quiet clamav-clamonacc.service; then
-          "$systemctl" start clamav-clamonacc.service
-        fi
-      '';
-    };
-  };
 
   # ---------------------------------------------------------------------------
   # Sandboxed app layer

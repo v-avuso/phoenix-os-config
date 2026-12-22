@@ -66,5 +66,9 @@ in
     crypttabExtraOpts = [ "tpm2-device=auto" ];
   });
 
+  # logind rereads the old entries many times a minute and warns about the
+  # version text of each. Goes with step 2 of secure-boot.md.
+  systemd.services.systemd-logind.serviceConfig.LogFilterPatterns = "~is not a valid version, accepting anyway";
+
   environment.systemPackages = [ pkgs.sbctl ];
 }
