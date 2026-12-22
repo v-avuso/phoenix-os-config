@@ -24,7 +24,7 @@ for fixture in sorted(root.glob('features/*/tests/test.lua')):
     extra = []
     if fixture.parents[1].name == 'opie-visual-delay':
         if not args.opie:
-            print('SKIP OPie real-source proof: supply --opie', flush=True)
+            print('Optional OPie real-source proof not requested (--opie)', flush=True)
             continue
         extra = [args.opie]
     elif fixture.parents[1].name == 'comparison-cleanup' and args.comparison_source:
