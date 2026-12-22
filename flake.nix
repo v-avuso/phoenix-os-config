@@ -100,7 +100,7 @@
             { networking.hostName = lib.mkDefault name; }
           ];
         }
-      ) (builtins.readDir ./hosts);
+      ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./hosts));
     in
     {
       # Keep a stable attribute for version checks; the actual package recipe

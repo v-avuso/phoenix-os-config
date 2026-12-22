@@ -163,7 +163,7 @@ in
   };
   options.phoenix.kando.lua = lib.mkOption {
     type = lib.types.lines;
-    readOnly = true;
+    default = "";
     description = "Hyprland configuration of this module.";
   };
   options.phoenix.kando.isGameWindow = lib.mkOption {

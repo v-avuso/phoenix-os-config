@@ -59,8 +59,15 @@ in
           ];
         };
 
+        gameWindows = {
+          # Native Wine Wayland windows lack Caelestia's steam_app_default game tag.
+          extraClasses = lib.mkIf osConfig.phoenix.wow.enable [ "wow.exe" ];
+          # WoW must never follow the mouse to another monitor.
+          wowMonitor = lib.mkIf (primary != null) primary.output;
+        };
+
         kando = {
-          enable = true;
+          enable = lib.mkDefault true;
           hyprland = hyprlandPackages.hyprland;
           blankCommand = "${cfg.caelestia.blank}/bin/blank";
           isGameWindow = cfg.gameWindows.predicate;

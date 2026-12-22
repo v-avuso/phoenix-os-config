@@ -209,7 +209,7 @@
   # Sandboxed app layer
   # ---------------------------------------------------------------------------
 
-  services.flatpak.enable = true;
+  services.flatpak.enable = lib.mkDefault config.xdg.portal.enable;
 
   # Portal implementation belongs in the desktop module, because KDE/Hyprland/GNOME
   # need different portal packages.
