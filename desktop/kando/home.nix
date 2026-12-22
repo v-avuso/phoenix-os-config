@@ -10,7 +10,7 @@ let
   cfg = config.phoenix.kando;
   desktop = import ./hyprland { inherit config inputs pkgs; };
   directory = "${config.xdg.configHome}/phoenix-kando/kando";
-  writer = import ../mutable-json-settings/default.nix { inherit pkgs; };
+  writer = import ../../modules/home-manager/mutable-json-settings/default.nix { inherit pkgs; };
   # Exact 2.3 schemas: top-level settings; --config-dir is silently ignored.
   settings = {
     version = "2.3.0";
@@ -127,8 +127,8 @@ let
   # supports portal hold/release; re-review at the version assertion below.
   heldKando = pkgs.kando.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
-      ../../config/update-patches/kando/shortcut-hold.patch
-      ../../config/update-patches/kando/portal-app-id.patch
+      ./patches/shortcut-hold.patch
+      ./patches/portal-app-id.patch
     ];
   });
   wrapped = pkgs.symlinkJoin {

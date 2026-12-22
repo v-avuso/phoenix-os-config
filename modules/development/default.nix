@@ -1,7 +1,7 @@
 {
   imports = [
     ./ai
-    ./tools-git.nix
-    ./tools-nix.nix
+    ./tools-git
+    ./tools-nix
   ];
 }

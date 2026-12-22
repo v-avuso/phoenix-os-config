@@ -1,4 +1,4 @@
-// Phoenix add-on integrity. See home/firefox/README.md#add-on-trust.
+// Phoenix add-on integrity. See modules/apps/firefox/README.md#add-on-trust.
 // Signature checks are off so own add-ons can load; the root-owned policy
 // allowlist and this check replace them. Before the add-on manager starts,
 // every allowlisted add-on in the profile must resolve to its Nix store file;

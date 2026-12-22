@@ -8,7 +8,7 @@
 }:
 
 let
-  desktopPackages = import ../../config/desktop-packages.nix { inherit inputs pkgs; };
+  desktopPackages = import ../../desktop/hyprland/packages.nix { inherit inputs pkgs; };
   hyprlandPackages = desktopPackages.hyprland;
   filterHyprlandSession =
     package:
@@ -36,9 +36,9 @@ in
 
 {
   imports = [
-    ../../modules/input/mouse-side-button-debounce/default.nix
-    ./fan-control.nix
-    ./wifi
+    ../../hardware/mouse-side-button-debounce
+    ../../hardware/fan-control
+    ../../hardware/wifi
   ];
 
   # Bare-metal desktop options belong here.
@@ -60,7 +60,7 @@ in
     # UWSM yet, so filter only its unsupported login choice. Remove this when
     # Phoenix adopts UWSM.
     package = hyprlandPhoenix;
-    portalPackage = import ../../home/hue-lighting/portal.nix {
+    portalPackage = import ../../desktop/hue-lighting/portal.nix {
       portal = hyprlandPackages.xdg-desktop-portal-hyprland;
     };
     xwayland.enable = true;
@@ -150,8 +150,8 @@ in
 
   home-manager.users.${user.name} = {
     imports = [
-      ../../home/caelestia.nix
-      ../../home/hue-lighting
+      ../../desktop/caelestia/home.nix
+      ../../desktop/hue-lighting/home.nix
     ];
   };
 }

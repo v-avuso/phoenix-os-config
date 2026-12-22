@@ -1,10 +1,10 @@
-# Run: nix build --impure --file modules/input/keyd/tests/symbols.nix --no-link
+# Run: nix build --impure --file modules/keyd/tests/symbols.nix --no-link
 let
-  flake = builtins.getFlake ("git+file://" + toString ../../../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   system = flake.nixosConfigurations.metal;
   pkgs = system.pkgs;
   config = system.config;
-  user = import ../../../../config/user.nix { inherit (pkgs) lib; };
+  user = import ../../../config/user.nix { inherit (pkgs) lib; };
   home = config.home-manager.users.${user.name};
   vm = flake.nixosConfigurations.vm.config;
   vmHome = vm.home-manager.users.${user.name};

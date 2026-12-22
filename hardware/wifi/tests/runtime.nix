@@ -1,6 +1,6 @@
 # Disposable root/tracefs roundtrip; no host tracing or activation.
 let
-  flake = builtins.getFlake ("git+file://" + toString ../../../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   host = flake.nixosConfigurations.metal;
   pkgs = host.pkgs;
   collector = pkgs.writeText "wifi-diagnostics.py" (builtins.readFile ../diagnostics.py);

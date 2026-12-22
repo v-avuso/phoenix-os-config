@@ -1,13 +1,13 @@
 {
   imports = [
-    ./ausweisapp.nix
-    ./codex-desktop-linux.nix
+    ./ausweisapp
+    ./codex-desktop-linux
     ./documents
-    ./discord.nix
+    ./discord
     ./games
     ./media
-    ./media-viewers.nix
-    ./obsidian.nix
-    ./thunar.nix
+    ./media-viewers
+    ./obsidian
+    ../../desktop/thunar
   ];
 }

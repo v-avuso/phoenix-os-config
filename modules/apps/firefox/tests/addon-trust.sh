@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phoenix add-on trust: the declared own add-on loads unsigned; a planted
 # add-on, a tampered copy of the declared one, and a staged install do not.
-#   home/firefox/tests/addon-trust.sh
+#   modules/apps/firefox/tests/addon-trust.sh
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 t=$(nix build --impure --no-link --print-out-paths --file "$here/addon-trust.nix")

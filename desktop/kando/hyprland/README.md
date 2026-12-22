@@ -12,7 +12,7 @@ Keep compositor commands and input routing separate from Kando settings/persiste
   compositor is supported or implied by this separation.
 
 `shortcuts.lua` owns the only F23/F24 bindings. Caelestia passes it the predicate
-from [game windows](../../hyprland/gaming/windows/README.md); disabling automatic tiling does not
+from [game windows](../../game-windows/README.md); disabling automatic tiling does not
 disable classification. Desktop presses retain their existing portal menu actions.
 For classified games, the default `phoenix.kando.gameButtons = "mouse"` translates
 F23 back to BTN_EXTRA (276) and F24 back to BTN_SIDE (275), consuming the transport
@@ -62,8 +62,8 @@ The Kando-only focus/window rule and `hyprland-session.target` remain unchanged.
 ## Static checks
 
 ```sh
-nix shell --inputs-from . nixpkgs#lua --command lua home/kando/hyprland/tests/shortcuts.lua home/kando/hyprland/shortcuts.lua home/hyprland/gaming/windows/classification.lua
-nix build --impure --file home/kando/hyprland/tests/packaging.nix --no-link
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/kando/hyprland/tests/shortcuts.lua desktop/kando/hyprland/shortcuts.lua desktop/game-windows/classification.lua
+nix build --impure --file desktop/kando/hyprland/tests/packaging.nix --no-link
 ```
 
 The [parent packaging fixture](../tests/packaging.nix) also runs these checks.

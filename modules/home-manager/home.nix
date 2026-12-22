@@ -5,13 +5,13 @@ let
 in
 {
   imports = [
-    ./commands.nix
-    ./firefox
+    ../../commands/home.nix
+    ../apps/firefox/home.nix
     ./input.nix
-    ./mimeapps.nix
-    ./plasma.nix
-    ./security
-    ./vscodium.nix
+    ../apps/default-apps/home.nix
+    ../../hosts/vm/plasma.nix
+    ../security/home
+    ../apps/vscodium/home.nix
   ];
 
   home = {

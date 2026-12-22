@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 MODULE = Path(__file__).resolve().parents[1]
 HELPER_PATH = MODULE / "helper.py"
-MODULE_PATH = MODULE / "default.nix"
+MODULE_PATH = MODULE / "home.nix"
 SPEC = importlib.util.spec_from_file_location("phoenix_timewall_helper", HELPER_PATH)
 helper = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(helper)

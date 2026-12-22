@@ -1,4 +1,4 @@
-# Run: nix build --impure --file home/timewall/tests/timewall-packaging.nix --no-link
+# Run: nix build --impure --file desktop/timewall/tests/timewall-packaging.nix --no-link
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;

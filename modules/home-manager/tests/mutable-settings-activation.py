@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @unittest.skipUnless(shutil.which("nix-instantiate"), "requires nix-instantiate")
@@ -26,7 +26,7 @@ class ActivationTests(unittest.TestCase):
             '#!/bin/sh\nexec '
             + shlex.quote(shutil.which("python3"))
             + ' '
-            + shlex.quote(str(ROOT / "home/mutable-json-settings/writer.py"))
+            + shlex.quote(str(ROOT / "modules/home-manager/mutable-json-settings/writer.py"))
             + ' "$@"\n'
         )
         self.writer.chmod(0o755)
@@ -76,7 +76,7 @@ class ActivationTests(unittest.TestCase):
           }
         '''
         substitutions = {
-            "MODULE": str(ROOT / "modules/home-manager.nix"),
+            "MODULE": str(ROOT / "modules/home-manager/default.nix"),
             "CAELESTIA": "programs.caelestia.enable = true;" if caelestia else "",
             "CONFIG_HOME": json.dumps(str(self.config_home)),
             "OBJECT": json.dumps(str(self.baseline)),

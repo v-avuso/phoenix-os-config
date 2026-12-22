@@ -15,7 +15,7 @@ invisible, persistent across restarts and owned by Firefox's own session.
   and writes it as the window title preface: U+2063, the number in binary as
   U+200B/U+200C, U+2063. These characters are invisible. A window reopened
   from history keeps its number unless a live window already uses it.
-- [`default.nix`](default.nix) adds the script through
+- [`home.nix`](home.nix) adds the script through
   `phoenix.firefox.autoConfigFiles` and the matching title regex through
   `phoenix.hyprPersist.identity`. Hypr-persist saves only the extracted
   token, never titles, and moves windows to the workspace saved for their
@@ -42,7 +42,7 @@ identity, opens two windows, quits, and the second run must report the same
 identities:
 
 ```bash
-nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link --print-out-paths
+nix build --impure --file desktop/firefox-window-identity/tests/firefox.nix --no-link --print-out-paths
 ```
 
 See [`tests/firefox.nix`](tests/firefox.nix) for the run commands. The

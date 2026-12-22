@@ -111,7 +111,7 @@ unverified; do not infer them from a successful build or handshake.
 - `sources.py` owns the auto-pick layout rule and the remember-checkbox default.
   `portal-picker.py` answers Hue's requests with that pick, or executes the
   original native picker with other applications' args unchanged.
-- `default.nix` supplies the login-owned panel service, launcher, desktop entry and custom-picker
+- `home.nix` supplies the login-owned panel service, launcher, desktop entry and custom-picker
   wiring. The metal host selects the portal from `portal.nix`, which applies the
   [caller identity patch](../../config/update-patches/README.md#hyprland-screencopy-portal).
 
@@ -179,8 +179,8 @@ output. Compare against a white test with Sync on and off.
 ## Checks
 
 ```sh
-python3 -B -m unittest discover -s home/hue-lighting -p 'test_*.py'
-node home/hue-lighting/test_panel.mjs
+python3 -B -m unittest discover -s desktop/hue-lighting -p 'test_*.py'
+node desktop/hue-lighting/test_panel.mjs
 ```
 
 Tests exercise linked updates/save, input bounds, owned-child stopping, unsafe
@@ -194,7 +194,7 @@ Hue and an unrelated app must fail capture; only Hue receives the remember flag.
 It never changes live desktop services, Huenicorn state or lamps:
 
 ```sh
-python3 -B home/hue-lighting/tests/portal-runtime.py \
+python3 -B desktop/hue-lighting/tests/portal-runtime.py \
   --portal "$portal_package" --frontend "$portal_frontend" \
   --picker-config "$picker_config" --probe-python "$gio_python"
 ```

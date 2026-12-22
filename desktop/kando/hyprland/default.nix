@@ -2,7 +2,7 @@
 { config, inputs, pkgs }:
 let
   cfg = config.phoenix.kando;
-  hypr = (import ../../../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland.hyprland;
+  hypr = (import ../../hyprland/packages.nix { inherit inputs pkgs; }).hyprland.hyprland;
   recoverShortcuts = pkgs.writeShellApplication {
     name = "phoenix-kando-recover-shortcuts";
     runtimeInputs = [

@@ -24,7 +24,7 @@ let
     writeShellScript = name: text: (package name) // { inherit text; };
     symlinkJoin = args: (package args.name) // args;
   };
-  module = import ../default.nix {
+  module = import ../home.nix {
     inherit lib pkgs;
     phoenixBlankCommand = "/nix/store/fixture-blank/bin/blank";
     config = {

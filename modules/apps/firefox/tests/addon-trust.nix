@@ -1,8 +1,8 @@
 # Build Developer Edition with Phoenix's add-on trust (allowlist policy plus
 # addon-integrity.js) for a fixture add-on, and a probe; nothing is installed.
-# Run home/firefox/tests/addon-trust.sh, which builds this file.
+# Run modules/apps/firefox/tests/addon-trust.sh, which builds this file.
 let
-  flake = builtins.getFlake ("git+file://" + toString ../../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../../..);
   pkgs = flake.inputs.nixpkgs-unstable.legacyPackages.x86_64-linux;
   build = pkgs.callPackage ../own-addons/build.nix { };
   fixture = build ./fixture-addon;

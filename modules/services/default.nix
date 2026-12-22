@@ -1,14 +1,14 @@
 {
   imports = [
     ./backup
-    ./dji-hibernate-wakeup.nix
+    ./dji-hibernate-wakeup
     ./monitor-resignal
     ./monitor-usb-recovery
-    ./yubikey-resume-probe.nix
-    ./music.nix
+    ./yubikey-resume-probe
+    ./music
     ./nix-gc
-    ./syncthing.nix
-    ./updates/module.nix
+    ./syncthing
+    ./updates
   ];
   # The integrated updater stages reviewed generations; it never reboots.
   services.phoenixUpdates.enable = true;

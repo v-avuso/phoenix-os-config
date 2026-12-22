@@ -20,7 +20,7 @@ Evaluate Wi-Fi under normal use before treating the kernel change as a remedy.
 The held desktop package set applies [Aquamarine PR #498](https://github.com/hyprwm/aquamarine/pull/498)
 locally to reject expired framebuffers during monitor restore after suspend.
 The guard addresses the compositor crash. Display mode recovery still needs
-physical testing. See the [Aquamarine patch entry](../config/update-patches/README.md#aquamarine)
+physical testing. See the [Aquamarine patch entry](../../config/update-patches/README.md#aquamarine)
 for the source and hardware checks needed to retire it.
 
 ## Live activation checks
@@ -50,9 +50,9 @@ session. It does not validate all Lua options, predict every service restart,
 detect every application crash, or promise safe graphics-driver replacement.
 The workspace loader's version/deferred-load guards remain a second safeguard.
 The separate experimental protected-unit guard remains disabled; see
-[its scope and acceptance limits](development/ai/agent/disruption.md).
+[its scope and acceptance limits](../development/ai/agent/disruption.md).
 
-Run `python3 -B modules/tests/desktop-live-check.py`, the desktop-services Nix
+Run `python3 -B modules/desktop-base/tests/desktop-live-check.py`, the desktop-services Nix
 fixture, and `modules/development/ai/agent/tests/agent-deployment.py` for the
 identity, wiring and preflight/rollback contracts. These are not full desktop or
 real activation acceptance; exercise any such trial with the operator idle.

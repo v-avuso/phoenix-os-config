@@ -1,7 +1,7 @@
 { pkgs, user, ... }:
 
 let
-  desktopScale = import ../../config/desktop-scale.nix;
+  desktopScale = import ../../../config/desktop-scale.nix;
   sourcegit = pkgs.symlinkJoin {
     name = "sourcegit-phoenix";
     paths = [ pkgs.sourcegit ];

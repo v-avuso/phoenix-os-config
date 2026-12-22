@@ -1,9 +1,9 @@
-# Run with: nix eval --impure --file modules/tests/desktop-services.nix
+# Run with: nix eval --impure --file modules/desktop-base/tests/desktop-services.nix
 let
-  flake = builtins.getFlake ("git+file://" + toString ../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   metal = flake.nixosConfigurations.metal.config;
   vm = flake.nixosConfigurations.vm.config;
-  user = import ../../config/user.nix { inherit (flake.inputs.nixpkgs) lib; };
+  user = import ../../../config/user.nix { inherit (flake.inputs.nixpkgs) lib; };
   sharedServices =
     config:
     config.services.pipewire.enable

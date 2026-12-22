@@ -17,9 +17,9 @@ policy entry and leaves the patch file for later reviewed cleanup.
 
 ### Aquamarine
 
-- [aquamarine-dead-framebuffer.patch](aquamarine-dead-framebuffer.patch) prevents
+- [aquamarine-dead-framebuffer.patch](../../desktop/hyprland/patches/aquamarine-dead-framebuffer.patch) prevents
   the compositor crashing on an expired scanout framebuffer after a DisplayPort
-  mode-setting failure on resume. [The held desktop package set](../desktop-packages.nix)
+  mode-setting failure on resume. [The held desktop package set](../../desktop/hyprland/packages.nix)
   applies it to Aquamarine 0.15.1. Provenance is `0b7f797` and
   [upstream PR #498](https://github.com/hyprwm/aquamarine/pull/498), which closed
   without merging. [Issue #466](https://github.com/hyprwm/aquamarine/issues/466)
@@ -35,88 +35,88 @@ no-signal logins and requires a successful cold login on all three displays.
 
 ### Caelestia and Thunar
 
-- [caelestia-gtk-thunar.patch](caelestia-cli/caelestia-gtk-thunar.patch)
+- [caelestia-gtk-thunar.patch](../../desktop/caelestia/patches/caelestia-gtk-thunar.patch)
   makes the CLI generate matching light and dark GTK3 theme names and legible
-  Thunar selection colors. [Caelestia's CLI override](../../home/caelestia.nix)
+  Thunar selection colors. [Caelestia's CLI override](../../desktop/caelestia/home.nix)
   appends it to the upstream custom patch phase. Provenance is `eb5f275`.
   Remove once the selected generator sets the correct theme and renders
   focused, unfocused and multiple selections in icon and detailed views.
-- [thunar-live-user-css.patch](thunar/thunar-live-user-css.patch) refreshes an
+- [thunar-live-user-css.patch](../../desktop/thunar/patches/thunar-live-user-css.patch) refreshes an
   app-scoped provider when Caelestia writes valid GTK3 CSS and retains the
-  last good rules on errors. [The Thunar system module](../../modules/apps/thunar.nix)
+  last good rules on errors. [The Thunar system module](../../desktop/thunar/default.nix)
   applies it. Provenance is `eb5f275`. Remove when native behavior can switch
   the palette in a running Thunar instance and retain the prior valid rules
-  after a bad update. The [Thunar fixture](../../home/thunar/tests/thunar.nix)
+  after a bad update. The [Thunar fixture](../../desktop/thunar/tests/thunar.nix)
   exercises both patches.
-- [caelestia-idle-command.patch](caelestia-shell/caelestia-idle-command.patch)
+- [caelestia-idle-command.patch](../../desktop/caelestia/patches/caelestia-idle-command.patch)
   connects manual IPC blanking and automatic idle actions to the
-  [blanking overlay](../../home/idle/README.md).
-  [The shell override](../../home/caelestia.nix) applies it and supplies the
+  [blanking overlay](../../desktop/idle/README.md).
+  [The shell override](../../desktop/caelestia/home.nix) applies it and supplies the
   overlay QML. Provenance is `887d097`. Remove when a supported shell interface
   preserves immediate blanking on every output, explicit restore, the one-second
   input grace period and automatic idle, lock and cursor behavior.
-- [caelestia-audio-popout.patch](caelestia-shell/caelestia-audio-popout.patch)
+- [caelestia-audio-popout.patch](../../desktop/caelestia/patches/caelestia-audio-popout.patch)
   changes volume when scrolling on the bar's audio icon or anywhere in its
   popout, and makes the popout's "Open settings" start `general.apps.audio`
   (pwvucontrol) instead of Caelestia's audio page; no setting covers either.
-  [The shell override](../../home/caelestia.nix) applies it. Provenance is
+  [The shell override](../../desktop/caelestia/home.nix) applies it. Provenance is
   this patch's introducing commit. Remove when upstream offers both. Check by
   scrolling on the icon, the popout's empty area and its slider (one step
   each), on workspaces (still switches), and by pressing the button.
-- [caelestia-u2f-lock.patch](caelestia-shell/caelestia-u2f-lock.patch) adds an
+- [caelestia-u2f-lock.patch](../../desktop/caelestia/patches/caelestia-u2f-lock.patch) adds an
   optional user-verified security-key PAM context alongside password unlock.
-  [The shell override](../../home/caelestia.nix) binds the PAM module.
+  [The shell override](../../desktop/caelestia/home.nix) binds the PAM module.
   Provenance is `c87e7dd`. Remove when the supported lock setup offers
   equivalent security-key unlock and allows a password after an absent or
   rejected key. It also replaces a security-key request left over from before
   sleep on resume: that request stayed stuck ~17 s after wake (2026-12-18/19
   journals), delaying the key on the lock screen. Exercise key success, retry,
   failure feedback, password recovery and touch right after resume with the
-  physical device. See the [PAM guide](../../docs/YUBIKEY_PAM.md).
+  physical device. See the [PAM guide](../../modules/security/YUBIKEY_PAM.md).
 
 ### Quickshell
 
-- [quickshell-hyprland-stale-workspace.patch](quickshell/quickshell-hyprland-stale-workspace.patch)
+- [quickshell-hyprland-stale-workspace.patch](../../desktop/caelestia/patches/quickshell-hyprland-stale-workspace.patch)
   removes a Hyprland toplevel from its previous workspace whenever its
   workspace changes. Upstream only does so for `movewindowv2`; a `j/clients`
   snapshot taken before a move and parsed after it left login windows that
   rules move off workspace 6 listed there for the session. A fullscreen window
   among them hid the Caelestia bar and blocked its drawers on that workspace.
-  [Caelestia's shell override](../../home/caelestia.nix) builds the patched
+  [Caelestia's shell override](../../desktop/caelestia/home.nix) builds the patched
   Quickshell from the source Caelestia pins. Provenance is the commit that adds
   this entry; upstream `master` still lacks the removal (checked 2026-12-18).
   Remove when the selected Quickshell source removes stale members itself and
-  the [membership check](../../home/tests/quickshell-workspace-membership/run.sh)
+  the [membership check](../../desktop/caelestia/tests/quickshell-workspace-membership/run.sh)
   passes against the unpatched build; it fails on the unpatched 0.3.1.
 
 ### HyprExpo
 
-[The plugin package](../../home/workspaces/overview.nix) selects each patch with
-its matching Hyprland ABI. The [workspace guide](../../home/workspaces/README.md)
+[The plugin package](../../desktop/workspaces/overview.nix) selects each patch with
+its matching Hyprland ABI. The [workspace guide](../../desktop/workspaces/README.md)
 describes the five-preview grid and window drag-and-drop.
 
-- [persistent-previews.patch](hyprland-plugins/persistent-previews.patch)
+- [persistent-previews.patch](../../desktop/workspaces/patches/persistent-previews.patch)
   includes persistent empty workspaces in the Hyprland 0.56.2 build.
   Provenance is `52d6c22`. Retire with that ABI or when native previews
   include those workspaces and window dragging still works.
-- [persistent-previews-057.patch](hyprland-plugins/persistent-previews-057.patch)
+- [persistent-previews-057.patch](../../desktop/workspaces/patches/persistent-previews-057.patch)
   includes persistent empty workspaces using the regular-workspace type for
   Hyprland 0.57.0. Provenance is `0223c80`. Retire with that ABI or after the
   same preview and drag-and-drop checks pass on a compatible native build.
 
 ### Kando
 
-[The Kando package override](../../home/kando/default.nix) applies both patches
-to the pinned 2.3.0 source. The [packaging fixture](../../home/kando/tests/packaging.nix)
+[The Kando package override](../../desktop/kando/home.nix) applies both patches
+to the pinned 2.3.0 source. The [packaging fixture](../../desktop/kando/tests/packaging.nix)
 checks the exact source and wrapper.
 
-- [shortcut-hold.patch](kando/shortcut-hold.patch) forwards portal shortcut
+- [shortcut-hold.patch](../../desktop/kando/patches/shortcut-hold.patch) forwards portal shortcut
   lifetime into the pointer and gesture handling so F23/F24 can drive held
   menus. Provenance is `15e8cda`, `cdb3b64` and `a13ac6c`. Remove when
   supported Kando behavior passes physical checks for first 100-pixel
   threshold crossing, center-release cancellation, and ordinary keyboard and
   pointer input.
-- [portal-app-id.patch](kando/portal-app-id.patch) registers the packaged app
+- [portal-app-id.patch](../../desktop/kando/patches/portal-app-id.patch) registers the packaged app
   ID per D-Bus connection so Kando can open global shortcuts on newer
   portals. Provenance is `9811e96` and
   [upstream PR #1416](https://github.com/kando-menu/kando/pull/1416).
@@ -127,39 +127,39 @@ checks the exact source and wrapper.
 
 ### Hyprland screencopy portal
 
-- [portal-app-id.patch](xdg-desktop-portal-hyprland/portal-app-id.patch)
+- [portal-app-id.patch](../../desktop/hue-lighting/patches/portal-app-id.patch)
   forwards the request's app ID to the picker so Hue alone can auto-pick its
-  screen by layout and default the restore-token checkbox. [The portal override](../../home/hue-lighting/portal.nix)
+  screen by layout and default the restore-token checkbox. [The portal override](../../desktop/hue-lighting/portal.nix)
   applies it to inspected versions 1.4.1 and 1.5.0. Provenance is `1f9f810`
   and `762bd12`. Retire when a supported picker interface provides equivalent
-  app identity and the [isolated consent check](../../home/hue-lighting/README.md#checks)
+  app identity and the [isolated consent check](../../desktop/hue-lighting/README.md#checks)
   confirms the checkbox defaults only for Hue and unrelated apps still need
   explicit source approval.
 
 ## Session restore
 
-- [window-identity-splash-allowlist.patch](hypr-persist/window-identity-splash-allowlist.patch)
+- [window-identity-splash-allowlist.patch](../../desktop/hypr-persist/patches/window-identity-splash-allowlist.patch)
   adds two hypr-persist rules. `rules.identity` saves a per-class title token
   and moves restored windows to the workspace saved for it, so several
   windows of one class (Firefox) keep their workspaces. `rules.splash_supersede`
   limits layout restore's splash closing to listed classes, so a second window
-  of the same class no longer closes the first. [The hypr-persist module](../../home/hypr-persist/default.nix)
+  of the same class no longer closes the first. [The hypr-persist module](../../desktop/hypr-persist/home.nix)
   applies it to 0.1.2 (`31836057`). Upstream has neither option. Both parts
   are written to be offered upstream as separate changes. Remove each part when
   the selected upstream source provides equivalent behavior and the
-  [session fixture](../../home/hypr-persist/tests/hypr-persist.nix) plus a
+  [session fixture](../../desktop/hypr-persist/tests/hypr-persist.nix) plus a
   reboot with three Firefox windows on separate monitors pass.
 
 ## Audio and add-on management
 
-- [psysonic-safe-output.patch](psysonic/psysonic-safe-output.patch) filters
+- [psysonic-safe-output.patch](../../modules/services/music/patches/psysonic-safe-output.patch) filters
   ALSA's discard-only null PCM and recovers a missing saved device after
-  the system default opens. [The music module](../../modules/services/music.nix)
+  the system default opens. [The music module](../../modules/services/music/default.nix)
   applies it to Psysonic 1.55.0 at `bd6c320`. Provenance is `14c0285`.
   Remove when the unpatched candidate passes the
-  [output regression cases](../../modules/services/tests/psysonic-output.py)
+  [output regression cases](../../modules/services/music/tests/psysonic-output.py)
   with concurrent settings preserved and audible playback confirmed.
-- [instawow-bounded-ranges.patch](instawow/instawow-bounded-ranges.patch)
+- [instawow-bounded-ranges.patch](../../modules/apps/games/wow/patches/instawow-bounded-ranges.patch)
   avoids full downloads when the GitHub assets API rejects suffix ranges,
   bounds add-on network work and preserves cancellation. [The WoW package
   override](../../modules/apps/games/wow/wow.nix) applies it to InstaWoW
@@ -168,7 +168,7 @@ checks the exact source and wrapper.
   still uses suffix probes with an unrestricted fallback. Remove when the selected
   source passes the [native regression fixture](../../modules/apps/games/wow/tests/test_instawow_ranges.py)
   and a read-only update dry run against the affected release provider.
-- [instawow-warn-only.patch](instawow/instawow-warn-only.patch) lets scheduled
+- [instawow-warn-only.patch](../../modules/apps/games/wow/patches/instawow-warn-only.patch) lets scheduled
   work warn and continue for explicitly optional add-ons while surfacing
   required add-on failures. [The same package override](../../modules/apps/games/wow/wow.nix)
   applies it. Provenance is `6835dfde`. Remove when supported per-package
@@ -177,17 +177,17 @@ checks the exact source and wrapper.
 
 ## Hardware and authentication
 
-- [replenish-rx-buffers.patch](linux/replenish-rx-buffers.patch) replenishes
+- [replenish-rx-buffers.patch](../../hardware/wifi/patches/replenish-rx-buffers.patch) replenishes
   reaped ath12k descriptors and releases incomplete buffers after receiving
-  no complete packet. [The metal Wi-Fi module](../../hosts/metal/wifi/default.nix)
+  no complete packet. [The metal Wi-Fi module](../../hardware/wifi/default.nix)
   applies the experimental backport via `boot.kernelPatches` to held Linux
   7.3.7 for both metal targets. Provenance is `efb2d11` and the
   [kernel submission](https://lists.openwall.net/linux-kernel/2026/10/16/1632).
   Remove once the selected kernel has an equivalent fix or a controlled trial
   shows no benefit for WCN7850 stalls. Evaluate both targets, keep a working
   boot fallback and verify Wi-Fi after a coordinated reboot. See the
-  [Wi-Fi guide](../../hosts/metal/wifi/README.md#experimental-receive-buffer-backport).
-- [pam-u2f-polkit-retries.patch](pam-u2f/pam-u2f-polkit-retries.patch)
+  [Wi-Fi guide](../../hardware/wifi/README.md#experimental-receive-buffer-backport).
+- [pam-u2f-polkit-retries.patch](../../modules/security/patches/pam-u2f-polkit-retries.patch)
   lets Polkit keep waiting after authenticator action timeouts and offer
   the FIDO2 PIN after three biometric misses, before password fallback.
   [The security module](../../modules/security/default.nix) limits the

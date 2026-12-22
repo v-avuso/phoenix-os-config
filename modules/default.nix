@@ -1,13 +1,13 @@
 {
   imports = [
     ./apps
-    ./base.nix
-    ./target.nix
-    ./desktop.nix
-    ./fonts.nix
+    ./base
+    ./target
+    ./desktop-base
+    ./fonts
     ./development
-    ./home-manager.nix
-    ./input/keyd
+    ./home-manager
+    ./keyd
     ./login
     ./security
     ./services

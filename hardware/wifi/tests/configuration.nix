@@ -1,5 +1,5 @@
 let
-  flake = builtins.getFlake ("git+file://" + toString ../../../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   lib = flake.inputs.nixpkgs.lib;
   check =
     name:

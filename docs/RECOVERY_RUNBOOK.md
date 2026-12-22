@@ -75,14 +75,14 @@ Do not activate after a failed build or against stale disk identifiers.
 - Re-clone code repositories; sign into accounts as needed. Skip disposable
   caches/build outputs. Review restored files that conflict with managed config.
 - Enroll YubiKey fingerprints and create the local PAM mapping using the
-  [YubiKey guide](YUBIKEY_PAM.md). Keep password fallback usable.
+  [YubiKey guide](../modules/security/YUBIKEY_PAM.md). Keep password fallback usable.
 
 ## Verify before calling recovery complete
 
 - Boot and log in; check network, displays, desktop logout, and password fallback.
 - Check important services and ClamAV database/scanner readiness; configured
   scanning does not guarantee signatures were downloaded successfully.
-- Verify firmware fan fallback and cooling using [fan control](FAN_CONTROL.md).
+- Verify firmware fan fallback and cooling using [fan control](../hardware/fan-control/README.md).
 - Verify Git/SSH, restored data, and synchronization without exposing secrets.
 
 Keep any newly discovered, actionable manual recovery gap here. Broader backup,

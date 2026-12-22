@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the exact patch to pinned sources; exercise only synthetic device state.
 
-Usage: python3 modules/services/tests/psysonic-output.py UPSTREAM_SOURCE
+Usage: python3 modules/services/music/tests/psysonic-output.py UPSTREAM_SOURCE
 Requires patch, rustc, a C linker and Node 24 on PATH. Never accesses the live app profile.
 """
 import os
@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-repo = Path(__file__).resolve().parents[3]
+repo = Path(__file__).resolve().parents[4]
 source = Path(sys.argv[1])
 paths = [
     'src-tauri/crates/psysonic-audio/src/dev_io.rs',
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='psysonic-output-') as tmp:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, target)
     subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i',
-                    str(repo / 'config/update-patches/psysonic/psysonic-safe-output.patch')], cwd=tree, check=True)
+                    str(repo / 'modules/services/music/patches/psysonic-safe-output.patch')], cwd=tree, check=True)
     dev = (tree / paths[0]).read_text()
     predicate = re.search(r'pub\(crate\) fn is_silent_alsa_pcm\(.*?\n\}', dev, re.S).group()
     fixture = tree / 'device.rs'

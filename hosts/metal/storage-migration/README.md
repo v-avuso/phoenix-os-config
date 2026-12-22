@@ -690,7 +690,7 @@ The original installed helpers remain unchanged until the offline installation.
 Check mounts/UUIDs with `findmnt` and `lsblk -f`, hostname phoenix, both encrypted
 unlocks and swap activity. Do not assume one unlock prompt or working hibernation;
 no resume-device guarantee is added. Verify cooling/fallback per
-[fan guidance](../../../docs/FAN_CONTROL.md). Test login/sudo/lock by password with
+[fan guidance](../../../hardware/fan-control/README.md). Test login/sudo/lock by password with
 the key absent, then with YubiKey. Check Firefox session tabs/history/logins, Codex
 chats/resume/projects/worktrees and Native/Sandboxed launches, keyrings, rootless
 environments, Syncthing identity, Navidrome accounts/playlists and selected pairings.
@@ -728,7 +728,7 @@ Run the disposable suites with Python 3, OpenSSL, rsync and ACL tools available:
 python3 -B hosts/metal/storage-migration/test_restore.py
 python3 -B hosts/metal/storage-migration/test_migrate.py
 python3 commands/tests/commands.py
-nix eval --impure --file modules/tests/target.nix
+nix eval --impure --file modules/target/tests/target.nix
 nix build --impure --file commands/tests/commands-packaging.nix --no-link
 nix flake check --no-build --no-write-lock-file .
 ```

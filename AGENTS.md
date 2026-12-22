@@ -27,7 +27,7 @@
 - Follow the [configuration state guide](docs/CONFIGURATION_STATE.md) for application ownership.
   Registered Caelestia/VSCodium experiments survive boot. Explicit `switch` and
   `test` reassert baselines. Promote reviewed settings to Nix beforehand.
-- Keep [fan-policy reconciliation](docs/FAN_CONTROL.md) specialized and preserve hardware safety.
+- Keep [fan-policy reconciliation](hardware/fan-control/README.md) specialized and preserve hardware safety.
 - Update current operation in the operations guide/recovery/state guides and future direction
   in VISION; component READMEs/design docs own local architecture and rationale.
 

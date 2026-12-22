@@ -2,7 +2,7 @@
 
 Conservative Hyprland session persistence with private state and guarded restore.
 
-Import `default.nix` from Home Manager. Tests and supporting fixtures live in
+Import `home.nix` from Home Manager. Tests and supporting fixtures live in
 `tests/`; run commands from the repository root using the [test index](../../tests/README.md).
 
 ## Restore behavior
@@ -15,5 +15,5 @@ Import `default.nix` from Home Manager. Tests and supporting fixtures live in
 - `phoenix.hyprPersist.identity` maps a window class to a title regex. The
   patch saves the extracted token and, after restore, moves each window to the
   workspace saved for its token. The
-  [Firefox window identity](../integrations/firefox-window-identity/README.md)
+  [Firefox window identity](../firefox-window-identity/README.md)
   integration uses it for Firefox.

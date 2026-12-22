@@ -145,9 +145,9 @@ Retain a working boot generation throughout the diagnostic trial.
 Validation:
 
 ```sh
-python3 -B hosts/metal/wifi/tests/diagnostics.py
-nix eval --impure --file hosts/metal/wifi/tests/configuration.nix
-nix build --impure --no-link --file hosts/metal/wifi/tests/runtime.nix
+python3 -B hardware/wifi/tests/diagnostics.py
+nix eval --impure --file hardware/wifi/tests/configuration.nix
+nix build --impure --no-link --file hardware/wifi/tests/runtime.nix
 ```
 
 The unit tests cover bounds, incident triggering and cleanup failure handling.

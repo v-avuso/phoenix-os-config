@@ -75,4 +75,4 @@ Firefox ignores `extensions.activeThemeID` for an existing profile, so
 [`active-theme.js`](active-theme.js) enables the theme named there at startup;
 theme choices made in Firefox revert on restart.
 
-Test: `home/firefox/tests/addon-trust.sh` (needs `zip` and `unzip`).
+Test: `modules/apps/firefox/tests/addon-trust.sh` (needs `zip` and `unzip`).

@@ -15,7 +15,7 @@ let
     version = "0.1.2";
     src = inputs.hypr-persist;
     cargoLock.lockFile = inputs.hypr-persist + "/Cargo.lock";
-    patches = [ ../../config/update-patches/hypr-persist/window-identity-splash-allowlist.patch ];
+    patches = [ ./patches/window-identity-splash-allowlist.patch ];
     nativeBuildInputs = [
       pkgs.python3
       pkgs.mold

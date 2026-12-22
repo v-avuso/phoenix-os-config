@@ -65,7 +65,7 @@ Fan policy assignments remain as described below.
 ## Intended Fan Policy
 
 The metal host declares these CoolerControl 4.3.1 profiles in
-`hosts/metal/fan-control.nix`. A pre-start reconciler validates the NCT device
+`hardware/fan-control/default.nix`. A pre-start reconciler validates the NCT device
 and all eight hwmon fan labels, then merges only Phoenix-owned profiles and
 assignments into writable `/etc/coolercontrol/config.toml`. It also reconciles
 Phoenix-owned per-channel `userName` fields in CoolerControl 4.3.1's

@@ -43,7 +43,7 @@ User checks:
    Caelestia should reload without killing the session; VSCodium should observe
    the change without losing history/globalStorage/workspace state.
 
-Retain [fan safety checks](FAN_CONTROL.md) for cooling verification; don't
+Retain [fan safety checks](../hardware/fan-control/README.md) for cooling verification; don't
 manufacture a cooling failure or remove live antivirus databases. Offline-first
 ClamAV recovery is covered by isolated graph/fixture checks; a full runtime
 scenario remains deferred to a disposable VM. OpenSnitch remains quiet outbound

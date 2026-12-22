@@ -1,4 +1,4 @@
-# Run: nix build --impure --file home/thunar/tests/thunar-packaging.nix --no-link
+# Run: nix build --impure --file desktop/thunar/tests/thunar-packaging.nix --no-link
 # Use tracked Git sources only; never import private ignored checkout notes.
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
@@ -33,7 +33,7 @@ assert pkgs.lib.hasInfix "<submenu>Convert to…</submenu>" home.xdg.configFile.
 assert pkgs.lib.hasInfix "<submenu>Archive</submenu>" home.xdg.configFile."Thunar/uca.xml".text;
 assert pkgs.lib.hasInfix "<name>Create ZIP</name>" home.xdg.configFile."Thunar/uca.xml".text;
 assert pkgs.lib.any (
-  p: toString p == "${flake.outPath}/config/update-patches/thunar/thunar-live-user-css.patch"
+  p: toString p == "${flake.outPath}/desktop/thunar/patches/thunar-live-user-css.patch"
 ) pkgs.thunar-unwrapped.patches;
 assert !(vm.programs.thunar.enable);
 import ./thunar.nix {

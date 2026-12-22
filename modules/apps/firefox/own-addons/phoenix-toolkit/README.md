@@ -21,7 +21,7 @@ tool logic pure where possible and test it under `tests/` (excluded from the
 package):
 
 ```bash
-node home/firefox/own-addons/phoenix-toolkit/tests/tab-export.mjs
+node tests/tab-export.mjs
 ```
 
 See [own add-ons](../README.md) for deployment and the development loop.

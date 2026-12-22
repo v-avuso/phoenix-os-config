@@ -14,8 +14,8 @@
 let
   dots = inputs.caelestia-dots;
   system = pkgs.stdenv.hostPlatform.system;
-  hyprlandPackages = (import ../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland;
-  desktopScale = import ../config/desktop-scale.nix;
+  hyprlandPackages = (import ../hyprland/packages.nix { inherit inputs pkgs; }).hyprland;
+  desktopScale = import ../../config/desktop-scale.nix;
   # Center monitor: Hyprland falls back to its preferred 60 Hz mode when the
   # 4K high-refresh modes fail on resume from standby; see ./refresh-guard.
   centerMonitor = {
@@ -33,7 +33,7 @@ let
           export SETUPTOOLS_SCM_PRETEND_VERSION
         '';
         patchPhase = old.patchPhase + ''
-          patch -p1 < ${../config/update-patches/caelestia-cli/caelestia-gtk-thunar.patch}
+          patch -p1 < ${./patches/caelestia-gtk-thunar.patch}
         '';
       });
   # The wrapper copies a private unwrapped build, so patch the source and call
@@ -45,7 +45,7 @@ let
         pkgs.applyPatches {
           name = "quickshell-source";
           src = quickshellInput;
-          patches = [ ../config/update-patches/quickshell/quickshell-hyprland-stale-workspace.patch ];
+          patches = [ ./patches/quickshell-hyprland-stale-workspace.patch ];
         }
       }/default.nix"
       {
@@ -60,12 +60,12 @@ let
     }).overrideAttrs
       (old: {
         patches = (old.patches or [ ]) ++ [
-          ../config/update-patches/caelestia-shell/caelestia-u2f-lock.patch
-          ../config/update-patches/caelestia-shell/caelestia-idle-command.patch
-          ../config/update-patches/caelestia-shell/caelestia-audio-popout.patch
+          ./patches/caelestia-u2f-lock.patch
+          ./patches/caelestia-idle-command.patch
+          ./patches/caelestia-audio-popout.patch
         ];
         postPatch = (old.postPatch or "") + ''
-          cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml
+          cp ${../idle/BlankScreen.qml} modules/BlankScreen.qml
           substituteInPlace assets/pam.d/u2f \
             --replace-fail '@PAM_U2F_SO@' '${pkgs.pam_u2f}/lib/security/pam_u2f.so'
         '';
@@ -147,7 +147,7 @@ let
   caelestiaShellBaseline = pkgs.writeText "caelestia-shell-baseline.json" (
     builtins.toJSON caelestiaSettings + "\n"
   );
-  caelestiaSettingsWriter = import ./mutable-json-settings/default.nix { inherit pkgs; };
+  caelestiaSettingsWriter = import ../../modules/home-manager/mutable-json-settings/default.nix { inherit pkgs; };
   blank = pkgs.writeShellScriptBin "blank" ''
     usage() {
       echo "usage: blank [off|focus]" >&2
@@ -231,7 +231,7 @@ let
       no_anim = true,
       order = -1000,
     })
-    ${builtins.readFile ./idle/blank-cursor.lua}
+    ${builtins.readFile ../idle/blank-cursor.lua}
     ${phoenixGameWindowsHyprLua}
     ${phoenixKandoHyprLua}
     ${phoenixAgentGuiHyprLua}
@@ -289,14 +289,14 @@ in
 {
   imports = [
     inputs.caelestia-shell.homeManagerModules.default
-    ./hypr-persist/default.nix
-    ./refresh-guard
-    ./integrations/firefox-window-identity
-    ./kando
-    ./workspaces
-    ./hyprland/gaming/windows
-    ./thunar/default.nix
-    ./timewall/default.nix
+    ../hypr-persist/home.nix
+    ../refresh-guard/home.nix
+    ../firefox-window-identity/home.nix
+    ../kando/home.nix
+    ../workspaces/home.nix
+    ../game-windows/home.nix
+    ../thunar/home.nix
+    ../timewall/home.nix
   ];
 
   phoenix.kando.enable = true;

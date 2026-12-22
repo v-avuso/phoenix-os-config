@@ -1,4 +1,4 @@
-# Run: nix build --impure --file home/kando/hyprland/tests/packaging.nix --no-link
+# Run: nix build --impure --file desktop/kando/hyprland/tests/packaging.nix --no-link
 let
   flake = builtins.getFlake ("git+file://" + toString ../../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -36,6 +36,6 @@ assert mouse.DeviceAllow == [
   "/dev/uinput rw"
 ];
 pkgs.runCommand "phoenix-kando-hyprland-check" { nativeBuildInputs = [ pkgs.lua ]; } ''
-  lua ${./shortcuts.lua} ${../shortcuts.lua} ${../../../hyprland/gaming/windows/classification.lua}
+  lua ${./shortcuts.lua} ${../shortcuts.lua} ${../../../game-windows/classification.lua}
   touch "$out"
 ''

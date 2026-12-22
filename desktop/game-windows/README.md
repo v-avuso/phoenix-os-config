@@ -6,15 +6,15 @@ Prevent incorrect floating, fullscreen overlays and workspace/monitor associatio
 by keeping classified game windows tiled underneath fullscreen. Preserve placement,
 ordinary floating applications and existing Alt-Tab behavior without a daemon/plugin.
 
-This directory owns Hyprland gaming window behavior. Caelestia imports `default.nix`
+This directory owns Hyprland gaming window behavior. Caelestia imports `home.nix`
 directly; no extra hierarchy modules are needed just to group files.
 
 - `classification.lua` is a pure predicate over Hyprland window metadata and exact
   class overrides. It makes no compositor calls.
 - `game-windows.lua` owns initial rules and bounded event reconciliation.
 - `game-overrides.lua` owns narrowly matched, game-specific startup workarounds.
-- `default.nix` preserves `phoenix.gameWindows.*` and initializes the shared predicate
-  before [Kando's Hyprland adapter](../../../kando/hyprland/README.md).
+- `home.nix` preserves `phoenix.gameWindows.*` and initializes the shared predicate
+  before [Kando's Hyprland adapter](../kando/hyprland/README.md).
 - `tests/` exercises classification, rules, late changes and exclusions.
 
 ## Classification and controls
@@ -71,8 +71,8 @@ Alt-Tab remains unchanged; there is no automatic monitor selection.
 ## Checks, pending runtime validation and rollback
 
 ```sh
-nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-windows.lua home/hyprland/gaming/windows/game-windows.lua home/hyprland/gaming/windows/classification.lua
-nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-overrides.lua home/hyprland/gaming/windows/game-overrides.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-windows.lua desktop/game-windows/game-windows.lua desktop/game-windows/classification.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-overrides.lua desktop/game-windows/game-overrides.lua
 nix eval --no-write-lock-file .#nixosConfigurations.metal-4tb.config.system.build.toplevel.drvPath
 nix flake check --no-build --no-write-lock-file .
 ```
@@ -110,7 +110,7 @@ XWayland or `wow.exe` on native Wine Wayland) stays fullscreen on
   `excludedClasses` to opt out. Dialogs and other titles are untouched.
 - **Runtime check:** on the next natural launch, `hyprctl -j activewindow` should show
   `fullscreen: 2` on the pinned monitor, including after a device recovery.
-  The device-loss cause itself is in the [WoW docs](../../../../modules/apps/games/wow/docs.md#d3d12-device-loss).
+  The device-loss cause itself is in the [WoW docs](../../modules/apps/games/wow/docs.md#d3d12-device-loss).
 
 ## Persistent grabbing cursor: diagnosis pending
 

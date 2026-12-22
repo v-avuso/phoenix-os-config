@@ -12,7 +12,7 @@ not been established by a comparative hardware test. The held-key translation,
 not extra debounce, fixes pointer focus retention over application windows.
 
 ```sh
-python3 -B modules/input/mouse-side-button-debounce/test.py
+python3 -B hardware/mouse-side-button-debounce/test.py
 ```
 
 Tests use fake devices and time: no hardware is grabbed. Disconnect and shutdown

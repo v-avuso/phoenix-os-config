@@ -274,7 +274,7 @@ The count advances once per failed update day without an intervening success; da
 without a run do not reset it. On 2026-12-17 Wi-Fi failed to resume from suspend
 for 13 minutes and two runs notified; V chose this quieter policy on 2026-12-19.
 
-The [bounded range patch](../../../../config/update-patches/instawow/instawow-bounded-ranges.patch)
+The [bounded range patch](patches/instawow-bounded-ranges.patch)
 keeps native concurrency and update
 semantics. GitHub's assets API returned 501 for suffix ranges (`bytes=-25000`),
 which upstream treats as a tiny-file signal and replaces with a full ZIP download.

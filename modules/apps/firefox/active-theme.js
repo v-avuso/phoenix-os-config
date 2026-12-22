@@ -1,4 +1,4 @@
-// Phoenix active theme. See home/firefox/README.md.
+// Phoenix active theme. See modules/apps/firefox/README.md.
 // Firefox ignores extensions.activeThemeID for an already-initialized profile,
 // so enable the theme that Home Manager names there once add-ons are up.
 // Runs as privileged autoconfig.

@@ -4,22 +4,22 @@ Test implementations live with their owning modules; this directory is only an
 index. Run from the repository root:
 
 ```sh
-python3 -B -m unittest discover -s home/hue-lighting -p 'test_*.py'
+python3 -B -m unittest discover -s desktop/hue-lighting -p 'test_*.py'
 python3 -B -m unittest discover -s modules/apps/games/wow/tests -v
-node home/hue-lighting/test_panel.mjs
-python3 home/mutable-json-settings/tests/mutable-json-settings.py
-python3 modules/tests/mutable-settings-activation.py
+node desktop/hue-lighting/test_panel.mjs
+python3 modules/home-manager/mutable-json-settings/tests/mutable-json-settings.py
+python3 modules/home-manager/tests/mutable-settings-activation.py
 python3 commands/tests/commands.py
 python3 -B hosts/metal/storage-migration/test_restore.py
 python3 -B hosts/metal/storage-migration/test_migrate.py
-python3 -B hosts/metal/tests/test_nct6687_watchdog.py
-nix eval --impure --file modules/tests/target.nix
-nix build --impure --file home/tests/discord-workspaces.nix --no-link
-home/tests/quickshell-workspace-membership/run.sh  # live Hyprland session; briefly opens a terminal
-nix shell --inputs-from . nixpkgs#lua --command lua home/workspaces/tests/navigation.lua home/workspaces/navigation.lua
-nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-windows.lua home/hyprland/gaming/windows/game-windows.lua home/hyprland/gaming/windows/classification.lua
-nix shell --inputs-from . nixpkgs#lua --command lua home/hyprland/gaming/windows/tests/game-overrides.lua home/hyprland/gaming/windows/game-overrides.lua
-nix shell --inputs-from . nixpkgs#lua --command lua home/kando/hyprland/tests/shortcuts.lua home/kando/hyprland/shortcuts.lua home/hyprland/gaming/windows/classification.lua
+python3 -B hardware/fan-control/tests/test_nct6687_watchdog.py
+nix eval --impure --file modules/target/tests/target.nix
+nix build --impure --file desktop/caelestia/tests/discord-workspaces.nix --no-link
+desktop/caelestia/tests/quickshell-workspace-membership/run.sh  # live Hyprland session; briefly opens a terminal
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/workspaces/tests/navigation.lua desktop/workspaces/navigation.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-windows.lua desktop/game-windows/game-windows.lua desktop/game-windows/classification.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/game-windows/tests/game-overrides.lua desktop/game-windows/game-overrides.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/kando/hyprland/tests/shortcuts.lua desktop/kando/hyprland/shortcuts.lua desktop/game-windows/classification.lua
 python3 -B modules/development/ai/agent/authorization/tests/request.py
 python3 -B modules/development/ai/agent/tests/agent-admin.py
 python3 -B modules/development/ai/agent/tests/agent-launch.py
@@ -45,28 +45,28 @@ python3 -B modules/development/ai/agent/tests/agent-gui-connection.py
 nix build --impure --file commands/tests/commands-packaging.nix --no-link
 nix build --impure --expr 'import ./commands/emoji-color { pkgs = (builtins.getFlake "git+file://${toString ./.}").inputs.nixpkgs.legacyPackages.x86_64-linux; }' --no-link
 nix build --impure --file modules/security/tests/clamav-recovery.nix --no-link
-nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
-nix build --impure --file home/integrations/firefox-window-identity/tests/firefox.nix --no-link
-nix shell nixpkgs#zip nixpkgs#unzip -c home/firefox/tests/addon-trust.sh
-node home/firefox/own-addons/phoenix-toolkit/tests/tab-export.mjs
-nix build --impure --file home/kando/tests/packaging.nix --no-link
-nix build --impure --file modules/input/keyd/tests/symbols.nix --no-link
-python3 -B modules/input/mouse-side-button-debounce/test.py
-python3 -B home/thunar/tests/thunar-archive.py
-nix build --impure --file home/idle/tests/idle-command.nix --no-link
-python3 -B home/timewall/tests/timewall.py
-nix build --impure --file home/timewall/tests/timewall-packaging.nix --no-link
-nix build --impure --file home/thunar/tests/thunar-packaging.nix --no-link
-nix build --impure --file home/tests/caelestia-cli.nix --no-link
+nix build --impure --file desktop/hypr-persist/tests/hypr-persist.nix --no-link
+nix build --impure --file desktop/firefox-window-identity/tests/firefox.nix --no-link
+nix shell nixpkgs#zip nixpkgs#unzip -c modules/apps/firefox/tests/addon-trust.sh
+node modules/apps/firefox/own-addons/phoenix-toolkit/tests/tab-export.mjs
+nix build --impure --file desktop/kando/tests/packaging.nix --no-link
+nix build --impure --file modules/keyd/tests/symbols.nix --no-link
+python3 -B hardware/mouse-side-button-debounce/test.py
+python3 -B desktop/thunar/tests/thunar-archive.py
+nix build --impure --file desktop/idle/tests/idle-command.nix --no-link
+python3 -B desktop/timewall/tests/timewall.py
+nix build --impure --file desktop/timewall/tests/timewall-packaging.nix --no-link
+nix build --impure --file desktop/thunar/tests/thunar-packaging.nix --no-link
+nix build --impure --file desktop/caelestia/tests/caelestia-cli.nix --no-link
 nix eval --impure --file modules/security/tests/opensnitch-observation.nix
 nix eval --impure --file modules/security/tests/pam-desktop-conditional.nix
-nix eval --impure --file modules/tests/desktop-services.nix
-nix eval --impure --file modules/tests/desktop-recovery.nix
-python3 -B hosts/metal/wifi/tests/diagnostics.py
-nix eval --impure --file hosts/metal/wifi/tests/configuration.nix
-nix build --impure --no-link --file hosts/metal/wifi/tests/runtime.nix
-nix eval --impure --file home/hue-lighting/tests/service.nix
-python3 -B modules/tests/desktop-live-check.py
+nix eval --impure --file modules/desktop-base/tests/desktop-services.nix
+nix eval --impure --file modules/desktop-base/tests/desktop-recovery.nix
+python3 -B hardware/wifi/tests/diagnostics.py
+nix eval --impure --file hardware/wifi/tests/configuration.nix
+nix build --impure --no-link --file hardware/wifi/tests/runtime.nix
+nix eval --impure --file desktop/hue-lighting/tests/service.nix
+python3 -B modules/desktop-base/tests/desktop-live-check.py
 python3 -B modules/development/ai/agent/tests/reservation-deployment.py
 ```
 
@@ -106,14 +106,14 @@ python3 -B modules/development/ai/agent/tests/reservation-deployment.py
   Git-flake source; logout/login and reboot restoration need manual acceptance.
 - **Kando fixtures:** validate menus against the exact upstream 2.3 schemas and
   real context-selection method and managed launch paths. The parent fixture includes
-  `home/kando/hyprland/tests/packaging.nix` for routing, rollback and the closed,
+  `desktop/kando/hyprland/tests/packaging.nix` for routing, rollback and the closed,
   non-root input unit. Fake events exercise stable-release debounce, unchanged
   high-resolution wheel events, recovery and cleanup without grabbing hardware.
   Portal shortcuts, focus, gestures and hotplug require manual acceptance.
-- **Game-window fixtures:** `home/hyprland/gaming/windows/tests/` checks pure
+- **Game-window fixtures:** `desktop/game-windows/tests/` checks pure
   metadata classification, class overrides, initial rules and late tiling changes.
   It does not establish runtime fullscreen/workspace behavior.
-- **Psysonic output fixture:** `modules/services/tests/psysonic-output.py` takes
+- **Psysonic output fixture:** `modules/services/music/tests/psysonic-output.py` takes
   the pinned upstream source directory as its argument and needs patch, rustc,
   a C linker and Node 24. It checks device predicates and startup recovery using
   synthetic state; it never accesses the live app profile.

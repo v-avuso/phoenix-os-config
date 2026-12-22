@@ -1,7 +1,7 @@
 { pkgs, user, nixosConfig, ... }:
 let
   deploymentHelper = nixosConfig.system.build.phoenixDeploymentClient or null;
-  phoenixCommands = import ../commands {
+  phoenixCommands = import ./. {
     inherit pkgs user;
     defaultTarget = nixosConfig.phoenix.target;
     nixosRebuild = nixosConfig.system.build.nixos-rebuild;

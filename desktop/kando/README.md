@@ -5,7 +5,7 @@
 Provide contextual menus with reliable holds, isolated launched applications and
 managed settings while preserving unrelated application state.
 
-- `default.nix` owns settings/menu baselines, package wrapping, patch application,
+- `home.nix` owns settings/menu baselines, package wrapping, patch application,
   settings reconciliation and the user service. It composes the concrete desktop adapter.
 - The [Kando patches](../../config/update-patches/README.md#kando) feed portal
   deactivation into Kando's input flow and register each portal connection.
@@ -13,9 +13,9 @@ managed settings while preserving unrelated application state.
 - [Hyprland integration](hyprland/README.md) owns compositor commands, bindings,
   window rules, session target, game bypass and their tests.
 
-Import `default.nix` and enable `phoenix.kando.enable`. Current Phoenix wiring uses
+Import `home.nix` and enable `phoenix.kando.enable`. Current Phoenix wiring uses
 Hyprland, native Wayland and the fixed side-button filter in
-`modules/input/mouse-side-button-debounce`. The parent is a separation of reusable
+`hardware/mouse-side-button-debounce`. The parent is a separation of reusable
 Kando responsibilities, not a claim that another desktop is supported.
 
 F23 opens the Global menu; F24 selects an application-specific menu or its fallback.
@@ -35,7 +35,7 @@ Wayland app ID and let the desktop portal resolve its shortcut requests.
 ## Checks and rollback
 
 ```sh
-nix build --impure --file home/kando/tests/packaging.nix --no-link
+nix build --impure --file desktop/kando/tests/packaging.nix --no-link
 ```
 
 This checks the exact schemas, context/menu selection, portal hold patch, package

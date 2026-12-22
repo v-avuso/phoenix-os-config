@@ -35,5 +35,5 @@ Logs: `journalctl --user -u phoenix-refresh-guard`. Each line reports the
 current rate and whether the target mode is in the output's mode list, which
 separates a rejected mode (listed) from incomplete EDID (not listed).
 
-The monitor and mode are set in `home/caelestia.nix` (`centerMonitor`), shared
+The monitor and mode are set in `desktop/caelestia/home.nix` (`centerMonitor`), shared
 with the Hyprland monitor rule.

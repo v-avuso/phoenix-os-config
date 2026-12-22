@@ -1,6 +1,6 @@
 # Monitor workspaces and overview
 
-Import `default.nix` with the shared `config/desktop-packages.nix` selection used
+Import `home.nix` with the shared `desktop/hyprland/packages.nix` selection used
 by Hyprland; its accepted-version hold also selects the plugin's build ABI.
 Set `phoenix.workspaces.monitors.<output>.first` for each output;
 `phoenix.workspaces.count` defaults to five. Ranges must not overlap.
@@ -39,8 +39,8 @@ activation, preserve existing placement by moving windows from old IDs to unused
 IDs in their monitor's new range; do not automatically apply this at every login.
 
 ```sh
-nix shell --inputs-from . nixpkgs#lua --command lua home/workspaces/tests/navigation.lua home/workspaces/navigation.lua
-nix shell --inputs-from . nixpkgs#lua --command lua home/workspaces/tests/overview.lua home/workspaces/overview.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/workspaces/tests/navigation.lua desktop/workspaces/navigation.lua
+nix shell --inputs-from . nixpkgs#lua --command lua desktop/workspaces/tests/overview.lua desktop/workspaces/overview.lua
 ```
 
 This checks navigation without live input. Overview rendering and physical

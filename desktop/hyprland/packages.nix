@@ -1,6 +1,6 @@
 # Keep the compositor/plugin ABI and recovery kernel on accepted package sets.
 # Ordinary application sources continue advancing through the normal updater.
-{ inputs, pkgs, policy ? builtins.fromJSON (builtins.readFile ./updates.json) }:
+{ inputs, pkgs, policy ? builtins.fromJSON (builtins.readFile ../../config/updates.json) }:
 let
   system = pkgs.stdenv.hostPlatform.system;
   held = name: fallback:
@@ -14,7 +14,7 @@ in {
   hyprland = hyprland.extend (_final: previous: {
     # Apply the resume fix within the compositor and plugin package set.
     aquamarine = previous.aquamarine.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ./update-patches/aquamarine-dead-framebuffer.patch ];
+      patches = (old.patches or [ ]) ++ [ ./patches/aquamarine-dead-framebuffer.patch ];
     });
   });
   kernel = held "linux_latest" pkgs;

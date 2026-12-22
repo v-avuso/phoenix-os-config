@@ -1,6 +1,6 @@
 # Evaluate in a Git-visible source; never starts services or copies disk data.
 let
-  flake = builtins.getFlake ("git+file://" + toString ../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   lib = flake.inputs.nixpkgs.lib;
   old = flake.nixosConfigurations.metal.config;
   new = flake.nixosConfigurations.metal-4tb.config;

@@ -1,12 +1,12 @@
 # Check host, generated overview and IPC commands consume the held package set.
 let
-  flake = builtins.getFlake ("git+file://" + toString ../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../..);
   host = flake.nixosConfigurations.metal-4tb;
   config = host.config;
   user = config.home-manager.users.v;
   lua = user.xdg.configFile."caelestia/hypr-user.lua".text;
-  packages = import ../../config/desktop-packages.nix { inherit (flake) inputs; pkgs = host.pkgs; };
-  kando = import ../../home/kando/hyprland {
+  packages = import ../../../desktop/hyprland/packages.nix { inherit (flake) inputs; pkgs = host.pkgs; };
+  kando = import ../../../desktop/kando/hyprland {
     config = user; inherit (flake) inputs; pkgs = host.pkgs;
   };
 in

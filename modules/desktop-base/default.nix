@@ -13,7 +13,7 @@
 
   services.xserver.enable = true;
 
-  # Plasma hosts keep SDDM; the Hyprland host uses greetd + ReGreet (./login).
+  # Plasma hosts keep SDDM; the Hyprland host uses greetd + ReGreet (../login).
   services.displayManager.sddm.enable = config.services.desktopManager.plasma6.enable;
 
   # Phoenix Secret Service provider; its PAM hook only unlocks with a matching password.

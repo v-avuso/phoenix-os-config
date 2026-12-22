@@ -23,7 +23,7 @@ runCommand "firefox-own-addon-${lib.strings.sanitizeDerivationName addonId}-${ma
   # Tests and notes stay in the repository, not in the add-on.
   rm -rf tests
   find . -name '*.md' -delete
-  cp ${../../../assets/phoenix-logo.svg} phoenix-logo.svg
+  cp ${../../../../assets/phoenix-logo.svg} phoenix-logo.svg
   # Deterministic archive: fixed timestamps, sorted entries, no extra fields.
   find . -exec touch -h -d '1980-01-02T00:00:00Z' {} +
   find . -type f | LC_ALL=C sort | zip -X -D -q "$dir/${addonId}.xpi" -@

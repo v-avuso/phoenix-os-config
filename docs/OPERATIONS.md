@@ -11,10 +11,10 @@ and the [vision](VISION.md) covers future direction.
   only on the VM target.
   Wi-Fi power saving is disabled on metal to prioritize connection reliability
   during investigation of recurring WCN7850 stalls; an experimental
-  [receive-buffer backport and bounded diagnostic capture](../hosts/metal/wifi/README.md)
+  [receive-buffer backport and bounded diagnostic capture](../hardware/wifi/README.md)
   target the held kernel.
   Neither mitigation is a confirmed fix.
-  [Game window policy](../home/hyprland/gaming/windows/README.md) keeps classified games tiled;
+  [Game window policy](../desktop/game-windows/README.md) keeps classified games tiled;
   direct pointer release until click remains a proposed compositor extension.
 - **VM:** historical Plasma/X11 setup, currently untested. Its tracked hardware
   file is a structural placeholder: evaluation can succeed, but deployment
@@ -22,7 +22,7 @@ and the [vision](VISION.md) covers future direction.
 - **Home Manager:** integrated into NixOS; owns user packages and selected
   settings. Some settings permit live experiments; see
   [configuration and state](CONFIGURATION_STATE.md).
-- **Desktop activation:** a [native pre-switch check](../modules/desktop.md) stops
+- **Desktop activation:** a [native pre-switch check](../modules/desktop-base/README.md) stops
   compositor-changing live activations while Hyprland is running. Build success
   alone does not establish live-session safety; stage those updates for reboot.
 - **Security:** inbound firewall, AppArmor, and ClamAV scanning of Downloads.
@@ -38,10 +38,10 @@ and the [vision](VISION.md) covers future direction.
 | `hosts/metal/`, `hosts/vm/` | Host entrypoints, hardware snapshots, host-specific behavior |
 | `modules/` | Shared system services and policies |
 | `home/` | User packages, desktop integration, and application settings |
-| `commands/`, `home/commands.nix` | Packaged executables and user PATH registration |
+| `commands/`, `commands/home.nix` | Packaged executables and user PATH registration |
 | [`config/update-patches/`](../config/update-patches/README.md) | Dependency diffs and their retirement conditions |
 
-[Hue edge lighting](../home/hue-lighting/README.md) provides a login-started control
+[Hue edge lighting](../desktop/hue-lighting/README.md) provides a login-started control
 panel with an on-demand sync toggle and linked glow control for the selected source.
 
 The [architecture guide](ARCHITECTURE.md) describes reusable module boundaries
@@ -130,7 +130,7 @@ YubiKey. Its public key is a GitHub *Signing Key* and is trusted locally via
 anyone running as the user can sign. If it leaks or is lost, remove it from
 GitHub, generate a new key with
 `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_git_signing`, update the
-public key in [home/default.nix](../home/default.nix) and add it to GitHub.
+public key in [modules/home-manager/home.nix](../modules/home-manager/home.nix) and add it to GitHub.
 Commits made by the contained `phoenix-agent` user are not signed by this key.
 The signed `trust-baseline-2026-12-15` tag vouches for the unsigned history before it.
 
@@ -144,13 +144,13 @@ The signed `trust-baseline-2026-12-15` tag vouches for the unsigned history befo
   why it exists and what would allow its removal.
 - [Rustic backups](../modules/services/backup/README.md): local snapshots, retention,
   integrity checks, and recovery.
-- [Fan control](FAN_CONTROL.md): safety ownership, hardware discovery,
+- [Fan control](../hardware/fan-control/README.md): safety ownership, hardware discovery,
   reconciliation, and fallback checks.
-- [YubiKey PAM](YUBIKEY_PAM.md): enrollment, local authentication, and
+- [YubiKey PAM](../modules/security/YUBIKEY_PAM.md): enrollment, local authentication, and
   password fallback.
 - [Configuration and state](CONFIGURATION_STATE.md): declarative baselines,
   live experiments, and settings persistence.
-- [Cryptography audit](CRYPTOGRAPHY_AUDIT.md): observed algorithms,
+- [Cryptography audit](../modules/security/CRYPTOGRAPHY_AUDIT.md): observed algorithms,
   configuration owners, and recheck points for future migrations.
 - [Media workflow](../modules/apps/media/MEDIA_WORKFLOW.md): fallback-tagged yt-dlp downloads,
   conservative AcoustID/MusicBrainz matching, and Picard review.

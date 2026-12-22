@@ -1,4 +1,4 @@
-// node home/firefox/own-addons/phoenix-toolkit/tests/tab-export.mjs
+// node tests/tab-export.mjs
 import assert from "node:assert/strict";
 import { tabsToMarkdown, exportFileName } from "../tools/tab-export.js";
 

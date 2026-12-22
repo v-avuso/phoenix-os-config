@@ -9,7 +9,7 @@
 
 let
   home = config.home-manager.users.${user.name};
-  writer = import ../home/mutable-json-settings/default.nix { inherit pkgs; };
+  writer = import ./mutable-json-settings/default.nix { inherit pkgs; };
   # Only declared preferences participate; browser/editor session data and
   # hardware-control runtime state keep their own lifecycle and ownership.
   baselines =
@@ -85,6 +85,6 @@ in
       inputs.plasma-manager.homeModules.plasma-manager
     ];
 
-    users.${user.name} = import ../home;
+    users.${user.name} = import ./home.nix;
   };
 }

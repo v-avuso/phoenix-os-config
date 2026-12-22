@@ -20,7 +20,7 @@
 
   # Open KeePassXC with the desktop session so its unlock dialog is waiting
   # after login. After the first unlock, auto-lock re-unlocks through Polkit
-  # quick unlock (YubiKey Bio fingerprint), see docs/YUBIKEY_PAM.md.
+  # quick unlock (YubiKey Bio fingerprint), see modules/security/YUBIKEY_PAM.md.
   systemd.user.services.keepassxc = {
     Unit = {
       Description = "KeePassXC password manager";

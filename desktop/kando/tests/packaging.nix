@@ -1,4 +1,4 @@
-# Run: nix build --impure --file home/kando/tests/packaging.nix --no-link
+# Run: nix build --impure --file desktop/kando/tests/packaging.nix --no-link
 # Exact upstream schemas and selection code; no Electron/hardware is started.
 let
   flake = builtins.getFlake ("git+file://" + toString ../../..);
@@ -39,8 +39,8 @@ pkgs.runCommand "phoenix-kando-check"
       tar xf ${zod} -C zod
       cp -r ${pkgs.kando.src} source
       chmod -R u+w source
-      patch -d source -p1 < ${../../../config/update-patches/kando/shortcut-hold.patch}
-      patch -d source -p1 < ${../../../config/update-patches/kando/portal-app-id.patch}
+      patch -d source -p1 < ${../patches/shortcut-hold.patch}
+      patch -d source -p1 < ${../patches/portal-app-id.patch}
       node ${./selection.mjs} ${fixture} \
         ${pkgs.kando.src}/src/common/settings-schemata/general-settings-v1.ts \
         ${pkgs.kando.src}/src/common/settings-schemata/menu-settings-v1.ts \

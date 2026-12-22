@@ -1,5 +1,5 @@
 
-// Phoenix Firefox window identity. See home/integrations/firefox-window-identity.
+// Phoenix Firefox window identity. See desktop/firefox-window-identity.
 // Gives every browser window a persistent number stored with Firefox's own
 // session and prefixes it to the window title as invisible characters, so the
 // compositor's session restore can return each window to its own workspace.

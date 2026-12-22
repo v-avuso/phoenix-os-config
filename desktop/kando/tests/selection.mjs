@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Use exact pinned upstream schemas/selection method, rather than another schema.
-// Args: rendered home/kando/tests/fixture.nix JSON, general schema TS, menu schema TS,
+// Args: rendered desktop/kando/tests/fixture.nix JSON, general schema TS, menu schema TS,
 //       menu-window.ts, and the upstream-lockfile integrity-checked zod module.
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';

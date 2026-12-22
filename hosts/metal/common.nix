@@ -1,7 +1,7 @@
 {
   imports = [
     ./metal.nix
-    ./audio.nix
+    ../../hardware/audio
     ../../modules
     ../../modules/apps/claude-desktop.nix
   ];

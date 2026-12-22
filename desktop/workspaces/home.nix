@@ -7,7 +7,7 @@
 }:
 let
   cfg = config.phoenix.workspaces;
-  hyprPkgs = (import ../../config/desktop-packages.nix { inherit inputs pkgs; }).hyprland;
+  hyprPkgs = (import ../hyprland/packages.nix { inherit inputs pkgs; }).hyprland;
   overview = import ./overview.nix { pkgs = hyprPkgs; };
   ranges = lib.mapAttrsToList (monitor: range: {
     inherit monitor;

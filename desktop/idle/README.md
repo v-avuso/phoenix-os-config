@@ -2,7 +2,7 @@
 
 Caelestia display blanking and command-transition fixtures.
 
-`../caelestia.nix` consumes these helpers; they are not a standalone module. Tests
+`../caelestia/home.nix` consumes these helpers; they are not a standalone module. Tests
 and supporting fixtures live in `tests/`; run commands from the repository root using
 the [test index](../../tests/README.md).
 

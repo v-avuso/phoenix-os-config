@@ -1,4 +1,4 @@
-# Run: nix build --impure --file home/hypr-persist/tests/hypr-persist.nix --no-link
+# Run: nix build --impure --file desktop/hypr-persist/tests/hypr-persist.nix --no-link
 # Builds the package (including upstream/mock IPC tests) and checks declarations;
 # does not run its daemon, install state, or alter user services.
 # Stage task files before evaluating: use the Git source, excluding ignored data.

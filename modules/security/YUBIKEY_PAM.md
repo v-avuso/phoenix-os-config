@@ -48,7 +48,7 @@ home access for the mapping and HID access for the key.
 | Prompt | PAM service | `pam_u2f` cue visibility |
 | --- | --- | --- |
 | Terminal `sudo` | `sudo` | Visible in the terminal's PAM conversation. |
-| Login (ReGreet) | `greetd` → `login` | PAM starts as soon as the user is selected; ReGreet shows the cue and offers the password after the key fails or is absent. See [login](../modules/login/README.md). |
+| Login (ReGreet) | `greetd` → `login` | PAM starts as soon as the user is selected; ReGreet shows the cue and offers the password after the key fails or is absent. See [login](../login/README.md). |
 | KDE lock screen | `kde-fingerprint` | The non-interactive authenticator starts automatically. The user verified that a Bio touch immediately unlocks the screen. |
 | Polkit | `polkit-1` | KDE forwards PAM information; the operator reports no visible Bio hint in the current dialog. |
 

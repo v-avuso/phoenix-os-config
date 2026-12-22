@@ -142,7 +142,7 @@ let
       --replace-fail 'Exec=wowup-cf --no-sandbox %U' \
       'Exec=${wowUp}/bin/wowup-cf --no-sandbox --ozone-platform=wayland %U'
   '';
-  settingsWriter = import ../../../../home/mutable-json-settings { inherit pkgs; };
+  settingsWriter = import ../../../home-manager/mutable-json-settings { inherit pkgs; };
   click = pkgs.python3.pkgs.click.overridePythonAttrs {
     version = "8.4.1";
     src = pkgs.fetchPypi {
@@ -161,8 +161,8 @@ let
       hash = "sha256-NJDx1eUj+0Vq61lmR0y8R+H6sV8ajUFIpBrWzw2vATA=";
     };
     patches = (old.patches or [ ]) ++ [
-      ../../../../config/update-patches/instawow/instawow-bounded-ranges.patch
-      ../../../../config/update-patches/instawow/instawow-warn-only.patch
+      ./patches/instawow-bounded-ranges.patch
+      ./patches/instawow-warn-only.patch
     ];
     nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.python3.pkgs.versioningit ];
     # GitHub archives omit Git metadata; versioningit supports an explicit fallback.

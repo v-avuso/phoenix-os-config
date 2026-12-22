@@ -17,7 +17,7 @@ fan profiles. Its safety boundary and firmware fallback take precedence over
 convenient settings experiments; preserve unrelated daemon state. Do not
 replace this mechanism with generic file copying.
 
-[Hue sync](../home/hue-lighting/README.md) declares an app-specific native
+[Hue sync](../desktop/hue-lighting/README.md) declares an app-specific native
 portal picker checkbox default in Nix. Capture still requires initial native
 source approval. Bridge credentials, profiles and remembered capture restore tokens
 remain private Huenicorn state, outside reconciliation.
@@ -46,7 +46,7 @@ upstream behavior and commands.
 
 SourceGit's `preference.json` is app-owned state; Home Manager activation
 only pins `UseSystemWindowFrame` so Hyprland gaps are not doubled by its
-shadow margin (see `modules/development/tools-git.nix`).
+shadow margin (see `modules/development/tools-git/default.nix`).
 
 These rules cover registered settings files, not every mutable file. Static
 Hyprland configuration remains store-backed. VSCodium has its own Home Manager
@@ -58,25 +58,25 @@ allowlist before any such change.
 On metal, Caelestia owns the 300-second idle timeout and the manual `blank`
 command used by Kando. Both show opaque overlays on all outputs and keep their
 display signals active. Manual blanking ignores wake input for the first second.
-See [display blanking](../home/idle/README.md) for wake and restore behavior.
+See [display blanking](../desktop/idle/README.md) for wake and restore behavior.
 
 Hypr-persist on metal keeps private executable session state under
 `~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Restore adopts
 existing windows or relaunches missing apps and rebuilds tiling layouts; splash
 closing is limited to Discord and Firefox windows return to their workspaces by
-[window identity](../home/integrations/firefox-window-identity/README.md). Caelestia's logout,
+[window identity](../desktop/firefox-window-identity/README.md). Caelestia's logout,
 reboot and power-off stop its daemon before clients close so native SIGTERM
 saves current state; other paths fall back to the last two-minute save.
 Exact Codex launch overrides preserve Native versus Sandboxed containment;
 other applications use upstream resolution. Reboot fidelity is a prototype
 acceptance check, not process/RAM continuation or a substitute for backups.
 
-Metal's [monitor workspaces](../home/workspaces/README.md) use five dedicated
+Metal's [monitor workspaces](../desktop/workspaces/README.md) use five dedicated
 slots per screen: left 1–5, middle 6–10, right 11–15. Caelestia shows the active
 monitor's numeric group, including empty slots. Kando's Global menu opens the
 all-monitor HyprExpo overview and navigates within the pointer monitor's group.
 
-Discord uses ordinary workspaces. `home/caelestia.nix` excludes its class from
+Discord uses ordinary workspaces. `desktop/caelestia/home.nix` excludes its class from
 upstream communication routing and disables its entry in the declarative
 `caelestia/cli.json`: Super+D must neither launch nor move Discord into the
 overlay. Other communication clients and special workspace controls retain
