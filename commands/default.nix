@@ -3,7 +3,6 @@
   user,
   nixosRebuild ? pkgs.nixos-rebuild-ng,
   includeDesktopCommands ? true,
-  hyprlandPackage ? pkgs.hyprland,
   defaultTarget ? null,
   targetProbe ? "${pkgs.util-linux}/bin/findmnt",
 }:
@@ -56,18 +55,6 @@ let
   };
 
   emojiColor = import ./emoji-color { inherit pkgs; };
-
-  phoenixLogout = pkgs.writeShellApplication {
-    name = "phoenix-logout";
-    runtimeInputs = [
-      hyprlandPackage
-      pkgs.hyprshutdown
-      pkgs.kdePackages.qttools
-    ];
-    text = ''
-      phoenix_hyprshutdown=${pkgs.lib.escapeShellArg "${pkgs.hyprshutdown}/bin/hyprshutdown"}
-    '' + builtins.readFile ./phoenix-logout;
-  };
 in
 pkgs.symlinkJoin {
   name = "phoenix-user-commands";
@@ -80,5 +67,5 @@ pkgs.symlinkJoin {
     (rebuildAction "phoenix-boot" "boot")
     (rebuildAction "phoenix-build" "build")
     (rebuildAction "phoenix-dry-build" "dry-build")
-  ] ++ pkgs.lib.optionals includeDesktopCommands [ insomnia phoenixLogout emojiColor ];
+  ] ++ pkgs.lib.optionals includeDesktopCommands [ insomnia emojiColor ];
 }

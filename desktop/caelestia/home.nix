@@ -59,12 +59,20 @@ let
         '';
       });
 
+  # Caelestia's own logout ends the session scope and with it the compositor, before
+  # applications can close: https://github.com/caelestia-dots/shell/issues/1754
   # Stop while the compositor still has clients: upstream SIGTERM saves their
   # final state before graceful shutdown starts closing applications.
   logout = pkgs.writeShellScript "phoenix-hyprland-logout" ''
     ${lib.concatMapStringsSep "\n" (unit: "${pkgs.systemd}/bin/systemctl --user stop ${unit} || exit $?") cfg.stopBeforeExit}
     exec ${pkgs.hyprshutdown}/bin/hyprshutdown --vt 1
   '';
+  # Hyprland runs it, so closing the terminal or panel that asked does not stop it.
+  logoutCommand = [
+    "${cfg.hyprland}/bin/hyprctl"
+    "dispatch"
+    "hl.dsp.exec_cmd('${logout}')"
+  ];
   # Reboot and power-off otherwise race the compositor: the final save then
   # cannot query Hyprland and keeps up to one save interval of stale state.
   # Never block the power action on a failed save.
@@ -120,11 +128,7 @@ let
       ];
     };
 
-    session.commands.logout = [
-      "${cfg.hyprland}/bin/hyprctl"
-      "dispatch"
-      "hl.dsp.exec_cmd('${logout}')"
-    ];
+    session.commands.logout = logoutCommand;
     session.commands.reboot = [ "${savedPowerAction "reboot"}" ];
     session.commands.shutdown = [ "${savedPowerAction "poweroff"}" ];
   };
@@ -226,11 +230,6 @@ let
         scale = ${toString monitor.scale},
       })
     '') cfg.monitors}
-    -- Phoenix-specific SDDM + NVIDIA adaptation for Caelestia issue #1754
-    -- (https://github.com/caelestia-dots/shell/issues/1754):
-    -- Session.Terminate() tears down start-hyprland with the session scope. Use
-    -- Hyprland's graceful shutdown utility and return to SDDM's actual greeter VT1.
-    -- Remove if Phoenix changes display manager or upstream logout behavior is fixed.
     hl.config({
       misc = {
         vrr = 2,
@@ -413,6 +412,7 @@ in
     };
 
     home.packages = with pkgs; [
+      (writeShellScriptBin "phoenix-logout" "exec ${lib.escapeShellArgs logoutCommand}")
       bat
       bluez
       btop

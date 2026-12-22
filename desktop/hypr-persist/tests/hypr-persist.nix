@@ -12,6 +12,7 @@ let
     builtins.filter (p: (p.pname or "") == "hypr-persist") host.home.packages
   );
   configPath = builtins.elemAt (pkgs.lib.splitString " --config " (builtins.head unit.Service.ExecStart)) 1;
+  logout = pkgs.lib.findFirst (p: (p.name or "") == "phoenix-logout") null host.home.packages;
   baseline = host.xdg.dataFile."caelestia/shell.json.nix-baseline".source;
 in
 assert unit.Unit.PartOf == [ "hyprland-session.target" ];
@@ -27,7 +28,7 @@ assert pkgs.lib.hasInfix "/bin/install -d -m 0700 " unit.Service.ExecStartPre;
 assert package.doCheck;
 pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     ${package}/bin/hypr-persist --help > /dev/null
-    python3 - ${configPath} ${baseline} <<'PY'
+    python3 - ${configPath} ${baseline} ${logout}/bin/phoenix-logout <<'PY'
   import json, pathlib, re, sys, tomllib
   settings = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
   assert settings['general'] == {
@@ -67,6 +68,8 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
   assert 'hyprshutdown --vt 1' in script
   assert '|| exit $?' in script
   assert script.count('hypr-persist') == 1
+  # The command saves the session exactly like the panel.
+  assert script_path in pathlib.Path(sys.argv[3]).read_text()
   # Reboot and power-off save while the compositor still answers queries.
   for name, action in (('reboot', 'reboot'), ('shutdown', 'poweroff')):
       command = baseline['session']['commands'][name]

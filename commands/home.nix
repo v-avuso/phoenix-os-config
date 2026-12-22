@@ -5,8 +5,6 @@ let
     inherit pkgs user;
     defaultTarget = nixosConfig.phoenix.target;
     nixosRebuild = nixosConfig.system.build.nixos-rebuild;
-    hyprlandPackage = if nixosConfig.programs.hyprland.enable then
-      nixosConfig.programs.hyprland.package else pkgs.hyprland;
   };
   brokerAvailable = nixosConfig.system.build ? phoenixAuthorizationLibrary
     && nixosConfig.system.build ? phoenixAuthorizationPolicy;

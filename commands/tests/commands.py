@@ -36,7 +36,7 @@ class Commands(unittest.TestCase):
             "HYPRLAND_INSTANCE_SIGNATURE": "",
             "TEST_ROOT_UUID": "e9d1b391-3f86-4254-9970-aa47df230474",
         }
-        for name in ("nixos-rebuild", "hyprctl", "qdbus", "hyprshutdown"):
+        for name in ("nixos-rebuild",):
             executable = self.bin / name
             executable.write_text(
                 f"#!{sys.executable}\n"
@@ -323,24 +323,6 @@ print('cwd/common-metadata/edit/profile-isolation passed')
                                 env=self.env | {"PATH": str(self.bin)}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("security review enabled", result.stderr)
-        self.assertFalse(self.record.exists())
-
-    def test_hyprland_logout_dispatches_graceful_shutdown(self):
-        result = self.run_command("phoenix-logout", env={"HYPRLAND_INSTANCE_SIGNATURE": "fixture"})
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.recorded()["command"], "hyprctl")
-        self.assertEqual(self.recorded()["args"],
-                         ["dispatch", f"hl.dsp.exec_cmd('{self.bin}/hyprshutdown --vt 1')"])
-
-    def test_plasma_logout_keeps_dbus_path(self):
-        result = self.run_command("phoenix-logout", env={"XDG_CURRENT_DESKTOP": "KDE"})
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.recorded()["command"], "qdbus")
-        self.assertEqual(self.recorded()["args"], ["org.kde.Shutdown", "/Shutdown", "logout"])
-
-    def test_unsupported_logout_does_not_execute(self):
-        result = self.run_command("phoenix-logout")
-        self.assertEqual(result.returncode, 1)
         self.assertFalse(self.record.exists())
 
 

@@ -243,7 +243,6 @@ def handler_for(controller):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--huenicorn", required=True)
-    parser.add_argument("--open-browser", action="store_true")
     parser.add_argument("--systemd-run", default="systemd-run")
     args = parser.parse_args()
     os.umask(0o077)
@@ -255,8 +254,6 @@ def main():
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
     print("Hue controls: http://127.0.0.1:8217 (sync starts off)", flush=True)
-    if args.open_browser:
-        subprocess.Popen(["xdg-open", "http://127.0.0.1:8217/"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

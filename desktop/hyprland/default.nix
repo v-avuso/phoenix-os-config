@@ -72,21 +72,5 @@ in
       noto-fonts-cjk-sans
       noto-fonts-color-emoji
     ];
-
-    # hyprshutdown --vt 1 needs a privileged VT return for NVIDIA + SDDM; keep
-    # authorization to this user's chvt 1 command only. Remove if display-manager
-    # or upstream logout behavior makes the VT handoff unnecessary.
-    security.sudo-rs.extraRules = [
-      {
-        users = [ user.name ];
-        runAs = "root";
-        commands = [
-          {
-            command = "${pkgs.util-linux}/bin/chvt 1";
-            options = [ "NOPASSWD" ];
-          }
-        ];
-      }
-    ];
   };
 }
