@@ -13,3 +13,6 @@
   Check the command's exit status and output: a discarded rejection looks like
   an app failure. For app checks prefer `systemd-run --user --collect` and read
   its journal; tell the operator before launching anything visible.
+- Before Home Manager takes over a path, check for an existing symlink there and
+  move it aside first. The backup command only covers regular files, so a foreign
+  link fails activation and rolls the whole deployment back.
