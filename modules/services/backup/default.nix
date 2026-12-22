@@ -83,8 +83,7 @@ let
       ProtectControlGroups = true;
       PrivateDevices = true;
       PrivateNetwork = true;
-      # One explicitly nominated worktree is on the host's /tmp.
-      PrivateTmp = false;
+      PrivateTmp = true;
       ReadWritePaths = [ notices ];
       SupplementaryGroups = lib.optional cfg.phone.enable phoneGroup;
     };

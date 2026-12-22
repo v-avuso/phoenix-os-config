@@ -17,7 +17,7 @@ these groups:
 | Group | Sources | Main exclusions and limits |
 | --- | --- | --- |
 | `personal` | `~/Documents`, `~/sync/knowledge`, `~/sync/scans`, `~/sync/personal`, and `~/backups/old-personal-backups` when present | Sync bookkeeping, temporary files, Obsidian caches and the old location of the migrated backup directory |
-| `code` | `~/repos/code` plus the two nominated Phoenix linked worktrees under `~/.codex/worktrees` and `/tmp` when present | Project ignore rules with reviewed inclusion exceptions, plus explicit package cache, generated output and test report exclusions |
+| `code` | `~/repos/code` | Project ignore rules with reviewed inclusion exceptions, plus explicit package cache, generated output and test report exclusions |
 | `firefox-session` | Hardened Firefox profile's `~/.mozilla/firefox/hardened/sessionstore-backups` and `sessionstore.jsonlz4` when present | Saved open windows and tabs. Bookmarks, the live browser databases and the rest of the profile are outside this group. |
 
 Casual downloads, desktop files, large photo and media collections, game and

@@ -36,7 +36,7 @@ in
   config = {
     nix.gc = {
       automatic = true;
-      dates = "Sun *-*-* 21:00:00 Europe/Berlin";
+      dates = "Sun *-*-* 22:30:00 Europe/Berlin";
       persistent = true;
     };
 

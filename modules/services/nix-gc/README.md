@@ -16,7 +16,7 @@
 - the booted system, the current profile, and the last 3 known-booted systems.
 
 Everything else is deleted before the upstream `nix-gc` service collects
-unreachable store paths, every Sunday at 21:00 Europe/Berlin. `phoenix-gc` starts
+unreachable store paths, every Sunday at 22:30 Europe/Berlin, after the nightly update. `phoenix-gc` starts
 the same service. Preview without deleting: `python3 generations.py prune --dry-run`.
 
 **Known-booted** means the desktop session of a boot lasted ten minutes.

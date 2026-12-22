@@ -26,10 +26,6 @@ in
       };
       code = {
         sources = [ "${home}/repos/code" ];
-        optionalSources = [
-          "${home}/.codex/worktrees/agent-baseline-release/phoenix-os-config"
-          "/tmp/phoenix-kando-26.11"
-        ];
         verificationDirectory = "${home}/repos/code/phoenix-os-config/config";
         overrides.gitIgnore = true;
         overrides.inclusionRules = [
