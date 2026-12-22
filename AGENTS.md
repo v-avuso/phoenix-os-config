@@ -33,9 +33,9 @@
 
 ## Working rules
 
-- This file and the nested `AGENTS.md` files are the only home for working rules.
-  Commit improvements here, not to agent memory or outside project settings.
-  "The user" and "the operator" are the same person.
+- This file and the nested `AGENTS.md` files are the only home for Phoenix's own
+  working rules. Commit improvements here, not to agent memory or outside project
+  settings. "The user" and "the operator" are the same person.
 - Run commands yourself, including privileged ones through the supported approval
   flow; the user only answers the popup. Never ask them to copy-paste commands or
   output. If blocked, fix the cause durably. Only steps that the security guidance
@@ -56,21 +56,10 @@
   explicitly requests GitHub publication. Do not create GitHub PRs or push task
   branches without explicit remote-publication authorization.
 
-## Orchestration
-
-- For agents that spawn subagents or threads: one task per thread/subagent;
-  never bundle unrelated work in one task. Each task uses its own
-  worktree/branch and merges to `main` (fast-forward preferred), sequentially or in parallel; postpone the
-  merge while `main` holds another task's unfinished changes. When tasks pile
-  up, offer parallel worktrees or a sequential queue. Close a thread once its
-  work is merged and documented. Gate deployment on the merge by chaining
-  `git merge --ff-only BRANCH && phoenix-authorize ...` without piping the merge,
-  since other threads also land on `main` and a failed fast-forward otherwise
-  deploys `main` without the task. `set -e` alone did not stop a Claude Code
-  shell call after a failed merge (2026-12-19).
-- Relay the user's words losslessly compressed, only the relevant parts, plus
-  your own conclusions; never forward raw voice transcripts. Keep
-  context lean; refine `AGENTS.md` when the gain is significant.
+- Gate deployment on the merge by chaining
+  `git merge --ff-only BRANCH && phoenix-authorize ...` without piping the merge:
+  other tasks also land on `main`, and a failed fast-forward otherwise deploys
+  `main` without the task.
 
 ## Configuration review and sources
 
