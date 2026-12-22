@@ -56,11 +56,11 @@ A module that is useful on its own can also have its own repository. It is a
   It derives a mirror from Phoenix's history, so no second commit exists.
 - **Full history.** Commits keep their message, author and date, also from before the
   module moved. Each one names its signed original here (`Phoenix-commit`), because a
-  signature cannot survive the export. A commit that mostly changed other things starts
-  with `phoenix:`.
+  signature cannot survive the export. A commit that also changed other parts of Phoenix
+  says so.
 - **Stable hashes.** The same history always gives the same commits, so a mirror
   only moves forward. If something was committed there directly, or a private e-mail
-  address would become public, the push stops.
+  address appears anywhere in the history, the push stops.
 - **To prepare one,** add it to [`config/published-modules`](../config/published-modules)
   and look at the result with `commands/phoenix-push --export NAME DIRECTORY`.
   Without a `url` nothing is published. Its README must make sense without Phoenix,

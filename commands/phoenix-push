@@ -3,9 +3,10 @@
 #
 # Phoenix is the only place where modules are edited. A module repository is a
 # generated view of it: git filter-repo keeps the commits that touched the
-# module, with author, dates and full message, adds the original commit, and follows the earlier paths
-# listed in config/published-modules. The same history always yields the same
-# commit hashes, so every push is a fast-forward and nothing is committed twice.
+# module, with author, dates and full message, adds the original commit, and
+# follows the earlier paths listed in config/published-modules. The same history
+# always yields the same commit hashes, so every push is a fast-forward and
+# nothing is committed twice.
 set -euo pipefail
 
 usage() {
@@ -15,11 +16,11 @@ Usage: commands/phoenix-push [--dry-run]
 
 Pushes main to origin, then each module of config/published-modules that has a
 url to its own repository. --dry-run shows what would be pushed.
-Commits that mostly changed other parts of Phoenix start with "phoenix:".
 --export writes one module's repository to a new local directory for inspection.
 
 Everything is checked before anything is pushed: an export must equal the
-module's folder on main, and a repository with commits from elsewhere is refused.
+module's folder on main, no private e-mail address may appear anywhere in its
+history, and a repository with commits from elsewhere is refused.
 EOF
 }
 fail() { printf 'phoenix-push: %s\n' "$*" >&2; exit 1; }
@@ -35,9 +36,9 @@ case "$#:${1:-}" in
 esac
 
 here=$(dirname "$(realpath "$0")")
-root=$(git rev-parse --show-toplevel)
+root=$(git -C "$here" rev-parse --show-toplevel)
 if ! command -v git-filter-repo >/dev/null; then
-  exec nix shell --inputs-from "$root" nixpkgs#git-filter-repo --command "$0" "$@"
+  exec nix shell --inputs-from "$root" nixpkgs#git-filter-repo --command "$here/phoenix-push" "$@"
 fi
 cd "$root"
 # An export may show a branch; a push always publishes main, never local edits.
@@ -64,8 +65,10 @@ $(setting --get-all "module.$1.former" || true)" \
     --replace-refs delete-no-add --commit-callback "$here/publish-paths.py" >/dev/null
   [ "$(git -C "$2" rev-parse 'main^{tree}')" = "$(git rev-parse "$source:$path")" ] ||
     fail "the export of $1 differs from $path; a former path still exists or collides"
-  addresses=$(git -C "$2" log main --format='%ae%n%ce' | sort -u |
-    grep -vE '(@users\.noreply\.github\.com|^noreply@.*|@localhost)$' || true)
+  # Authors, messages and every version of every file.
+  addresses=$(git -C "$2" log main -p -m --text --format='%ae%n%ce%n%B' |
+    grep -aoE '[[:alnum:]_.+-]+@[[:alnum:]-]+(\.[[:alnum:]-]+)*\.[[:alpha:]]{2,}' | sort -u |
+    grep -vE '(@users\.noreply\.github\.com|^noreply@.*|^git@.*|[@.]example(\.[a-z]+)?|\.invalid)$' || true)
   [ -z "$addresses" ] || fail "the history of $1 would publish these e-mail addresses: $addresses"
 }
 
@@ -77,6 +80,9 @@ if [ -n "$export_name" ]; then
   exit 0
 fi
 
+# --get-regexp reports a syntax error as "nothing found"; --list does not.
+setting --list >/dev/null || fail 'cannot read config/published-modules'
+published=$(setting --get-regexp '^module\..*\.url$' || true)
 names=() urls=()
 while read -r key url; do
   [ -n "$key" ] || continue
@@ -88,14 +94,15 @@ while read -r key url; do
     fail "$url does not continue the export of $name: it has commits from elsewhere, or the former paths changed"
   fi
   names+=("$name") urls+=("$url")
-done < <(setting --get-regexp '^module\..*\.url$' || true)
+done <<<"$published"
 
 if [ -n "$dry_run" ]; then
   printf 'would push main -> origin\n'
   for i in "${!names[@]}"; do printf 'would push %s -> %s\n' "${names[$i]}" "${urls[$i]}"; done
   exit 0
 fi
-git push origin main
+# Exactly what was checked, even if main has moved on in the meantime.
+git push origin "$source:refs/heads/main"
 for i in "${!names[@]}"; do
   git -C "$work/${names[$i]}" push "${urls[$i]}" main
 done

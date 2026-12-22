@@ -1,11 +1,12 @@
 """phoenix-push against disposable local repositories; no network or real remote."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'phoenix-push'
+COMMANDS = Path(__file__).resolve().parents[1]
 
 
 class Push(unittest.TestCase):
@@ -23,6 +24,9 @@ class Push(unittest.TestCase):
         self.repo = self.root / 'phoenix'
         self.git('init', '-q', '-b', 'main', str(self.repo), cwd=self.root)
         self.git('remote', 'add', 'origin', str(self.root / 'origin'))
+        (self.repo / 'commands').mkdir()
+        for name in ('phoenix-push', 'publish-paths.py'):
+            shutil.copy2(COMMANDS / name, self.repo / 'commands')
         self.publish()
         self.commit('modules/tool/a', '1')
 
@@ -40,8 +44,8 @@ class Push(unittest.TestCase):
     def publish(self, former=''):
         self.commit('config/published-modules', f'[phoenix]\nrepository = o/phoenix\n[module "tool"]\npath = {self.path}\nurl = {self.root / "tool"}\n{former}')
 
-    def push(self, *args):
-        return subprocess.run([str(SCRIPT), *args], cwd=self.repo, env=self.env,
+    def push(self, *args, cwd=None):
+        return subprocess.run([str(self.repo / 'commands/phoenix-push'), *args], cwd=cwd or self.repo, env=self.env,
                               text=True, capture_output=True)
 
     def log(self, name):
@@ -68,7 +72,7 @@ class Push(unittest.TestCase):
         original = self.git('rev-parse', 'main')
         self.assertEqual(self.push().returncode, 0)
         tool = self.root / 'tool'
-        self.assertEqual(self.git('log', '-1', '--format=%B', 'main', cwd=tool), f'''phoenix: fix(x): both
+        self.assertEqual(self.git('log', '-1', '--format=%B', 'main', cwd=tool), f'''fix(x): both
 
 Why.
 
@@ -80,12 +84,67 @@ Phoenix-commit: o/phoenix@{original}''')
         self.assertRegex(first, r'^change modules/tool/a\n\nPhoenix-commit: o/phoenix@[0-9a-f]{40}$')
 
     def test_private_addresses_are_never_published(self):
-        self.env['GIT_AUTHOR_EMAIL'] = 'person@example.com'
+        self.env['GIT_AUTHOR_EMAIL'] = 'person@home.org'
         self.commit('modules/tool/a', '2')
         result = self.push()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('person@example.com', result.stderr)
+        self.assertIn('person@home.org', result.stderr)
         self.assertEqual(self.heads('origin') + self.heads('tool'), '')
+
+    def test_private_addresses_in_messages_and_files_stop_the_push(self):
+        for content, message in (('mail person@home.org', 'text'), ('2', 'text\n\nAsk person@home.org.')):
+            (self.repo / 'modules/tool/a').write_text(content)
+            self.git('commit', '-qam', message)
+            self.commit('modules/tool/a', 'removed again')
+            result = self.push()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('person@home.org', result.stderr)
+            self.git('reset', '-q', '--hard', 'main~2')
+        self.assertEqual(self.push().returncode, 0)
+
+    def test_works_from_another_repository(self):
+        self.assertEqual(self.push(cwd=self.root / 'origin').returncode, 0)
+        self.assertEqual(self.log('tool'), ['change modules/tool/a'])
+
+    def test_a_broken_list_stops_everything(self):
+        self.commit('config/published-modules', '[module "tool"\n')
+        result = self.push()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('cannot read config/published-modules', result.stderr)
+        self.assertEqual(self.heads('origin'), '')
+
+    def test_only_checked_commits_are_pushed(self):
+        checked = self.git('rev-parse', 'main')
+        fake = self.root / 'bin'
+        fake.mkdir()
+        (fake / 'git').write_text(f'''#!/bin/sh
+[ "$1" != ls-remote ] || {shutil.which('git')} -C {self.repo} commit -q --allow-empty -m late
+exec {shutil.which('git')} "$@"
+''')
+        (fake / 'git').chmod(0o755)
+        self.env['PATH'] = f"{fake}:{self.env['PATH']}"
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git('rev-parse', 'main', cwd=self.root / 'origin'), checked)
+        self.assertNotEqual(self.git('rev-parse', 'main'), checked)
+
+    def test_a_reused_former_path_is_something_else(self):
+        self.commit('notes/a', 'first')
+        self.git('mv', 'notes/a', 'modules/tool/b')
+        self.git('commit', '-qm', 'move into the module')
+        self.publish('former = notes/a==>b\n')
+        self.assertEqual(self.push().returncode, 0)
+        published = self.git('rev-parse', 'main', cwd=self.root / 'tool')
+        # The module renames its file, and an unrelated one appears at the former path.
+        self.git('mv', 'modules/tool/b', 'modules/tool/c')
+        self.git('commit', '-qm', 'rename inside the module')
+        self.commit('notes/a', 'private')
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tool = self.root / 'tool'
+        self.git('merge-base', '--is-ancestor', published, 'main', cwd=tool)
+        self.assertEqual(self.log('tool')[0], 'rename inside the module')
+        self.assertNotIn('private', self.git('log', '-p', 'main', cwd=tool))
 
     def test_dry_run_changes_nothing(self):
         result = self.push('--dry-run')
