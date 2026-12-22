@@ -15,6 +15,7 @@ or more outputs) using the same fade. The middle output keeps keyboard focus and
 the cursor. Only a click on a covered output wakes it, after the same grace
 period. Its covers use the `phoenix-blank-focus` namespace, which shares the
 layer rule but not the compositor cursor hiding. The CLI adds the `ipc call` prefix.
+Idle and a manual `blank` take over from focus mode and cover the middle output too.
 
 Automatic idle uses the same overlays and wakes the same way, without the grace
 period. Only real input wakes: `wakeOn` in `BlankScreen.qml` switches key, move

@@ -188,6 +188,23 @@ assert.equal(root.coveredScreens().length, 3, 'a normal blank covers every outpu
 root.restore(); root.focusMode = true;
 Quickshell.screens = [{{ x: 0 }}, {{ x: 2400 }}];
 assert.equal(root.coveredScreens().length, 2, 'focus mode with fewer than three outputs covers all');
+
+Quickshell.screens = [{{ x: 0 }}, {{ x: 2400 }}, {{ x: 4800 }}];
+root.active = false;
+root.activate(true, true);
+grace.running = false;
+root.activate(true, true);
+assert.equal(grace.running, false, 'repeated focus activation changes nothing');
+root.activate(false, false);
+assert.equal(root.focusMode, false, 'idle takes over from focus mode');
+assert.equal(root.manual, false, 'and becomes an automatic blank');
+assert.equal(root.coveredScreens().length, 3, 'so the middle output blanks too');
+root.activate(true, true);
+assert.equal(root.focusMode, false, 'focus mode does not uncover a full blank');
+root.restore();
+root.activate(true, true);
+root.activate(true, false);
+assert.equal(root.focusMode, false, 'a manual blank takes over from focus mode');
 """
 subprocess.run(["node", "-e", node_test], check=True)
 print("idle overlay, grace and restore fixtures passed")

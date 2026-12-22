@@ -45,7 +45,9 @@ Scope {
     }
 
     function activate(manual: bool, focus: bool): void {
-        if (root.active || root.sessionLock.locked)
+        // A full blank takes over from focus mode, or idle would never cover the
+        // middle output. Any other repeated activation changes nothing.
+        if (root.sessionLock.locked || (root.active && (focus || !root.focusMode)))
             return;
 
         root.focusMode = focus;
