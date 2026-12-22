@@ -278,8 +278,8 @@ containment, decision and execution responsibilities.
 - [Policy handovers](policy-transitions.md): explicit administrator authorization
   and independently reviewed continuity across security-policy fingerprints.
 
-Source transport uses [transport.json](transport.json): at most 4MiB UTF-8 file
+Source transport uses [transport.json](transport.json): at most 8MiB UTF-8 file
 content and 32MiB serialized JSON, including escaping and metadata. Deployment
 clients, controller and routine updater share these bounds. Capacity failures
 use `source-transport` with `source-capacity-exceeded` or `wire-capacity-exceeded`;
-the separate 1MiB AI input budget retains `review-context-oversized`.
+the separate 256KiB AI input budget retains `review-context-oversized`.

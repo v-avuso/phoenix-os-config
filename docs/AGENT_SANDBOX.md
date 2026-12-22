@@ -205,8 +205,8 @@ action, target, policy and current deployment baseline. Read the rejection befor
 approving. PAM determines available authentication methods, including configured
 fingerprint support. This does not automatically prove a rejection was false.
 
-Source transport has a 4 MiB file-content guard and 32 MiB wire guard; that is build
-input, not AI input. Serialized AI instructions/context have a 1 MiB resource
+Source transport has an 8 MiB file-content guard and 32 MiB wire guard; that is build
+input, not AI input. Serialized AI instructions/context have a 256 KiB resource
 limit, bounded output and deadlines. A roughly 24,000-token diff estimate produces
 a warning rather than rejection; it is not an exact token count or bill. Safe
 failure categories distinguish model denial, startup/authentication, timeout,

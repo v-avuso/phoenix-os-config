@@ -637,7 +637,7 @@ class ReviewTests(unittest.TestCase):
             (baseline / "complete.nix").write_text("x" * (review.SOURCE_LIMIT + 1))
             with self.assertRaisesRegex(ValueError, "source transport capacity"):
                 review.baseline_files(baseline)
-        self.assertEqual(review.SOURCE_LIMIT, 4 * 1024 * 1024)
+        self.assertEqual(review.SOURCE_LIMIT, 8 * 1024 * 1024)
         self.assertEqual(review.REVIEW_INPUT_LIMIT, 256 * 1024)
         self.assertEqual(review.OUTPUT_LIMIT, 2 * 1024 * 1024)
 

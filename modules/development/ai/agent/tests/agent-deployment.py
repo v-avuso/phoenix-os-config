@@ -327,7 +327,7 @@ class DeploymentTests(unittest.TestCase):
         request = self.request()
         request['files']['flake.nix'] = 'x' * (512 * 1024 + 1)
         deploy.request_valid(request, 'metal')
-        self.assertEqual(deploy.SOURCE_LIMIT, 4 * 1024 * 1024)
+        self.assertEqual(deploy.SOURCE_LIMIT, 8 * 1024 * 1024)
         self.assertEqual(deploy.LIMIT, 32 * 1024 * 1024)
 
     def test_mutable_source_and_fake_closure_rejected(self):

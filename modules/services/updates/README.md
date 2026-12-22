@@ -91,7 +91,7 @@ failure so scheduled failure notifications also flag stalled updates. A changed
 reason starts a new interval; a non-deferred result clears the interval.
 
 Source and serialized JSON capacities are shared with deployment through
-[transport.json](../../development/ai/agent/transport.json): 4MiB content and 32MiB
+[transport.json](../../development/ai/agent/transport.json): 8MiB content and 32MiB
 wire data. This allows JSON escaping without changing the separate AI input budget.
 Capacity failures report `stage=source-transport` and
 `code=source-capacity-exceeded` or `wire-capacity-exceeded`.
