@@ -187,8 +187,8 @@ agent what in this repository could help you.
 
 **Set it up on your computer** (with NixOS installed):
 
-1. Clone the repository and enter your name and paths in
-   [`config/user.nix`](config/user.nix).
+1. Clone the repository, enter its folder (`cd phoenix-os-config`), and put your name,
+   paths and Git identity into [`config/user.nix`](config/user.nix).
 2. Describe your computer. This detects disks, drivers and monitors and writes them to
    `hosts/my-pc/`:
 
@@ -196,7 +196,8 @@ agent what in this repository could help you.
    nix-shell -p git jq --run 'commands/phoenix-new-host my-pc'
    ```
 
-3. Read the new files, add your graphics driver, and try the build:
+3. Read the new files and try the build. NVIDIA graphics need manual setup:
+   [`hosts/phoenix/graphics.nix`](hosts/phoenix/graphics.nix) is a working example.
 
    ```sh
    nixos-rebuild build --flake .#my-pc
@@ -205,8 +206,9 @@ agent what in this repository could help you.
 4. Happy with it? `sudo nixos-rebuild boot --flake .#my-pc`, then restart. Your old
    system stays in the boot menu.
 
-The `phoenix-*` deploy commands, the gatekeeper and the nightly updates recognize only
-the original computer so far. Use `nixos-rebuild` as above.
+**Agents cannot deploy there yet.** The `phoenix-*` deploy commands, the gatekeeper and
+the nightly updates recognize only the original computer so far. Agents can still change
+and test the configuration; you put it live with `nixos-rebuild` as above.
 
 A fresh disk is covered in the [recovery runbook](docs/RECOVERY_RUNBOOK.md#new-disk-or-new-computer).
 

@@ -41,7 +41,23 @@ Merge and deploy each step in one sitting; the nightly update runs at 21:00.
    by a person. Afterwards remove the `metal-4tb` output, and let other computers use the
    `phoenix-*` commands.
 
-Going back is always possible from the boot menu.
+## Going back
+
+The boot menu alone is not enough: `main` still contains the new version, and the next
+update at 21:00 can prepare it again for the following start.
+
+1. Before each merge, note `git rev-parse main` as BEFORE. After it, note the new one as
+   AFTER.
+2. If something is wrong, start the previous generation from the boot menu.
+3. Pause the updates: `sudo systemctl stop phoenix-updates.timer`. This lasts until the
+   next start, so repeat it after a reboot until step 4 is done.
+4. Take the step out of `main` and deploy the result in the normal way:
+
+   ```sh
+   git revert --no-commit BEFORE..AFTER && git commit
+   ```
+
+5. Start the timer again: `sudo systemctl start phoenix-updates.timer`.
 
 ## Kept working
 

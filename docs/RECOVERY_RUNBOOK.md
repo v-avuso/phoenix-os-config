@@ -20,31 +20,40 @@ Phoenix restores the system. Documents, passwords, keys and app data come from y
 
 1. Start the NixOS installer. Partition the disks and mount them below `/mnt`.
    This is the step that can destroy data: check the disk twice.
-2. Clone this repository onto the new disk, not into the installer's memory, and check the
-   name and paths in `config/user.nix`:
+2. Clone this repository onto the new disk, not into the installer's memory, and enter its
+   folder. All further commands run in this shell. Check the name, paths and Git identity in
+   `config/user.nix`.
 
    ```sh
-   nix-shell -p git --run 'sudo git clone URL /mnt/home/USER/repos/code/phoenix-os-config'
+   nix-shell -p git jq
+   sudo git clone URL /mnt/home/USER/repos/code/phoenix-os-config
    sudo chown -R 1000:100 /mnt/home/USER
+   cd /mnt/home/USER/repos/code/phoenix-os-config
    ```
 
 3. Describe the computer:
 
    ```sh
-   nix-shell -p git jq --run 'commands/phoenix-new-host NAME --root /mnt'
+   commands/phoenix-new-host NAME --root /mnt
    ```
 
 4. Read `hosts/NAME/`. Remove file systems that were mounted by accident, such as USB
-   sticks. Add what the computer needs: graphics driver, device fixes, encryption.
+   sticks. Add what the computer needs: device fixes, encryption, and for NVIDIA the
+   graphics driver, which is never set up automatically.
    [`hosts/phoenix/`](../hosts/phoenix/default.nix) is a complete example.
-5. Commit the folder, then install:
+5. Commit the folder, then install. The installer does not know your Git name yet:
 
    ```sh
+   git config user.name "NAME"
+   git config user.email "ADDRESS"
+   git add hosts/NAME config/user.nix
+   git commit -m "feat(hosts): add NAME"
    sudo nixos-install --root /mnt --flake .#NAME
    ```
 
 6. Set your password, or you cannot log in: `sudo nixos-enter --root /mnt -c 'passwd USER'`.
-7. Reboot.
+7. Reboot. Later changes go live with `sudo nixos-rebuild switch --flake .#NAME`; agents
+   and the `phoenix-*` commands cannot deploy on a new computer yet.
 
 Only the disk or a monitor changed? Run the command with another name, compare the new
 folder with the existing one, and take over what differs.
