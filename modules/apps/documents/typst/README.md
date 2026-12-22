@@ -103,40 +103,10 @@ introducing background polling.
 
 ## Validation
 
-For shared deployment checks: `python3 tests/deployment.py` from this directory.
-The module runner also invokes Phoenix Letter's component-owned checks. From the
-repository root, use locked dependencies without activation:
+`tests/run modules/apps/documents` checks the vault helper, Phoenix Letter, and the
+installed layout: links, package resolution, and strict compilation from the store. To
+include the real Omd2Typst export, give `tests/run.py` the path of its `main.js`.
 
-```sh
-letter_nixpkgs="$(nix eval --raw --no-write-lock-file .#nixosConfigurations.phoenix.pkgs.path)"
-nix-shell -I "nixpkgs=$letter_nixpkgs" \
-  -p typst nodejs poppler-utils verapdf 'python3.withPackages (p: [ p.pypdf ])' \
-  --run 'python3 modules/apps/documents/typst/tests/run.py /path/to/omd-to-typst/main.js'
-```
-
-The runner owns disposable directories. Lower-level adapter reload tests must
-never target a real vault/source file. Component docs describe standalone, window,
-pagination, PDF/UA-1, privacy and visual acceptance checks. These tests do not
-establish live Electron indexing on a different installation.
-
-`tests/source-layout.nix` additionally builds against a Git-flake module source and
-an isolated templates snapshot. It verifies relative link targets, old/new package
-resolution, registration from the store and strict compilation through the stored
-adapter. Stage intended new files before Git-flake checks; never use a checkout-wide
-`path:.` source. For example, from the repository root:
-
-```sh
-nix build --no-link --impure --expr '
-  let f = builtins.getFlake ("git+file://" + toString ./.);
-      c = f.nixosConfigurations.phoenix;
-      hm = builtins.head (builtins.attrValues c.config.home-manager.users);
-      root = f.outPath + "/modules/apps/documents/typst";
-  in import (root + "/tests/source-layout.nix") {
-    pkgs = c.pkgs; typstRoot = root;
-    letterPro = hm.xdg.dataFile."typst/packages/preview/letter-pro/3.0.0".source;
-  }'
-```
-
-Use the corresponding configured host/user if those differ. Evaluation/builds are
-not activation. Preserve upstream notices when changing archive/package sources;
-see component docs for attribution, licenses and dependency-update validation.
+- Tests use disposable directories. Never point the adapter reload tests at a real vault.
+- They do not show that Obsidian indexes the link on another computer.
+- Preserve upstream notices when changing package sources.

@@ -2,7 +2,6 @@
 
 This module enables Steam, installs Lutris, and packages game-specific compatibility support.
 It also installs the [Epic Games Launcher](epic-games-launcher/README.md).
-It is imported by [`modules/apps`](../README.md).
 
 Lutris uses `pkgs.lutris-free`; its library and runner settings remain user-managed.
 Steam already enables 32-bit graphics support through its NixOS module, so this

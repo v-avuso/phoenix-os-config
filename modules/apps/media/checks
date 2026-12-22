@@ -1,3 +1,5 @@
-nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p 'test_[dmp][eho]*.py'
+nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p test_download.py
 nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p test_codecs.py
-nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p test_pipeline.py
+nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p test_pipeline.py -k Audio
+nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p test_pipeline.py -k Video
+nix shell --impure --file tests/runtime.nix --command python3 -B -m unittest discover -s tests -p 'test_[mp][eh]*.py'
