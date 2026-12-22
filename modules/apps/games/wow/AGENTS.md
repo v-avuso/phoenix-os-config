@@ -58,6 +58,8 @@
 - `wow.nix` owns `phoenix.wow.retailAddonDirectory` and Home Manager deployment.
   `deploy-toolkit.py` manages only the reserved store symlink, skips missing AddOns
   directories and preserves collisions. Never write to the real game as a test.
+  The game loads the immutable package, so an edit needs a deployment before `/reload`;
+  a newly added physical add-on can need a restart of the game.
   Disable and activate the toolkit before removing the whole module or changing paths.
 - Deploy WoW changes by default, also while WoW runs, if they only take effect at the
   next `/reload` or game restart. A deployment activates everything pending on `main`:

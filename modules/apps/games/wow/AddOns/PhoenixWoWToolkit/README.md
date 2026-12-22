@@ -1,13 +1,25 @@
 # Phoenix WoW Toolkit
 
-The extraction repository name is `phoenix-wow-toolkit`. The installed add-on folder
-and TOC retain `PhoenixWoWToolkit`; source feature directories use lowercase kebab-case.
+Small improvements for World of Warcraft that you switch on one by one. No setup, one
+settings page, and each feature works without the others.
+
+- **Items:** the bank finds the right tab by itself; tooltips compare compactly and show
+  a 3D preview.
+- **Combat:** aura bars and damage-over-time borders for the spells you choose.
+- **Interface:** turn the camera across unit frames, smoother fades, a quieter objective
+  tracker.
+- **Repairs for other add-ons:** ElvUI, ToxiUI, OPie and WoW-Pro, used only if installed.
+
+**Status:** experimental and in active development. Many features still wait for a full
+test in the game; the [list](#features) says which. Developed inside
+[Phoenix](https://github.com/v-avuso/phoenix-os-config); report issues and suggest
+changes there.
 
 ## Intentions
 
 Small independently configurable features share initialization, account-wide
 preferences and one native Settings page. Keep implementation, research, tests and
-manual acceptance with their feature so this directory can become its own repository.
+manual acceptance with their feature.
 Preserve other add-ons, user profiles, bindings and secure input authority.
 
 Optional integrations should keep working through dependency updates whenever the
@@ -18,7 +30,8 @@ with the compatibility or safety constraint that requires it.
 
 ## Install and use
 
-Copy or symlink this directory as `Interface/AddOns/PhoenixWoWToolkit`. `/pwt` opens
+Download this repository into `World of Warcraft/_retail_/Interface/AddOns/` and name the
+folder exactly `PhoenixWoWToolkit`. Restart the game. `/pwt` opens
 **Options → AddOns → Phoenix WoW Toolkit**. **Tooltip** contains appearance, preview
 and comparison options; **Combat** contains configurable combat indicators and
 class/spec presets; **Add-on overrides** has one sub-tab per changed add-on (Blizzard
@@ -32,12 +45,6 @@ for the native AuraSlot API; its Retail Druid presets and live behavior are not
 verified there. OPie is pinned to version 8.10.2 and the checked client interfaces.
 Empty pages say that no options are available.
 Forever behavior still requires in-game acceptance.
-
-The PhoenixOS deployment adapter lives outside this directory. It installs an
-immutable Nix-store package, not a live checkout link. Editing this source therefore
-requires a new deployment before `/reload` can load it. Reload generally reloads an
-already-discovered add-on's Lua/TOC, but discovering a newly installed physical add-on
-may require a client restart. A restart cannot expose an undeployed package.
 
 ## Features
 
