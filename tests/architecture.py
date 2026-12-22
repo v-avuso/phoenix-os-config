@@ -27,6 +27,7 @@ ALLOWED = {
 # Options of another module that a module may use: (module, option) -> why.
 SHARED_OPTIONS = {
     ('*', 'mutableSettings'): 'a service made for all modules',
+    ('*', 'desktopNotice'): 'a service made for all modules',
     ('desktop/firefox-window-identity', 'firefox'): 'exists to connect Firefox with session restore',
     ('desktop/firefox-window-identity', 'hyprPersist'): 'see above',
     ('modules/apps/default-apps', 'firefox'): 'the default browser',

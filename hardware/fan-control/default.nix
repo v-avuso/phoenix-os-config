@@ -301,6 +301,11 @@ in
       };
     };
 
+    phoenix.desktopNotice.failures = {
+      phoenix-nct6687-watchdog = "Fan control: the watchdog failed";
+      coolercontrold = "Fan control: CoolerControl failed";
+    };
+
     environment.systemPackages = [ pkgs.lm_sensors ];
 
     boot.extraModulePackages = [

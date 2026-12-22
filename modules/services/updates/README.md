@@ -122,5 +122,4 @@ protected staging, so this module adds only those on top of systemd, Nix and Git
   `nix flake metadata` may leave it only in Nix's Git cache.
 - Error messages name the failed check and a category, never raw output or credentials.
 - Checks use temporary Git repositories and never update or activate anything:
-  `tests/run modules/services/updates`. `tests/notification-runtime.nix` is a VM factory
-  for the notifier.
+  `tests/run modules/services/updates`.

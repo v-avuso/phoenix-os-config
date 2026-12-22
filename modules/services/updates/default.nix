@@ -61,11 +61,6 @@ let
   });
 
   runner = pkgs.writeText "phoenix-update-runner.py" (builtins.readFile ./runner.py);
-  notifyFailure = pkgs.writeShellScript "phoenix-updates-notify-failure" ''
-    exec ${pkgs.libnotify}/bin/notify-send --app-name=Phoenix \
-      --urgency=normal "Phoenix update needs attention" \
-      "An update needs attention. See the phoenix-updates journal."
-  '';
   userUid = config.users.users.${user.name}.uid;
 in
 {
@@ -124,6 +119,10 @@ in
       })
     );
 
+    phoenix.desktopNotice.failures = mkIf cfg.enable {
+      phoenix-updates = "Phoenix update needs attention";
+    };
+
     systemd.tmpfiles.rules = lib.optional cfg.enable
       "d /var/lib/phoenix-updates 0700 ${user.name} users -";
     environment.systemPackages = lib.optional cfg.enable
@@ -153,24 +152,6 @@ in
         MemoryMax = "4G";
         CPUQuota = "200%";
         TimeoutStartSec = "2h";
-      };
-      unitConfig.OnFailure = "phoenix-updates-notify.service";
-    };
-
-    systemd.services.phoenix-updates-notify = mkIf cfg.enable {
-      description = "Notify the desktop user about a Phoenix update that needs attention";
-      serviceConfig = {
-        Type = "oneshot";
-        User = user.name;
-        Group = "users";
-        Environment = "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${toString userUid}/bus";
-        ExecStart = notifyFailure;
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        # ProtectHome=true also hides /run/user, including the session bus.
-        # Expose only its socket through the otherwise empty home namespace.
-        ProtectHome = "tmpfs";
-        BindReadOnlyPaths = [ "-/run/user/${toString userUid}/bus" ];
       };
     };
 

@@ -10,7 +10,6 @@ let
   phoneMount = "${utils.escapeSystemdPath phoneRepository}.mount";
   phoneShare = "${user.homeDirectory}/sync/backup";
   phoneGroup = "users";
-  uid = toString config.users.users.${user.name}.uid;
   rustic = "${pkgs.rustic}/bin/rustic";
   settings = with types; {
     compression = mkOption { type = ints.between 1 22; };
@@ -61,7 +60,6 @@ let
   run = action: "${pkgs.python3}/bin/python3 -I ${runner} ${runtime} ${action}";
   job = action: {
     description = "Phoenix Rustic backup (${action})";
-    unitConfig.OnFailure = "phoenix-backup-failed@${action}.service";
     restartIfChanged = false;
     wants = lib.optional (cfg.phone.enable && action == "initial") phoneMount;
     serviceConfig = {
@@ -92,33 +90,12 @@ let
     };
     environment = { HOME = state; XDG_CONFIG_HOME = state; };
   };
-  notifyScript = pkgs.writeShellScript "phoenix-backup-notify" ''
-    case "$1" in
-      warnings)
-        body="$(<${notices}/warnings)"
-        if [[ -z "$body" ]]; then exit 0; fi
-        ;;
-      daily|weekly|full|initial)
-        body="The $1 job failed. See journalctl -u phoenix-backup-$1.service."
-        ;;
-      *) exit 2 ;;
-    esac
+  notifyWarnings = pkgs.writeShellScript "phoenix-backup-notify" ''
+    body="$(<${notices}/warnings)"
+    if [[ -z "$body" ]]; then exit 0; fi
     exec ${pkgs.libnotify}/bin/notify-send --app-name=Phoenix --urgency=normal \
       "Phoenix backup needs attention" "$body"
   '';
-  notifier = mode: {
-    description = "Notify the Phoenix desktop of Rustic backup issues";
-    serviceConfig = {
-      Type = "oneshot";
-      User = user.name;
-      Environment = "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${uid}/bus";
-      ExecStart = "${notifyScript} ${mode}";
-      NoNewPrivileges = true;
-      ProtectSystem = "strict";
-      ProtectHome = "tmpfs";
-      BindReadOnlyPaths = [ "-/run/user/${uid}/bus" ];
-    };
-  };
   calendar = action: value: {
     description = "Schedule Phoenix Rustic backup (${action})";
     wantedBy = [ "timers.target" ];
@@ -226,6 +203,9 @@ in
         message = "Phoenix backup source paths must be absolute, disjoint from backup state, and cover the verification directory.";
       }
     ];
+    phoenix.desktopNotice.failures = lib.genAttrs' [ "daily" "weekly" "full" "initial" ] (
+      action: lib.nameValuePair "phoenix-backup-${action}" "Phoenix backup failed (${action})"
+    );
     environment.systemPackages = [ pkgs.rustic ];
     environment.etc = lib.mapAttrs' (name: _: lib.nameValuePair "rustic/phoenix-backup-${name}.toml" {
       source = (pkgs.formats.toml { }).generate "phoenix-backup-${name}.toml" {
@@ -264,8 +244,10 @@ in
       phoenix-backup-weekly = job "weekly";
       phoenix-backup-full = job "full";
       phoenix-backup-initial = job "initial";
-      "phoenix-backup-failed@" = notifier "%i";
-      phoenix-backup-warnings = notifier "warnings";
+      phoenix-backup-warnings = {
+        description = "Show warnings of the Rustic backup on the desktop";
+        serviceConfig = config.phoenix.desktopNotice.serviceConfig // { ExecStart = notifyWarnings; };
+      };
     } // lib.optionalAttrs cfg.phone.enable {
       syncthing-init.serviceConfig.ExecStartPre = linkPhoneShare;
     };

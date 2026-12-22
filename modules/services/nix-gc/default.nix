@@ -43,24 +43,15 @@ in
     systemd.services.nix-gc = {
       preStart = "${generations} prune";
       unitConfig = {
-        OnSuccess = "phoenix-storage-check.service";
-        OnFailure = "phoenix-storage-check.service";
+        OnSuccess = [ "phoenix-storage-check.service" ];
+        OnFailure = [ "phoenix-storage-check.service" ];
       };
     };
+    phoenix.desktopNotice.failures.nix-gc = "The weekly cleanup failed";
 
     systemd.services.phoenix-storage-check = {
       description = "Notify the desktop user when storage stays large after cleanup";
-      serviceConfig = {
-        Type = "oneshot";
-        User = user.name;
-        Group = "users";
-        Environment = "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${uid}/bus";
-        ExecStart = storageCheck;
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = "tmpfs";
-        BindReadOnlyPaths = [ "-/run/user/${uid}/bus" ];
-      };
+      serviceConfig = config.phoenix.desktopNotice.serviceConfig // { ExecStart = storageCheck; };
     };
 
     # A boot counts as working once the desktop session has lasted ten minutes.

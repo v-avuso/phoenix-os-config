@@ -14,7 +14,7 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 600;
   node.specialArgs = { inherit user; };
   nodes.machine = { config, lib, ... }: {
-    imports = [ ../default.nix ];
+    imports = [ ../default.nix ../../desktop-notice ];
     users.users.v = { isNormalUser = true; uid = 1000; };
     environment.systemPackages = [ commands ];
     # Skip only the ten-minute wait; path trigger and recording stay real.
