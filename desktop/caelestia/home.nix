@@ -289,14 +289,6 @@ in
 {
   imports = [
     inputs.caelestia-shell.homeManagerModules.default
-    ../hypr-persist/home.nix
-    ../refresh-guard/home.nix
-    ../firefox-window-identity/home.nix
-    ../kando/home.nix
-    ../workspaces/home.nix
-    ../game-windows/home.nix
-    ../thunar/home.nix
-    ../timewall/home.nix
   ];
 
   phoenix.kando.enable = true;

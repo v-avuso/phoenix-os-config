@@ -4,21 +4,16 @@ let
   git = user.git;
 in
 {
-  imports = [
-    ../../commands/home.nix
-    ../apps/firefox/home.nix
-    ./input.nix
-    ../apps/default-apps/home.nix
-    ../../hosts/vm/plasma.nix
-    ../security/home
-    ../apps/vscodium/home.nix
-  ];
-
   home = {
     username = user.name;
     homeDirectory = user.homeDirectory;
     stateVersion = "25.11";
   };
+
+  # Keep standard Compose sequences available to applications loading ~/.XCompose.
+  home.file.".XCompose".text = ''
+    include "%L"
+  '';
 
   programs.git = {
     enable = true;

@@ -1,7 +1,8 @@
-{ lib, nixosConfig, ... }:
+# Plasma session for the VM, including the keyboard layout shared with keyd.
+{ nixosConfig, ... }:
 
 {
-  programs.plasma = lib.mkIf nixosConfig.services.desktopManager.plasma6.enable {
+  programs.plasma = {
     enable = true;
 
     input.mice = [
@@ -28,6 +29,12 @@
     # Keep the existing panel and its widgets intact. The typed panels option
     # regenerates plasma-org.kde.plasma.desktop-appletsrc on activation.
     configFile = {
+      "kxkbrc"."Layout" = {
+        LayoutList = nixosConfig.services.xserver.xkb.layout;
+        VariantList = nixosConfig.services.xserver.xkb.variant;
+        Options = nixosConfig.services.xserver.xkb.options;
+        ResetOldOptions = true;
+      };
       "katerc".General."Startup Session" = "last";
       "dolphinrc".General.ShowHiddenFiles = true;
       "plasmaparc".General.AudioFeedback = false;

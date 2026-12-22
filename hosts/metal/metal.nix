@@ -3,37 +3,12 @@
   inputs,
   lib,
   pkgs,
-  user,
   ...
 }:
 
 let
   desktopPackages = import ../../desktop/hyprland/packages.nix { inherit inputs pkgs; };
-  hyprlandPackages = desktopPackages.hyprland;
-  filterHyprlandSession =
-    package:
-    (pkgs.symlinkJoin {
-      name = "hyprland-phoenix";
-      paths = [ package ];
-      postBuild = ''
-        rm -f "$out/share/wayland-sessions/hyprland-uwsm.desktop"
-      '';
-    })
-    // {
-      inherit (package) version;
-      meta = package.meta // {
-        outputsToInstall = [ "out" ];
-      };
-      providedSessions = builtins.filter (session: session != "hyprland-uwsm") package.providedSessions;
-      override =
-        {
-          enableXWayland ? true,
-        }:
-        filterHyprlandSession (package.override { inherit enableXWayland; });
-    };
-  hyprlandPhoenix = filterHyprlandSession hyprlandPackages.hyprland;
 in
-
 {
   imports = [
     ../../hardware/mouse-side-button-debounce
@@ -54,41 +29,7 @@ in
   # on port 24727. Its eID activation endpoint is localhost-only.
   networking.firewall.allowedUDPPorts = [ 24727 ];
 
-  programs.hyprland = {
-    enable = true;
-    # Upstream ships both desktop entries. Phoenix deliberately does not use
-    # UWSM yet, so filter only its unsupported login choice. Remove this when
-    # Phoenix adopts UWSM.
-    package = hyprlandPhoenix;
-    portalPackage = import ../../desktop/hue-lighting/portal.nix {
-      portal = hyprlandPackages.xdg-desktop-portal-hyprland;
-    };
-    xwayland.enable = true;
-    withUWSM = false;
-  };
-
-  xdg.portal = {
-    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-    config.common.default = [
-      "hyprland"
-      "gtk"
-    ];
-  };
-
   hardware.bluetooth.enable = true;
-  programs.dconf.enable = true;
-  programs.ydotool.enable = true;
-  services.geoclue2.enable = true;
-
-  users.users.${user.name}.extraGroups = [ "ydotool" ];
-
-  fonts.packages = with pkgs; [
-    nerd-fonts.jetbrains-mono
-    noto-fonts
-    noto-fonts-cjk-sans
-    noto-fonts-color-emoji
-  ];
-
   hardware.graphics.enable = true;
 
   hardware.nvidia = {
@@ -115,8 +56,6 @@ in
     "nvidia-settings"
   ];
 
-  services.displayManager.defaultSession = "hyprland";
-
   # Preserve existing Home Manager backup files, choosing a numbered suffix
   # when the configured backup name is already occupied.
   home-manager.backupFileExtension = lib.mkForce "backup-20260930";
@@ -131,27 +70,4 @@ in
     done
     exec ${pkgs.coreutils}/bin/mv -- "$target" "$backup"
   '';
-
-  # hyprshutdown --vt 1 needs a privileged VT return for NVIDIA + SDDM; keep
-  # authorization to this user's chvt 1 command only. Remove if display-manager
-  # or upstream logout behavior makes the VT handoff unnecessary.
-  security.sudo-rs.extraRules = [
-    {
-      users = [ user.name ];
-      runAs = "root";
-      commands = [
-        {
-          command = "${pkgs.util-linux}/bin/chvt 1";
-          options = [ "NOPASSWD" ];
-        }
-      ];
-    }
-  ];
-
-  home-manager.users.${user.name} = {
-    imports = [
-      ../../desktop/caelestia/home.nix
-      ../../desktop/hue-lighting/home.nix
-    ];
-  };
 }

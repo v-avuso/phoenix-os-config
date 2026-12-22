@@ -36,5 +36,5 @@
   # VMware clipboard behavior before deploying this VM configuration.
   services.desktopManager.plasma6.enable = true;
   services.displayManager.defaultSession = "plasma";
-
+  home-manager.users.${user.name}.imports = [ ./plasma.nix ];
 }

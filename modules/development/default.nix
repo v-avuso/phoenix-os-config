@@ -1,7 +1,3 @@
 {
-  imports = [
-    ./ai
-    ./tools-git
-    ./tools-nix
-  ];
+  imports = import ../discover.nix "default.nix" ./.;
 }

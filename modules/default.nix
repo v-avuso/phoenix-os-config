@@ -1,15 +1,6 @@
+{ user, ... }:
 {
-  imports = [
-    ./apps
-    ./base
-    ./target
-    ./desktop-base
-    ./fonts
-    ./development
-    ./home-manager
-    ./keyd
-    ./login
-    ./security
-    ./services
-  ];
+  imports = import ./discover.nix "default.nix" ./.;
+  home-manager.users.${user.name}.imports =
+    [ ../commands/home.nix ] ++ import ./discover.nix "home.nix" ./.;
 }
