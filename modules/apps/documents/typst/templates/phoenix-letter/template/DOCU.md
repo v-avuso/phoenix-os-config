@@ -153,7 +153,7 @@ runtime are test tools, not requirements for ordinary standalone compilation.
 - The installed plugin's actual WASM converter/export is used against a disposable
   vault and copied adapter. Same-folder output, metadata filtering and rereading
   edited adapter source are checked without changing real notes.
-- PDF geometry/text/vector checks cover both sender locations, compact chamber lines,
+- PDF geometry/text/vector checks cover both sender locations, compact department lines,
   line/heading/paragraph rhythm, signing space, page totals, hyphenation, font subsets,
   first-page marks and all expected address lines. Six-line and overflow cases are
   contrasted; a longer return row fits and an excessive row is rejected.

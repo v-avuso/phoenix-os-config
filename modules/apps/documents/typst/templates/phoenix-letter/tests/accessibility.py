@@ -23,7 +23,7 @@ assert len(reader.pages) >= 3
 catalog = reader.trailer['/Root']
 assert catalog['/Lang'] == 'de'
 assert catalog['/MarkInfo']['/Marked']
-assert reader.metadata.title == 'Stellungnahme zum gerichtlichen Verfahren'
+assert reader.metadata.title == 'Stellungnahme zur neuen Parkgestaltung'
 assert reader.metadata.author == 'Erika Beispiel'
 xmp = ET.fromstring(catalog['/Metadata'].get_data())
 assert xmp.findtext('.//{http://www.aiim.org/pdfua/ns/id/}part') == '1'
@@ -47,8 +47,8 @@ assert all(b <= a+1 for a, b in zip(headings, headings[1:]))
 assert '/Link' in roles
 structure = subprocess.check_output(['pdfinfo', '-struct-text', pdf], text=True, errors='replace')
 # Check the main reading sequence independently of visual positioning.
-needles = ['Erika Beispiel', 'Sozialgericht Musterstadt', 'Stellungnahme zum gerichtlichen Verfahren',
-           'Sehr geehrte Damen und Herren', 'Sachverhalt', 'Rechtlicher Rahmen', 'Mit freundlichen Grüßen']
+needles = ['Erika Beispiel', 'Stadtverwaltung Musterstadt', 'Stellungnahme zur neuen Parkgestaltung',
+           'Sehr geehrte Damen und Herren', 'Ausgangslage', 'Planerischer Rahmen', 'Mit freundlichen Grüßen']
 positions = [structure.index(needle) for needle in needles]
 assert positions == sorted(positions), 'Unexpected structural reading order'
 assert 'Seite ' not in structure, 'Repeated pagination should remain an artifact'
@@ -88,8 +88,8 @@ for page in reader.pages:
             uris.append(action['/URI'])
             if len(reference.get_object().get('/QuadPoints', [])) >= 16:
                 wrapped_links.append(action['/URI'])
-legal_url = 'https://www.gesetze-im-internet.de/sgb_2/__12.html'
-assert legal_url in wrapped_links, 'Long link should wrap with clickable quadrilaterals'
+long_link = 'https://www.gesetze-im-internet.de/bbaug/__3.html'
+assert long_link in wrapped_links, 'Long link should wrap with clickable quadrilaterals'
 assert all('chatgpt' not in uri.lower() for uri in uris)
 
 # Inspect decoded objects/streams as well as rendered text and Info/XMP metadata.

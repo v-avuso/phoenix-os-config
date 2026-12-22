@@ -18,7 +18,7 @@ vm.runInNewContext(fs.readFileSync(plugin,'utf8')+'\nmodule.exports.test={render
  const note='letters/representative.md', template='3-misc/phoenix-typst/omd2typst/phoenix-letter.typ';
  fs.mkdirSync(path.join(root,'letters'),{recursive:true});
  const fixture=fs.readFileSync(path.join(__dirname,'german-letter.md'),'utf8');
- const paragraph='Die Sozialversicherungsbeitragsberechnung und die Krankenversicherungsbeitragspflicht verlangen eine nachvollziehbare Verhältnismäßigkeitsprüfung. Die Verwaltungsverfahrensvorschriften sichern die Sachverhaltsaufklärung. Die Lebenshaltungskostenentwicklung bleibt zu berücksichtigen.\n\n';
+ const paragraph='Die Landschaftsgestaltungsplanung und die Regenwasserbewirtschaftungsfläche verlangen eine nachvollziehbare Verhältnismäßigkeitsprüfung. Die Bürgerbeteiligungsveranstaltungen sichern die Öffentlichkeitsinformation. Die Grünflächenunterhaltungsplanung bleibt zu berücksichtigen.\n\n';
  const markdown=fixture.replace('Mit freundlichen Grüßen',Array.from({length:7},(_,i)=>`## Prüfung ${i+1}\n\n${paragraph.repeat(3)}`).join('')+'Mit freundlichen Grüßen');
  fs.writeFileSync(path.join(root,note),markdown);
  const adapter=new FileSystemAdapter();
@@ -31,7 +31,7 @@ vm.runInNewContext(fs.readFileSync(plugin,'utf8')+'\nmodule.exports.test={render
  const text=extract();
  const info=cp.execFileSync('pdfinfo',[pdf],{encoding:'utf8'});
  assert(!text.includes('PRIVATE_SENTINEL')); assert(!info.includes('PRIVATE_SENTINEL'));
- assert(text.includes('Erika Beispiel') && text.includes('Sozialgericht Musterstadt'));
+ assert(text.includes('Erika Beispiel') && text.includes('Stadtverwaltung Musterstadt'));
  assert.equal(text.split('Mit freundlichen Grüßen')[1].split('Erika Beispiel').length - 1, 1, 'Closing name must appear exactly once');
  const pages=Number(info.match(/Pages:\s+(\d+)/)[1]); assert(pages>=3);
  for(let i=1;i<=pages;i++) assert(text.includes(`Seite ${i} von ${pages}`));
@@ -44,7 +44,7 @@ vm.runInNewContext(fs.readFileSync(plugin,'utf8')+'\nmodule.exports.test={render
  cp.execFileSync('typst',['compile','--root',root,'--pdf-standard','ua-1',uaSource,uaPdf],{stdio:'inherit'});
  cp.execFileSync(process.env.PHOENIX_PDF_PYTHON || 'python3',[path.join(__dirname,'accessibility.py'),uaPdf],{stdio:'inherit'});
  const invalidSource=path.join(root,'letters/invalid-hierarchy.typ');
- fs.writeFileSync(invalidSource,fs.readFileSync(uaSource,'utf8').replace('=== Rechtlicher Rahmen','==== Rechtlicher Rahmen'));
+ fs.writeFileSync(invalidSource,fs.readFileSync(uaSource,'utf8').replace('=== Planerischer Rahmen','==== Planerischer Rahmen'));
  const invalid=cp.spawnSync('typst',['compile','--root',root,'--pdf-standard','ua-1',invalidSource,path.join(root,'letters/invalid.pdf')],{encoding:'utf8'});
  assert.notEqual(invalid.status,0,'Skipped heading levels must fail strict compilation');
  assert(invalid.stderr.includes('heading'),invalid.stderr);
@@ -86,7 +86,7 @@ vm.runInNewContext(fs.readFileSync(plugin,'utf8')+'\nmodule.exports.test={render
  // Longer return addresses must fit at 8pt; reject overflow instead of clipping.
  const longNote='letters/long-sender.md';
  const longName='Erika Beispiel';
- const longAddress='Friedrich-Wilhelm-Straße 27, 12161 Berlin';
+ const longAddress='Karoline-Muster-Straße 27, 12345 Musterort';
  fs.writeFileSync(path.join(root,longNote),markdown.replace('Musterstraße 12, 12345 Musterstadt',longAddress));
  await api.exportNote(new TFile(longNote),'pdf',entry,{outputMode:'same-folder'},app,{});
  cp.execFileSync('python3',[path.join(__dirname,'../template/tests/window.py'),path.join(root,'letters/long-sender.pdf'),`${longName} · ${longAddress.replace(', ',' · ')}`],{stdio:'inherit'});

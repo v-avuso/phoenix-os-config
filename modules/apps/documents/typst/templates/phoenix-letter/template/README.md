@@ -48,12 +48,12 @@ Or create a source independent of Obsidian:
 #import "@local/phoenix-letter:0.1.0": phoenix-letter
 #show: phoenix-letter.with(
   sender: (name: "Erika Beispiel", address: "Musterstraße 12, 12345 Musterstadt"),
-  recipient: [Sozialgericht Musterstadt\ Gerichtsstraße 1\ 12345 Musterstadt],
+  recipient: [Stadtverwaltung Musterstadt\ Rathausstraße 1\ 12345 Musterstadt],
   subject: "Stellungnahme", date: "19.10.2026", language: "de",
 )
 Sehr geehrte Damen und Herren,
 
-= Sachverhalt
+= Ausgangslage
 Hier steht der Brieftext.
 
 Mit freundlichen Grüßen

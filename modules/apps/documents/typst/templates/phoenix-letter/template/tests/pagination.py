@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='phoenix-pagination-') as directory:
             source.write_text('''#import "@local/phoenix-letter:0.1.0": phoenix-letter
 #show: phoenix-letter.with(
  sender: (name: "Erika Beispiel", address: "Musterstraße 12, 12345 Musterstadt"),
- recipient: [Sozialgericht Musterstadt], subject: "Seitenumbruchprüfung")
+ recipient: [Stadtverwaltung Musterstadt], subject: "Seitenumbruchprüfung")
 ''' + 'Fuellwort '*filler + '\n\n= Abschnittstest\n\n'
                 + '#text(hyphenate: false)[' + 'Textwort '*length + ']\n\n'
                 + 'Schlusswort.\n')

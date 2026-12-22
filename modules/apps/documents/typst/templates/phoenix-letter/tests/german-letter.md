@@ -1,34 +1,34 @@
 ---
-subject: Stellungnahme zum gerichtlichen Verfahren
+subject: Stellungnahme zur neuen Parkgestaltung
 date: 19. Oktober 2026
-reference: S 00 AS 123/26
+reference: PG 00 123/26
 language: de
 sender_name: Erika Beispiel
 sender_address: Musterstraße 12, 12345 Musterstadt
 sender_extra: erika@example.invalid
 recipient: |
-  Sozialgericht Musterstadt
-  29. Kammer
-  Gerichtsstraße 1
+  Stadtverwaltung Musterstadt
+  29. Abteilung
+  Rathausstraße 1
   12345 Musterstadt
 chatgpt_chat: PRIVATE_SENTINEL_DO_NOT_RENDER
 Chat: https://chatgpt.com/c/PRIVATE_SENTINEL_DO_NOT_RENDER
 ---
 Sehr geehrte Damen und Herren,
 
-hiermit übersende ich meine Stellungnahme und bitte um Berücksichtigung der beigefügten Unterlagen.
+hiermit übersende ich meine Stellungnahme und bitte um Berücksichtigung der beigefügten Skizzen.
 
-## Sachverhalt
+## Ausgangslage
 
-Die Sozialversicherungsbeitragsberechnung und die Krankenversicherungsbeitragspflicht erfordern eine nachvollziehbare Prüfung. Die Verwaltungsverfahrensvorschriften gewährleisten eine vollständige Sachverhaltsaufklärung. Eine Rechtsbehelfsbelehrung muss verständlich bleiben.
+Die Landschaftsgestaltungsplanung und die Regenwasserbewirtschaftungsfläche erfordern eine nachvollziehbare Abstimmung. Die Bürgerbeteiligungsveranstaltungen gewährleisten eine vollständige Öffentlichkeitsinformation. Eine Orientierungsbeschilderung muss verständlich bleiben.
 
 ## Begründung
 
-Die Anspruchsvoraussetzungen sind anhand der Einkommensnachweise zu überprüfen. Die Verhältnismäßigkeitsprüfung berücksichtigt die Lebenshaltungskostenentwicklung und die Unterstützungsbedürftigkeit.
+Die Spielplatzausstattung ist anhand der Besucherzahlen zu überprüfen. Die Verhältnismäßigkeitsprüfung berücksichtigt die Grünflächenunterhaltungsplanung und die Barrierefreiheitsanforderungen.
 
-### Rechtlicher Rahmen
+### Planerischer Rahmen
 
-Für die weitere Prüfung verweise ich auf [§ 12 SGB II – Zu berücksichtigendes Vermögen und die gesetzlichen Voraussetzungen der Karenzzeit einschließlich der maßgeblichen Regelungen zur Vermögensprüfung bei der Berechnung des Leistungsanspruchs](https://www.gesetze-im-internet.de/sgb_2/__12.html). Diese ausführliche Quellenangabe soll auch über mehrere Zeilen hinweg lesbar und anklickbar bleiben.
+Für die weitere Planung verweise ich auf [§ 3 BauGB – Beteiligung der Öffentlichkeit und die gesetzlichen Voraussetzungen der frühzeitigen Unterrichtung einschließlich der maßgeblichen Regelungen zur Erörterung der allgemeinen Ziele und Zwecke der Planung](https://www.gesetze-im-internet.de/bbaug/__3.html). Diese ausführliche Quellenangabe soll auch über mehrere Zeilen hinweg lesbar und anklickbar bleiben.
 
 Mit freundlichen Grüßen
 

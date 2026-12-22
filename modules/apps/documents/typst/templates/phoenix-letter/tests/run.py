@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='phoenix-letter-checks-') as directory:
     solid = root/'solid-link.typ'
     solid.write_text((tests.parent/'template/tests/standalone.typ').read_text().replace(
         '  sender:', '  link-underline: "solid",\n  sender:', 1)
-        + '\n#link("https://www.gesetze-im-internet.de/sgb_2/__12.html")[Rechtliche Grundlage]\n')
+        + '\n#link("https://www.gesetze-im-internet.de/bbaug/__3.html")[Beteiligung der Öffentlichkeit]\n')
     subprocess.run(['typst', 'compile', '--pdf-standard', 'ua-1',
                     str(solid), str(root/'solid-link.pdf')], check=True)
     subprocess.run(['node', str(tests/'omd2typst.cjs'), str(plugin), str(vault)], check=True)

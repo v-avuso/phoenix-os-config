@@ -9,7 +9,7 @@
   sender: (name: "Erika Beispiel", address: "Musterstraße 12, 12345 Musterstadt"),
   subject: "Datumsformate",
   date: "2026-10-19",
-  recipient: [Sozialgericht Musterstadt],
+  recipient: [Stadtverwaltung Musterstadt],
 )
 Sehr geehrte Damen und Herren,
 

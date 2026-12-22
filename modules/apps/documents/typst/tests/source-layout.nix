@@ -36,9 +36,9 @@ pkgs.runCommand "phoenix-typst-source-layout" {
   #import "$adapter": template
   #show: template.with(fm: (
     sender_name: "Erika Beispiel", sender_address: "Musterstraße 12, 12345 Musterstadt",
-    recipient: [Sozialgericht Musterstadt], subject: "Nix-store integration check", language: "de",
+    recipient: [Stadtverwaltung Musterstadt], subject: "Nix-store integration check", language: "de",
   ))
-  == Sachverhalt
+  == Ausgangslage
   Ein Brief aus dem unveränderlichen Quellbaum.
   EOF_TYPST
   mkdir -p "$out"
