@@ -28,7 +28,7 @@ let
       ${pkgs.python3}/bin/python3 -I ${../development/ai/agent/gui-control-patch.py} phoenix-shared-app/.vite/build
       bootstrap=phoenix-shared-app/.vite/build/early-bootstrap.js
       test -f "$bootstrap"
-      { printf '%s\n' 'require(${builtins.toJSON (toString ../development/ai/agent/gui-control.cjs)});'; cat "$bootstrap"; } > phoenix-control.js
+      { printf '%s\n' 'require(${builtins.toJSON "${../development/ai/agent/gui-control.cjs}"});'; cat "$bootstrap"; } > phoenix-control.js
       mv phoenix-control.js "$bootstrap"
       asar pack phoenix-shared-app "$out/opt/codex-desktop/resources/app.asar" --unpack '*.node'
     '';
