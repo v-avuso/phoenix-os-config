@@ -59,9 +59,10 @@
   `deploy-toolkit.py` manages only the reserved store symlink, skips missing AddOns
   directories and preserves collisions. Never write to the real game as a test.
   Disable and activate the toolkit before removing the whole module or changing paths.
-- Iterative add-on deployments use the supported broker's `phoenix-test` mapping.
-  Reserve `phoenix-switch` for an operator-authorized final checkpoint; do not update
-  the boot profile for each development trial.
+- Deploy WoW changes by default, also while WoW runs, if they only take effect at the
+  next `/reload` or game restart. A deployment activates everything pending on `main`:
+  if any of it could freeze or disturb the running game, wait until the game is closed.
+  Batch trials with `phoenix-test`, then finish with one `phoenix-switch`.
 - The deployed package is immutable: checkout edits require deployment before a
   client reload/restart sees them. A restart cannot make undeployed code appear.
 
