@@ -46,10 +46,11 @@
 ## Local review and integration
 
 - Use scoped Conventional Commit subjects for every commit, for example
-  `fix(wow): preserve hidden quick actions`. Include a body with
-  `Problem:`, `Intent:`, `Approach:`, and `Validation:` paragraphs. Record
-  checks actually run and any remaining validation. Apply the same format
-  when amending or rewording commits.
+  `fix(wow): preserve hidden quick actions`. The body documents why the change
+  exists, for readers who arrive through `git blame`: `Problem:`, `Intent:` and
+  `Approach:` with rejected alternatives, plus `Sources:` and `Validation:` where
+  they add something, such as checks still missing. Small commits need one line of
+  intent. Apply the same format when amending or rewording commits.
 
 - This solo-maintainer project reviews and merges local branches into `main`.
   A request for a PR/change proposal means a local review unless the operator
