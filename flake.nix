@@ -55,7 +55,7 @@
     codex-desktop-linux.url = "github:ilysenko/codex-desktop-linux";
 
     claude-desktop = {
-      url = "github:danielbodart/claude-desktop/8734f83ba3d64be61b74bda0fe00d1df883d8f72";
+      url = "github:danielbodart/claude-desktop/59573270dd8f6e4bf83db7a80c875db8d432851f";
       # The vendor Electron loads Phoenix's Mesa driver from the host.
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };

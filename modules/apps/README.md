@@ -5,7 +5,9 @@
 The Phoenix metal hosts package Anthropic's official x86-64 Linux beta using
 the [danielbodart flake](https://github.com/danielbodart/claude-desktop).
 Update the reviewed revision and lock together after checking the new package
-against Anthropic's signed apt index. Phoenix uses its existing Nix cache policy.
+against Anthropic's signed apt index. Nightly updates leave this pin alone. Each
+app release also fixes the Claude Code version its sessions run.
+Phoenix uses its existing Nix cache policy.
 
 Launch **Claude** in Hyprland and sign in with a Claude account or organization
 SSO. Google sign-in opens the existing Firefox install using its absolute

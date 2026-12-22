@@ -92,17 +92,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796612027,
-        "narHash": "sha256-lwJetRLlWJ4HuvtGuBZGr3CcxLSspjtlnUdgSw5PklA=",
+        "lastModified": 1797893293,
+        "narHash": "sha256-72tJYSpCZkHP4ElQ27MQBauRItYFCoC6o04moZpL0bo=",
         "owner": "danielbodart",
         "repo": "claude-desktop",
-        "rev": "8734f83ba3d64be61b74bda0fe00d1df883d8f72",
+        "rev": "59573270dd8f6e4bf83db7a80c875db8d432851f",
         "type": "github"
       },
       "original": {
         "owner": "danielbodart",
         "repo": "claude-desktop",
-        "rev": "8734f83ba3d64be61b74bda0fe00d1df883d8f72",
+        "rev": "59573270dd8f6e4bf83db7a80c875db8d432851f",
         "type": "github"
       }
     },
