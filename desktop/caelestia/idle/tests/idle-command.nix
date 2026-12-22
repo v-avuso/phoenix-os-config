@@ -1,8 +1,8 @@
-# Run with `nix build --impure --file desktop/idle/tests/idle-command.nix --no-link`.
+# Run with `nix build --impure --file desktop/caelestia/idle/tests/idle-command.nix --no-link`.
 let
-  flake = builtins.getFlake ("git+file://" + toString ../../..);
+  flake = builtins.getFlake ("git+file://" + toString ../../../..);
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
-  user = import ../../../config/user.nix { inherit (pkgs) lib; };
+  user = import ../../../../config/user.nix { inherit (pkgs) lib; };
   home = flake.nixosConfigurations.metal.config.home-manager.users.${user.name};
   shellPackage = home.programs.caelestia.package;
   blankPackage = pkgs.lib.findFirst (
@@ -30,7 +30,7 @@ pkgs.runCommand "phoenix-idle-command-check"
   }
   ''
     python3 ${./idle-command.py} ${shellSource} ${quickshellSource} ${cliSource} \
-      ${../../caelestia/patches/caelestia-idle-command.patch} \
+      ${../../patches/caelestia-idle-command.patch} \
       ${baselineFile} ${shellPackage} ${blankPackage}/bin/blank ${../BlankScreen.qml}
     lua ${./blank-cursor.lua} ${../blank-cursor.lua}
     touch "$out"

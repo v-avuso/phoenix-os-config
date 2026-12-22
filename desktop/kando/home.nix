@@ -10,7 +10,7 @@ let
   cfg = config.phoenix.kando;
   desktop = import ./hyprland { inherit config inputs pkgs; };
   directory = "${config.xdg.configHome}/phoenix-kando/kando";
-  writer = import ../../modules/home-manager/mutable-json-settings/default.nix { inherit pkgs; };
+  writer = import ../../modules/mutable-settings/writer.nix { inherit pkgs; };
   # Exact 2.3 schemas: top-level settings; --config-dir is silently ignored.
   settings = {
     version = "2.3.0";

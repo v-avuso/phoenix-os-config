@@ -22,7 +22,7 @@ Phoenix admits native callers by the configured kernel UID on its Unix sockets.
 With protected identity off, local shells under the desktop user's UID share
 the same bounded broker access if their harness permits the command and socket
 connection. This includes Claude Desktop's **Code → Local** sessions in principle.
-The [desktop launcher](../../../../apps/claude-desktop.nix) retains the native UID.
+The [desktop launcher](../../../../../desktop/claude-desktop/default.nix) retains the native UID.
 PID is recorded for audit. Phoenix has no application, PID or executable-hash
 allowlist. Cowork and remote sessions require their own supported integration.
 

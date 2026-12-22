@@ -65,7 +65,7 @@ let
           ./patches/caelestia-audio-popout.patch
         ];
         postPatch = (old.postPatch or "") + ''
-          cp ${../idle/BlankScreen.qml} modules/BlankScreen.qml
+          cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml
           substituteInPlace assets/pam.d/u2f \
             --replace-fail '@PAM_U2F_SO@' '${pkgs.pam_u2f}/lib/security/pam_u2f.so'
         '';
@@ -147,7 +147,7 @@ let
   caelestiaShellBaseline = pkgs.writeText "caelestia-shell-baseline.json" (
     builtins.toJSON caelestiaSettings + "\n"
   );
-  caelestiaSettingsWriter = import ../../modules/home-manager/mutable-json-settings/default.nix { inherit pkgs; };
+  caelestiaSettingsWriter = import ../../modules/mutable-settings/writer.nix { inherit pkgs; };
   blank = pkgs.writeShellScriptBin "blank" ''
     usage() {
       echo "usage: blank [off|focus]" >&2
@@ -231,7 +231,7 @@ let
       no_anim = true,
       order = -1000,
     })
-    ${builtins.readFile ../idle/blank-cursor.lua}
+    ${builtins.readFile ./idle/blank-cursor.lua}
     ${phoenixGameWindowsHyprLua}
     ${phoenixKandoHyprLua}
     ${phoenixAgentGuiHyprLua}

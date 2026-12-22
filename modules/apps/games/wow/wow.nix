@@ -142,7 +142,7 @@ let
       --replace-fail 'Exec=wowup-cf --no-sandbox %U' \
       'Exec=${wowUp}/bin/wowup-cf --no-sandbox --ozone-platform=wayland %U'
   '';
-  settingsWriter = import ../../../home-manager/mutable-json-settings { inherit pkgs; };
+  settingsWriter = import ../../../mutable-settings/writer.nix { inherit pkgs; };
   click = pkgs.python3.pkgs.click.overridePythonAttrs {
     version = "8.4.1";
     src = pkgs.fetchPypi {

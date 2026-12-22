@@ -26,7 +26,7 @@ class ActivationTests(unittest.TestCase):
             '#!/bin/sh\nexec '
             + shlex.quote(shutil.which("python3"))
             + ' '
-            + shlex.quote(str(ROOT / "modules/home-manager/mutable-json-settings/writer.py"))
+            + shlex.quote(str(ROOT / "modules/mutable-settings/writer.py"))
             + ' "$@"\n'
         )
         self.writer.chmod(0o755)

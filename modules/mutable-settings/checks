@@ -1,1 +1,2 @@
 python3 -B tests/mutable-json-settings.py
+python3 tests/mutable-settings-activation.py

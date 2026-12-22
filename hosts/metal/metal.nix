@@ -10,10 +10,15 @@ let
   desktopPackages = import ../../desktop/hyprland/packages.nix { inherit inputs pkgs; };
 in
 {
-  imports = [
-    ../../hardware/mouse-side-button-debounce
-    ../../hardware/fan-control
-    ../../hardware/wifi
+  imports = map (device: ../../hardware + "/${device}") [
+    "audio"
+    "dji-hibernate-wakeup"
+    "fan-control"
+    "monitor-resignal"
+    "monitor-usb-recovery"
+    "mouse-side-button-debounce"
+    "wifi"
+    "yubikey-resume-probe"
   ];
 
   # Bare-metal desktop options belong here.

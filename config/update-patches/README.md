@@ -50,7 +50,7 @@ no-signal logins and requires a successful cold login on all three displays.
   exercises both patches.
 - [caelestia-idle-command.patch](../../desktop/caelestia/patches/caelestia-idle-command.patch)
   connects manual IPC blanking and automatic idle actions to the
-  [blanking overlay](../../desktop/idle/README.md).
+  [blanking overlay](../../desktop/caelestia/idle/README.md).
   [The shell override](../../desktop/caelestia/home.nix) applies it and supplies the
   overlay QML. Provenance is `887d097`. Remove when a supported shell interface
   preserves immediate blanking on every output, explicit restore, the one-second

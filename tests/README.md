@@ -7,8 +7,8 @@ index. Run from the repository root:
 python3 -B -m unittest discover -s desktop/hue-lighting -p 'test_*.py'
 python3 -B -m unittest discover -s modules/apps/games/wow/tests -v
 node desktop/hue-lighting/test_panel.mjs
-python3 modules/home-manager/mutable-json-settings/tests/mutable-json-settings.py
-python3 modules/home-manager/tests/mutable-settings-activation.py
+python3 modules/mutable-settings/tests/mutable-json-settings.py
+python3 modules/mutable-settings/tests/mutable-settings-activation.py
 python3 commands/tests/commands.py
 python3 -B hosts/metal/storage-migration/test_restore.py
 python3 -B hosts/metal/storage-migration/test_migrate.py
@@ -53,7 +53,7 @@ nix build --impure --file desktop/kando/tests/packaging.nix --no-link
 nix build --impure --file modules/keyd/tests/symbols.nix --no-link
 python3 -B hardware/mouse-side-button-debounce/test.py
 python3 -B desktop/thunar/tests/thunar-archive.py
-nix build --impure --file desktop/idle/tests/idle-command.nix --no-link
+nix build --impure --file desktop/caelestia/idle/tests/idle-command.nix --no-link
 python3 -B desktop/timewall/tests/timewall.py
 nix build --impure --file desktop/timewall/tests/timewall-packaging.nix --no-link
 nix build --impure --file desktop/thunar/tests/thunar-packaging.nix --no-link

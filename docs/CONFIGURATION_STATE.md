@@ -58,7 +58,7 @@ allowlist before any such change.
 On metal, Caelestia owns the 300-second idle timeout and the manual `blank`
 command used by Kando. Both show opaque overlays on all outputs and keep their
 display signals active. Manual blanking ignores wake input for the first second.
-See [display blanking](../desktop/idle/README.md) for wake and restore behavior.
+See [display blanking](../desktop/caelestia/idle/README.md) for wake and restore behavior.
 
 Hypr-persist on metal keeps private executable session state under
 `~/.local/state/phoenix-hypr-persist`; Nix never reconciles it. Restore adopts
