@@ -141,6 +141,19 @@ def snapshot(name, log):
         (TRACE / 'tracing_on').write_text('1')
 
 
+def prune(directory, keep=4):
+    """Keep the traces of the last two incidents, before and after each."""
+    traces = sorted(directory.glob('*.trace'), key=lambda path: path.stat().st_mtime)
+    for path in traces[:-keep]:
+        path.unlink()
+
+
+def check_reader(done, stop, grace=1):
+    # A normal stop ends journalctl together with this program.
+    if done.is_set() and not stop.wait(grace):
+        raise RuntimeError('journal reader ended unexpectedly')
+
+
 def remember(path, text):
     temporary = path.with_suffix('.tmp')
     temporary.write_text(text)
@@ -234,6 +247,7 @@ def main():
     previous = RUNTIME / 'previous-mask'
     remember(previous, MASK.read_text())
     incident = Incident()
+    incident_name = None
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
@@ -299,8 +313,7 @@ def main():
             try:
                 line = events.get(timeout=0.5)
             except queue.Empty:
-                if reader_done.is_set():
-                    raise RuntimeError('journal reader ended unexpectedly')
+                check_reader(reader_done, stop)
                 continue
             event = json.loads(line)
             message = event.get('MESSAGE', '')
@@ -310,7 +323,8 @@ def main():
                 volume += len(line)
                 record(log, 'journal', journal=event)
                 if incident.observe(message, time.monotonic()):
-                    snapshot('incident-before.trace', log)
+                    incident_name = time.strftime('incident-%Y%m%d-%H%M%S')
+                    snapshot(incident_name + '-before.trace', log)
             if incident.finished(time.monotonic()) or volume >= 256 * 1024 * 1024:
                 break
         record(log, 'stop', incident=incident.deadline is not None, input_bytes=volume, errors=reader_errors)
@@ -326,7 +340,9 @@ def main():
                 journal.kill()
                 journal.wait()
         try:
-            snapshot('incident-after.trace', log)
+            if incident_name:
+                snapshot(incident_name + '-after.trace', log)
+                prune(STATE)
         except OSError as error:
             record(log, 'snapshot-error', error=type(error).__name__)
         cleanup()

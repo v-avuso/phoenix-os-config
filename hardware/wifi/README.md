@@ -116,8 +116,8 @@ still attempted. A service restart begins another bounded capture.
 - Passive `device_dp_stats`, station counters, connection state, routes and
   router/external connectivity probes are sampled approximately every ten seconds. Errors are retained.
 - Selected kernel and NetworkManager/supplicant journal messages rotate through
-  four 8 MiB files. Two incident trace exports keep the most recent 16 MiB each; truncation is recorded. Total
-  retained capture files are at most approximately 64 MiB (below a 96 MiB budget).
+  four 8 MiB files. The traces before and after the last two incidents are kept, at most
+  16 MiB each; truncation is recorded. All files together stay below 100 MiB.
   Processing stops after 256 MiB of journal input. Existing system-journal
   retention still applies separately; debug messages may increase its turnover.
 - CPU is capped at 20% of one CPU for the collector; its process memory limit is
@@ -142,15 +142,7 @@ Stop with `sudo systemctl stop phoenix-wifi-diagnostics`; restart with
 Remove this diagnostic service and the four kernel flags after investigation.
 Retain a working boot generation throughout the diagnostic trial.
 
-Validation:
-
-```sh
-python3 -B hardware/wifi/tests/diagnostics.py
-nix eval --impure --file hardware/wifi/tests/configuration.nix
-nix build --impure --no-link --file hardware/wifi/tests/runtime.nix
-```
-
-The unit tests cover bounds, incident triggering and cleanup failure handling.
+Validation: `tests/run hardware/wifi`. The unit tests cover bounds, incident triggering and cleanup failure handling.
 The disposable VM checks real tracefs event formats, allocation, snapshotting,
 isolation and cleanup under the production service sandbox. Firmware, live
 hardware statistics and the complete capture remain host acceptance checks.

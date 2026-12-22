@@ -1,7 +1,9 @@
 import importlib.util
 import io
+import os
 import pathlib
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -61,6 +63,27 @@ class DiagnosticsTests(unittest.TestCase):
         data, total = d.read_tail(io.BytesIO(raw), 1024)
         self.assertEqual(total, len(raw))
         self.assertEqual(data, raw[-1024:])
+
+    def test_the_traces_of_the_last_incidents_are_kept(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / 'events.jsonl').touch()
+            for age, name in enumerate(('new-after', 'new-before', 'old-after', 'old-before', 'oldest-after')):
+                (root / f'{name}.trace').touch()
+                os.utime(root / f'{name}.trace', (1000 - age, 1000 - age))
+            d.prune(root)
+            self.assertEqual({p.name for p in root.iterdir()}, {
+                'events.jsonl', 'new-after.trace', 'new-before.trace', 'old-after.trace', 'old-before.trace'})
+
+    def test_a_stopping_journal_is_only_an_error_while_capturing(self):
+        done, stop = threading.Event(), threading.Event()
+        d.check_reader(done, stop, grace=0)
+        done.set()
+        with self.assertRaises(RuntimeError):
+            d.check_reader(done, stop, grace=0)
+        # systemd stops journalctl and this program at the same moment.
+        threading.Timer(0.05, stop.set).start()
+        d.check_reader(done, stop, grace=5)
 
     def test_output_is_bounded_and_remains_private(self):
         with tempfile.TemporaryDirectory() as directory:
