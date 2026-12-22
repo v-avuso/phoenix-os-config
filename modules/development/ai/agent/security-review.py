@@ -487,20 +487,27 @@ def records(config, suffix):
     return result
 
 
-def choose_checkpoint(config, target, source, closure, branch, baseline, files, review, verify_source):
+def approved_states(config, target, verify_source):
+    """Validated approvals under the installed policy, newest first."""
     policy = policy_digest(config)
-    exact, candidates = False, []
+    states = []
     for _, record in records(config, 'approved'):
         if record.get('policy') != policy or record.get('target') != target:
             continue
         validate_transition(config, record, verify_source)
-        approved_source = record.get('source')
-        verify_source(approved_source, 'source')
-        approved_closure = record.get('closure')
-        verify_source(approved_closure, 'closure')
-        if str((Path(approved_closure) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != approved_source:
+        verify_source(record.get('source'), 'source')
+        verify_source(record.get('closure'), 'closure')
+        if str((Path(record['closure']) / 'etc/phoenix-agent/activated-source').resolve(strict=True)) != record['source']:
             raise ValueError('approved closure/source binding changed')
-        if approved_source == source and approved_closure == closure:
+        states.append(record)
+    return sorted(states, key=lambda record: record.get('timestamp', 0), reverse=True)
+
+
+def choose_checkpoint(config, target, source, closure, branch, baseline, files, review, verify_source):
+    exact, candidates = False, []
+    for record in approved_states(config, target, verify_source):
+        approved_source = record['source']
+        if approved_source == source and record['closure'] == closure:
             exact = True
         # Every candidate is independently approved under this policy and target.
         # Branch labels never limit authority, nor authorize merged combinations.
@@ -543,9 +550,8 @@ def retain(config, kind, identifier, record, run, before_publish=None):
         before_publish()
     record = dict(record, timestamp=time.time())
     write_record(directory / (identifier + '.' + kind + '.json'), record)
-    # Repeated package updates must not evict the last genuine review baseline.
-    entries = records(config, 'distribution') if kind == 'distribution' else records(config, 'approved') + records(config, 'pending')
-    for path, old in sorted(entries, key=lambda item: item[1]['timestamp'], reverse=True)[RETENTION:]:
+    # Each kind has its own budget: neither updates nor denials evict an approval.
+    for path, old in sorted(records(config, kind), key=lambda item: item[1]['timestamp'], reverse=True)[RETENTION:]:
         path.unlink()
         prefix = path.name[:-5]
         for field in ('source', 'closure', 'predecessorSource', 'predecessorClosure'):
@@ -569,6 +575,11 @@ def pending(config, binding, uid, branch, code, summary, run):
     record = dict(binding, policy=policy_digest(config), **record_identity(config), uid=uid, branch=branch,
                   code=code, summary=summary[:1000])
     retain(config, 'pending', binding['nonce'], record, run)
+    # A repeated candidate replaces its earlier nonce, but never a different decision.
+    same = ('uid', 'source', 'closure', 'target', 'action', 'code')
+    for _, old in records(config, 'pending'):
+        if old['nonce'] != binding['nonce'] and all(old.get(key) == record.get(key) for key in same):
+            consume_pending(config, old['nonce'])
     return binding['nonce']
 
 
@@ -589,7 +600,7 @@ def load_pending(config, nonce, uid, verify_source):
 
 def consume_pending(config, nonce):
     directory = state_directory(config)
-    # Publishing approval can prune this older pending record at retention capacity.
+    # A newer decision for the same candidate can already have removed it.
     (directory / (nonce + '.pending.json')).unlink(missing_ok=True)
     for field in ('source', 'closure'):
         (directory / (nonce + '.pending.' + field)).unlink(missing_ok=True)

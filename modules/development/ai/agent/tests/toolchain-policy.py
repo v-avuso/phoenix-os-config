@@ -185,6 +185,27 @@ class ToolchainTests(unittest.TestCase):
                 deploy.disruption_security_recheck(self.after, disruption)
             self.assertEqual(error.exception.code, 'security-toolchain-changed')
 
+    def test_denials_never_evict_an_approval_and_repeats_leave_one_record(self):
+        self.seed(self.before)
+        approved = {path.name for path in self.state.glob('*.approved.json')}
+        def deny(nonce, code='model-denied', **changes):
+            binding = dict(dict(self.before, action='switch', nonce=nonce, base=self.before['source'],
+                                profile=self.before['closure']), **changes)
+            security.pending(self.before, binding, 1000, 'main', code, 'test', self.run_store)
+        with mock.patch.object(security, 'RETENTION', 2):
+            for index in range(3):
+                other = self.configuration('other-%d' % index)
+                deny('%064x' % index, source=other['source'], closure=other['closure'])
+        self.assertEqual({path.name for path in self.state.glob('*.approved.json')}, approved)
+        self.assertEqual(len(security.records(self.before, 'pending')), 2)
+        deny('a' * 64); deny('b' * 64)
+        self.assertEqual(len(security.records(self.before, 'pending')), 3)
+        security.load_pending(self.before, 'b' * 64, 1000, self.verify)
+        with self.assertRaises((ValueError, OSError)):
+            security.load_pending(self.before, 'a' * 64, 1000, self.verify)
+        deny('c' * 64, code='input-origin-unverified')
+        security.load_pending(self.before, 'b' * 64, 1000, self.verify)  # The denial stays visible.
+
     def test_recheck_rejects_a_predecessor_that_is_no_longer_installed(self):
         third = self.configuration('third')
         binding = dict(self.before, action='update', base=self.before['source'], profile=third['closure'],

@@ -81,9 +81,10 @@ identities. Embedded authorization/transport helpers are packaged as stable
 individual store files and their bytes are hashed: unrelated repository relocation
 does not invalidate approval, while actual helper changes do. Experimental
 reservation settings can still contain generation-sensitive paths and conservatively
-invalidate reuse when enabled; reservations remain off. At most 32 approved/pending
-records retain their source/closure GC
-roots. Changing policy, target, closure or source prevents stale exact approval.
+invalidate reuse when enabled; reservations remain off. At most 32 approved and,
+separately, 32 pending records retain their source/closure GC roots, so rejected
+candidates never displace an approval. Submitting the same candidate again replaces
+its pending record and nonce. Changing policy, target, closure or source prevents stale exact approval.
 
 With review enabled on an isolated test system, the native operator may run:
 

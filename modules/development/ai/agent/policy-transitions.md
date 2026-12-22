@@ -55,8 +55,8 @@ installed predecessor. It permits subsequent review to use those distributor too
 before reboot without selecting the unreviewed source as trusted review context.
 It never enters checkpoint selection, and malformed records fail closed. At most
 32 distribution records retain their exact source/closure roots; their collection
-is independent of approval/pending retention so updates cannot evict outstanding
-review history. Existing review
+is independent of the approval and pending records, which have their own limits, so
+updates cannot evict outstanding review history. Existing review
 checkpoints remain unchanged: subsequent AI review includes the outstanding custom
 changes. An empty or incompatible review history stays empty or incompatible;
 updates never seed trust or repair a security-policy handover.
