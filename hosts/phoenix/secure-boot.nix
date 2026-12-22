@@ -31,7 +31,7 @@ in
   # known-booted ones; if selection fails, fall back to the upstream behavior.
   boot.loader.external.installHook = lib.mkForce (pkgs.writeShellScript "phoenix-lzbt" ''
     set -euo pipefail
-    links=$(${config.system.build.phoenixGenerations} menu --limit ${toString cfg.configurationLimit}) \
+    links=$(${config.phoenix.generations.command} menu --limit ${toString cfg.configurationLimit}) \
       || links=$(echo /nix/var/nix/profiles/system-*-link)
     export PATH=${config.systemd.package}/lib/systemd:$PATH
     # shellcheck disable=SC2086 # one word per link

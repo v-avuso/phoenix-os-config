@@ -237,6 +237,12 @@ let
 in
 {
   options.phoenix.agent.gui.sharedState.enable = lib.mkEnableOption "one-active GUI sharing of native metadata and prepared history (trusted frontend access)";
+  options.phoenix.agent.gui.hyprlandLua = lib.mkOption {
+    type = lib.types.lines;
+    readOnly = true;
+    default = builtins.readFile ./gui-window.lua;
+    description = "Hyprland rules for the sandboxed window, for the desktop to load.";
+  };
   config = {
     environment.systemPackages = [ launcher ];
     system.build.phoenixAgentGui = launcher;
@@ -244,7 +250,6 @@ in
     system.build.phoenixAgentGuiWrapper = wrapped;
     system.build.phoenixAgentGuiDesktop = desktop;
     home-manager.users.${user.name} = {
-      _module.args.phoenixAgentGuiHyprLua = builtins.readFile ./gui-window.lua;
       systemd.user.sockets.phoenix-agent-gui = socket "Fixed sandbox app-server relay for ChatGPT Community" "phoenix-agent-gui";
       systemd.user.services."phoenix-agent-gui@" =
         service "OpenShell app-server stdio relay" ./gui-relay.py;

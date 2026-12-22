@@ -19,7 +19,7 @@ pkgs.testers.runNixOSTest {
     environment.systemPackages = [ commands ];
     # Skip only the ten-minute wait; path trigger and recording stay real.
     systemd.services.phoenix-record-boot.serviceConfig.ExecStart =
-      lib.mkForce "${config.system.build.phoenixGenerations} record-boot";
+      lib.mkForce "${config.phoenix.generations.command} record-boot";
   };
   testScript = ''
     machine.wait_for_unit("multi-user.target")

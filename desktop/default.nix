@@ -31,7 +31,6 @@ in
     {
       config,
       osConfig,
-      phoenixAgentGuiHyprLua,
       ...
     }:
     let
@@ -54,7 +53,7 @@ in
           extraLua = lib.concatStringsSep "\n" [
             cfg.gameWindows.lua
             cfg.kando.lua
-            phoenixAgentGuiHyprLua
+            osConfig.phoenix.agent.gui.hyprlandLua
             cfg.workspaces.lua
           ];
         };

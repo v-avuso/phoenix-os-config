@@ -50,11 +50,6 @@ update at 21:00 can prepare it again for the following start.
 
 5. Start the timer again: `sudo systemctl start phoenix-updates.timer`.
 
-## Follow-up
-
-Two modules still depend on another without an option, and the checks miss it: the sandboxed
-Codex app on the normal Codex module, and Secure Boot on the cleanup module.
-
 ## Kept working
 
 - `codex/nixos-26.11-graphics-trial` is untouched. Replaying it with

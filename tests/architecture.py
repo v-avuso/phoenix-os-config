@@ -18,10 +18,6 @@ COLLECTIONS = ['desktop', 'hardware', 'modules', 'modules/apps', 'modules/apps/g
 OWN_RULES = 'modules/development/ai/'
 # Known exceptions: module -> the path outside that it may read, and why.
 ALLOWED = {
-    'modules/apps/codex-desktop-linux': {
-        'config/updates.json',        # held version
-        'modules/development/ai',     # shares its state with the sandboxed edition
-    },
     'modules/services/updates': {'config/updates.json', '.'},  # patches named in updates.json
     'desktop/hyprland': {'config/updates.json'},               # held compositor version
     'modules/target': {'commands/target.nix'},                 # same script as on the command line
@@ -34,10 +30,17 @@ SHARED_OPTIONS = {
     ('desktop/firefox-window-identity', 'firefox'): 'exists to connect Firefox with session restore',
     ('desktop/firefox-window-identity', 'hyprPersist'): 'see above',
     ('modules/apps/default-apps', 'firefox'): 'the default browser',
-    ('modules/apps/codex-desktop-linux', 'agent'): 'opens the sandboxed edition',
     ('modules/services/updates', 'authorization'): 'part of the reviewed deployment path',
     ('modules/services/updates', 'target'): 'part of the reviewed deployment path',
     ('modules/services/updates', 'firefox'): 'selects the Firefox package',
+}
+
+# Values that pass between modules without an option: (reader, provider) -> why.
+SHARED_VALUES = {
+    ('commands', 'modules/development/ai'): 'the clients of the reviewed deployment path',
+    ('modules/services/updates', 'modules/development/ai'): 'part of the reviewed deployment path',
+    ('modules/services/updates', 'modules/target'): 'part of the reviewed deployment path',
+    ('modules/development/ai', 'modules/target'): 'part of the reviewed deployment path',
 }
 
 
@@ -48,6 +51,29 @@ def module_of(name):
     owner = max(owners, key=len)
     rest = name[len(owner) + 1:].split('/')
     return f'{owner}/{rest[0]}' if len(rest) > 1 else None
+
+
+def hidden_links(sources):
+    """Module arguments, `system.build.phoenix*` and `services.phoenix*` used outside their module."""
+    def place(name):
+        return module_of(name) or name.split('/')[0]
+
+    links = set()
+    for provided, used in (
+            (r'_module\.args\.(\w+)\s*=', r'(?<![\w.])(\w+)\b'),
+            (r'system\.build\.(phoenix\w+)\s*=', r'system\.build\.(phoenix\w+)\b(?!\s*=[^=])'),
+            (r'options\.services\.(phoenix\w+)', r'(?<!options\.)\bservices\.(phoenix\w+)')):
+        providers = {}
+        for name, text in sources.items():
+            for value in re.findall(provided, text):
+                providers.setdefault(value, set()).add(place(name))
+        for name, text in sources.items():
+            if 'options' in provided and place(name) == 'hosts':
+                continue  # Setting options is what a host is for.
+            for value in set(re.findall(used, text)) & providers.keys():
+                if place(name) not in providers[value]:
+                    links |= {(name, place(name), provider, value) for provider in providers[value]}
+    return links
 
 
 class ArchitectureTests(unittest.TestCase):
@@ -84,6 +110,27 @@ class ArchitectureTests(unittest.TestCase):
                 if owner.get(option, module) != module and not {('*', option), (module, option)} & SHARED_OPTIONS.keys():
                     self.fail(f'{name} uses phoenix.{option} of {owner[option]}. Give {module} its own option '
                               f'and set it in the parent folder\'s default.nix or in the host.')
+
+    def test_modules_have_no_hidden_links(self):
+        sources = {name: re.sub(r'#.*', '', (ROOT / name).read_text()) for name in FILES
+                   if name.endswith('.nix') and '/tests/' not in name and not name.startswith('tests/')}
+        for name, text in sources.items():
+            self.assertNotRegex(text, r'_module\.args\s*=', f'{name}: write _module.args.NAME, so its use is found')
+        links = hidden_links(sources)
+        for name, module, provider, value in sorted(links):
+            self.assertIn((module, provider), SHARED_VALUES, f'{name} uses {value} of {provider}. Declare an '
+                          f'option there and connect it in the parent folder\'s default.nix or in the host.')
+        self.assertEqual(set(SHARED_VALUES), {link[1:3] for link in links}, 'remove exceptions nobody needs')
+
+    def test_hidden_links_are_found(self):
+        provider = {'modules/a/default.nix': '_module.args.tool = 1; system.build.phoenixA = 2; '
+                                             'options.services.phoenixB.enable = 3; use tool'}
+        for name, text, value in (('desktop/b/default.nix', '{ tool, ... }: tool', 'tool'),
+                                  ('hosts/pc/default.nix', 'x = config.system.build.phoenixA;', 'phoenixA'),
+                                  ('modules/b/default.nix', 'services.phoenixB.enable = true;', 'phoenixB')):
+            links = hidden_links(provider | {name: text})
+            self.assertEqual({(name, 'modules/a', value)}, {(link[0], link[2], link[3]) for link in links})
+        self.assertEqual(set(), hidden_links(provider | {'hosts/pc/default.nix': 'services.phoenixB.enable = true;'}))
 
     def test_every_module_folder_is_loaded(self):
         """Both halves are found by name; a folder with neither would silently do nothing."""
@@ -159,7 +206,7 @@ class ArchitectureTests(unittest.TestCase):
                 if name.startswith(module + '/') and name.endswith('.md'):
                     for link in re.findall(r'\]\((\.\.[^)#\s]*)', (ROOT / name).read_text()):
                         target = os.path.normpath(os.path.join(os.path.dirname(name), link))
-                        self.assertTrue(target.startswith(module), f'{name} links to {link} outside the module')
+                        self.assertTrue((target + '/').startswith(module + '/'), f'{name} links to {link} outside the module')
 
     def test_readme_lists_published_modules(self):
         """A repository is linked exactly when phoenix-push publishes it."""
