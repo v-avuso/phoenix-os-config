@@ -59,8 +59,9 @@ use `phoenix-boot` and reboot. See [desktop safety](../modules/desktop-base/READ
   of the disks. It works once its keys are enrolled in the firmware; `bootctl status`
   shows the state.
 - **Observing only:** OpenSnitch records outgoing connections and blocks nothing. Read
-  them with `journalctl -t opensnitchd --since '30 days ago' --all -o json`. They
-  contain private information and are kept for at most 30 days.
+  them with `journalctl -t opensnitch --since '30 days ago' --all -o json`. They
+  contain private information and are kept for at most 30 days. There is no window,
+  because the root daemon would accept orders from it.
 - **Agents:** what they may do is described in [agent containment](AGENT_SANDBOX.md).
 
 ## Signed commits

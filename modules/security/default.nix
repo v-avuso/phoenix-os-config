@@ -72,6 +72,9 @@
       InterceptUnknown = false;
       LogUTC = true;
       LogMicro = true;
+      # No desktop window: the daemon runs as root and accepts configuration from
+      # it, while every program of the user could take its place. Read the journal.
+      Server.Address = "";
       Server.Loggers = [
         {
           Name = "syslog";
