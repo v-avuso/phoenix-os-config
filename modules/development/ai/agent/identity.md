@@ -141,111 +141,30 @@ desktop HTTP/app-server, interactive CLI, resize/interrupt/EOF/close cleanup and
 restart. Verify Native CLI/auth/Polkit separately and no AI-disabled sandbox
 activation bypass. Keep OFF until the entire workflow passes.
 
-## Isolated distinct-UID transport and broker slice
+## State of the VM trials
 
-The on-demand [identity peer VM](tests/identity-peer.nix) passed; evidence is
-`/nix/store/69sjnz0v464x0dqy6647908f3y740ask-vm-test-run-phoenix-identity-peer/evidence`.
-It imports the actual identity/broker modules and verifies operator UID1000 through
-the fixed launcher/SCM_RIGHTS service to agent UID980 and one real bounded kernel
-journal diagnostic. Direct operator/outsider broker sockets are reachable but
-execution is denied with matching audit records. Actual `ProtectHome`/narrow binds,
-workspace ACL/default inheritance, separate stdio/status, malformed-rights rejection,
-outside-workspace refusal and cancellation/child reaping pass. Noninteractive probes
-use explicit pipes/DEVNULL; real interactive PTY acceptance remains separate.
+[Both VM tests](tests/README.md) use the real identity and broker modules.
 
-Gateway/Podman readiness and the post-transport OpenShell backend are fixed doubles.
-Only the real ACL helper runs, not full migration/setup. No retained credentials,
-model, actual OpenShell worker, GUI/history or host enablement are exercised. This
-proves a dedicated-UID slice for OpenShell only. Exact Codex-only admission spanning
-Native and contained CLI is not implemented; Native retains the operator identity
-and human recovery contract. The identity option stays OFF pending the full workflow.
+- **`identity-peer.nix` passes:** operator to launcher to agent user to one real diagnostic.
+  Direct access by the operator or an outsider is denied and audited. OpenShell is a stand-in.
+- **`identity-openshell.nix`, `mode = "podman"`, passes:** protected storage, `keep-id` mapping and
+  workspace ownership.
+- **`mode = "gateway"` fails at the last step:** the whole chain works, but the deleted sandbox is
+  still listed by the gateway after 180 seconds although its containers are gone.
 
+About that failure: `openshell sandbox delete` returns 0 also when the cleanup is only
+accepted. The record is removed later, when the gateway sees Podman's removal event. Why it
+stays is unknown. Next, read the phase of the remaining record and the errors of deletion and
+event watcher. Keep the test's demand that the record disappears.
 
-## Protected Podman keep-id gate
+Learned on the way, and easy to undo by accident:
 
-The [protected Podman VM gate](tests/identity-openshell.nix) passed with fresh
-UID980 storage and the unmodified identity service User/environment, `ProtectHome`,
-narrow binds and `Delegate` settings. Evidence is
-`/nix/store/salj3rjbxrqik603jpwrr341i7wbvwxa-vm-test-run-phoenix-identity-openshell-podman-gate/evidence`.
-The SHA/config-ID-verified cached small public workload loaded through the real
-remote API, created/started with keep-id, and executed as container UID1000 with
-host UID980 workspace ownership. Operator access through inherited ACLs passed;
-forced removal succeeded and the named-container query was empty. No host state,
-credentials, gateway, model or migration participated.
+- OpenShell rejects configuration behind a symlink, so it gets the store path, not `/etc`.
+- Podman calls `systemd-run --user` by name, so systemd must be in the service's `PATH`.
+- The agent's user manager needs the same home masking as its services. Desktop units such as
+  PipeWire are excluded for it with `ConditionUser=!phoenix-agent`.
+- The optional health check (`healthCheckInterval`) of OpenShell reports unhealthy when it is
+  called by hand. Production does not use it.
 
-The fixture also has explicit `mode = "gateway"` with verified cached runtime and
-supervisor records. The first run exposed strict OpenShell 0.1.2 preflight rejection
-of the NixOS `/etc` configuration symlink. Protected and native gateways now receive
-the same direct generated immutable configuration path; the strict preflight is
-unchanged. The owning config is passed as `phoenixAgentGatewayConfig` to avoid a
-runtime copy or divergent configuration.
-
-Protected Podman now requires the standard UID980 user manager and uses canonical
-`/run/user/980`, retaining its private API socket and persistent HOME/config/data
-paths. The per-UID manager drop-in inherits the same `ProtectHome=tmpfs` and narrow
-binds (including only its own real runtime directory); its healthcheck children
-therefore keep the protected storage environment and home boundary. No linger or
-operator-manager change is introduced. Additive `ConditionUser=!phoenix-agent`
-drop-ins exclude global GCR, PipeWire/Pulse, speech-dispatcher and generic Podman
-services/sockets while preserving upstream/operator conditions and D-Bus/tmpfiles.
-
-The bounded VM passed actual manager environment/storage and unrelated-home masking,
-representative desktop-unit exclusion/operator condition, dependency ordering, real
-gateway readiness and synthetic TLS registration. The fixed PATH explicitly includes
-systemd because Podman invokes `systemd-run --user` by name. Operator → fixed launcher
-→ actual transport UID980 → real sandbox UID1000 → host-UID980 workspace write and
-real broker audit UID980 passed through a fixed test exec bridge. Direct operator
-and outsider socket access was denied with matching kernel-UID audit records.
-
-Primary gateway mode defaults `healthCheckInterval = null`, matching production's
-absent regular-health setting. The actual launcher/sandbox/workspace/broker chain
-passes. Cleanup uses authenticated `openshell sandbox delete identity-gateway`,
-keeping the gateway/attached stream alive, then independently checks captured
-container UUIDs, owned timers and gateway-record disappearance. Deletion/disappearance
-have one 180-second diagnostic budget, followed by separately bounded client
-reap/gateway stop and script/global caps of 300/360 seconds. This is diagnostic
-headroom, not acceptable ordinary-shutdown latency; the 45-second safety net is unchanged.
-
-The current gate remains red at `cleanup-disappearance/gateway-disappearance-timeout`.
-One diagnostic rerun from frozen source `9frgill8…` used primary gateway mode with
-`healthCheckInterval = null`. Delete returned 0 in 0.647s; after the unchanged
-180s cleanup budget, `remainingContainerCount = 0` and
-`capturedGatewayIdCount = 1`. The surviving predicate is the captured gateway
-record, not a captured container. The later owned-timer assertion was not reached.
-The chain and broker positive/negative checks ran before cleanup; no complete
-primary cleanup pass is claimed. Exact failed derivation:
-`/nix/store/2wkm7v829r6s5y9fcl45d1pbh8mjw0rc-vm-test-run-phoenix-identity-openshell-gateway-gate.drv`.
-
-Pinned CLI `run.rs::sandbox_list` prints IDs returned by ListSandboxes, so an ID
-remaining in that result is not proof of a live container. Delete acknowledgement
-and durable gateway-record disappearance are distinct. Pinned `run.rs` accepts
-both Completed and Accepted (cleanup pending) as successful deletion;
-`compute/mod.rs` leaves final store removal to the Podman removal-event watcher
-when the record still exists. This explains why exit 0 alone is insufficient; it
-does not establish why this captured record survived the deadline. The record's terminal/
-Deleting phase and reason for retention were not captured; no upstream cause is
-established. Next inspect the captured record's bounded phase plus deletion/
-watcher error categories in a separately authorized isolated diagnostic. Keep the
-captured-ID absence assertion and 45s safety net unchanged. The tested fixture
-Nix/Python and `identity.nix` are byte-identical after advancing to merged main
-`8fbee57`; this does not claim whole combined-source VM acceptance.
-
-The optional `healthCheckInterval = 10` reproducer configures supported supervisor
-regular healthchecks in this fixture only; it retains its strict timer/manual
-assertions. A timer-driven `Health.Log` recorded success/healthy before manual
-invocation, but the following remote manual check returned 1/unhealthy. That
-optional diagnostic remains red; neither timer nor manual regular-health acceptance
-is counted toward primary default acceptance. Its log is
-`/nix/store/rcxzvvv5l5kd7y79jxmqjyv6irypvh89-vm-test-run-phoenix-identity-openshell-gateway-gate.drv`.
-Production configuration and the default Podman-only fixture are unchanged by this
-optional input.
-
-No healthcheck, filesystem or cgroup restriction was relaxed. The fixture requests
-gateway-owned deletion, then requires disappearance before stopping the gateway;
-this red result does not establish full cleanup acceptance, shutdown grace or log
-durability. Only workspace/broker paths and read-only Nix dependencies are requested
-workload mounts; no private control credentials are mounted. The bridge replaces
-Codex/history launcher semantics; the small public image is not the full Codex image.
-Dependency declarations/order are queried; controlled manager-stop behavior was not
-exercised. Full launcher/history, retained authentication,
-GUI/PTY, migration and exact Native Codex admission remain separate and unproved.
+Not covered yet: the full Codex image and launcher, retained login, history, GUI, terminal,
+migration, and a rule that admits only Codex.

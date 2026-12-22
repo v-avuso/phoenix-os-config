@@ -92,12 +92,72 @@ After the updated package is installed, close the contained desktop completely
 and reopen it to run the protected import; no active profile rewrite is needed.
 Actual project visibility after that reopen remains a user acceptance check.
 
-## Acceptance boundary
+## Permission modes in the sandbox
 
-A controlled no-GUI comparison with the existing retained-auth launcher confirmed
-that the installed relay returned the guarded native routing error while
-`getAuthStatus` succeeded. The feature relay returned schema-valid account
-metadata and routing through the same mediated discovery, with external auth
-still usable. Fixtures also reject mediation denial, account ambiguity, malformed
-metadata and unrelated native errors. These establish the bootstrap RPC repair;
-packaged deployment and actual contained-window/login presentation remain pending.
+The sandbox desktop defaults new chats and resumed ordinary workspace chats
+(including **Approve for me**) to **Custom (config.toml)** using its existing worker settings: `danger-full-access`,
+`on-request`, and `auto_review`. OpenShell
+remains the filesystem/network boundary; Codex adds no inner workspace/read-only
+sandbox, and actions permitted by that outer boundary do not acquire automatic
+command review. **Approve for me** supplies a workspace-write override, whose
+nested Bubblewrap user namespace OpenShell denies. The immutable Sandbox desktop
+adapter uses separate permission preference keys;
+Native's package and saved preferences remain unchanged. A chat's current explicit
+or restricted policy outranks stale host-wide preferences; deliberate picker
+changes still apply to that chat. Named/unknown profiles are not automatically
+widened. Read-only
+still requires an unsupported nested sandbox here and needs an operator decision.
+For named/unknown profiles, the preference resolver returns no preference; the
+upstream resume branch then keeps the thread's mode/profile and sends no automatic
+permission override. This is checked through the branch's outgoing fields, not
+only through the resolver result or the displayed picker mode.
+Shared chats retain upstream thread permission history, so verify effective Native
+permissions on return; preference isolation alone is not runtime acceptance.
+
+The permission adapter accepts reviewed file-name aliases and resolver variants,
+while checking every preference writer and the associated resume logic before
+writing any bundle. Caller/reconciliation fragments bind generated identifiers
+consistently across the reviewed expressions; operators, literals and property
+names stay exact, and ambiguous matches or collapsed variable roles are rejected.
+This tolerates minifier renaming without guessing at changed permission behavior
+or introducing a JavaScript rewriting framework. New semantic variants need
+the actual-bundle fixture in `tests/agent-gui-permissions.py` and a system build;
+configuration defaults alone do not replace resume handling or preference isolation.
+The 26.1021.22027 variant preserves upstream inherited defaults for new chats.
+Run `python3 -B modules/development/ai/agent/tests/agent-gui-permission-identifiers.py`
+for renaming/mutation checks; add `--source /path/to/extracted/app.asar` to exercise
+an inherited-default bundle's actual restrictive resume and outgoing permissions.
+
+OpenShell denies new user namespaces on purpose. Do not weaken host sysctls or its seccomp
+filter to make the nested sandbox start, and do not accept rejected L4 credential proposals.
+
+## Shared desktop state
+
+Both reviewed GUI launchers require validated `codex-history-enable` readiness
+and hold one host exclusive GUI lock for the process lifetime. A same-variant
+launch asks the current owner to restore its window; `--new-instance`
+uses the pinned app's existing new-window callback. A cross-variant launch offers
+**Keep current** or **Close and switch** in the running app. Closing uses ordinary
+`app.quit()`, retaining upstream active-work confirmation; cancellation or failure
+keeps the current owner and prevents the new variant from starting. The guard
+waits at most 45 seconds for exclusive-lock release and checks the owner nonce
+before starting. It never forcibly closes an application. The private local owner
+socket accepts only activation, new-window, switch and typed open-link actions.
+Repeated launches forward a single `codex://` or `codex-browser-sidebar://` URI
+(maximum 4096 UTF-8 bytes, no userinfo or whitespace/control characters) through the exact
+pinned second-instance callback, preserving upstream link validation. Other URI
+schemes, multiple links and oversized links fail explicitly without logging link
+contents. Cross-variant links remain in the original startup arguments after the
+old owner closes; cancelling the switch keeps the owner and starts no new app.
+The socket caps JSON messages at 32 KiB, connections at four and each connection
+at an absolute 45-second deadline. Native support has no OpenShell
+dependency; each variant retains its separate Chromium profile.
+The history shared lifecycle lock remains separate and permits CLI clients.
+
+The sandboxed frontend mounts the native `~/.codex` **directory**, so the pinned
+GUI's atomic metadata replacements share projects and chat/project pins. This
+trusts the frontend with native Codex data, including native auth/config files;
+it does not grant that directory to the contained CLI. Chromium profiles stay
+separate. Startup metadata imports are skipped in shared mode. Native GUI keeps
+its native backend, and native CLI remains the independent fallback. Backend
+preferences are still separately owned; this option does not synchronize them.

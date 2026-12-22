@@ -113,7 +113,7 @@ No new root daemon, global sudo interception or generic shell is introduced.
 
 Automatic entries use a reviewed deterministic grant. Human entries enter the
 normal fixed native Polkit helper after a matched root decision. Review entries
-use retained protected Luna/high and the existing isolated reviewer loop with a
+use the configured reviewer and the existing isolated reviewer loop with a
 command-specific policy; root independently validates the complete bound verdict.
 Denial/error never automatically prompts or executes. Explicit override has a
 separate **CRITICAL SECURITY OVERRIDE** immutable helper/action, fresh `auth_admin`
@@ -144,9 +144,9 @@ The fixed cleanup stops/resets that unit, including setsid descendants. It canno
 make arbitrary trusted root code incapable of delegating to other host services.
 
 Command review permits at most two CLI invocations of 120 seconds, one existing
-bounded context round (eight ranges/128 KiB), and a 300-second outer worker bound;
+bounded context round (eight ranges/64 KiB), and a 300-second outer worker bound;
 no automatic retries. Native CLI internal API requests/tokens are not hard capped.
-Deployment review retains its existing 600-second per-invocation default.
+Deployment review has its own limit of 300 seconds per invocation.
 
 An agent may propose a narrow Nix definition/rationale and publish it through the
 existing independent deployment diff review. Grant broadening is an authority
@@ -155,32 +155,10 @@ it is not an automatic adaptive publisher. No recurring unsupported operation
 family is evidenced yet, so the repository installs no live entries. Universal
 arbitrary root requests remain outside this partial closed-registry surface.
 
-The disposable [root/socket fixture](tests/command-root.nix) passed with real root
-UID/socket admission, exact verdict/cache checks, cache expiry/revocation, old-helper
-revocation, actual multicall ELF execution, bounded output and setsid cgroup cleanup.
-Evidence: `/nix/store/3mm3dmvq9c1r3iv56pcvhh2yimgcbgg9-vm-test-run-phoenix-command-root/evidence`.
-The final trial also checks normal-helper rejection of review entries, separate
-critical-route operator checks, and structured request/decision/result audit with
-validated task/reason and cache/new/critical distinctions; output canaries are absent
-from the controller and authorization journals. Socket records use kernel peer UID/PID;
-authenticated helper records use the checked operator UID and helper process PID.
-Its reviewer and native authentication are explicit doubles. It does not prove retained
-model judgment, native Polkit dialog UX, executable dependency safety or host use.
-Keep OFF pending representative real-model/native-auth acceptance and explicit
-approval of the caller boundary. Protected identity is still OFF: shared host UID
-is a limitation, not proof that requests came from Codex or from a human.
-
-The controlled real-model/root-noop trial
-([factory](tests/command-model-trial.nix), fixture committed as `6d219ff`) passed using fixed helper
-`/nix/store/5lwnfqwp3dkhj275yml3d66ismzpb3li-phoenix-command-model-trial` and one
-native Polkit authentication. The actual controller independently reviewed fixed
-`id -u`; the repeated exact request reused approval and returned root UID `0`.
-Receipt `modelInvocations=1` counts one reviewer CLI invocation through the existing
-gate, not independently metered internal API calls, tokens or cost. Owned units/state
-were cleaned, runtime/profile were observed unchanged, and activation was false.
-This controlled helper is not the installed normal or **CRITICAL** command-client
-dialog workflow or protected/exact-Codex caller acceptance. Those remain pending;
-the production registry stays OFF and empty. No retained credentials were copied.
+The [root and socket VM](tests/command-root.nix) and one [real review of a harmless
+command](tests/command-model-trial.nix) pass. Keep the feature off until the normal and the
+critical dialog of the real client were tried and the operator has accepted that every
+program of the desktop user can ask.
 
 ## Future protected policy maintenance
 

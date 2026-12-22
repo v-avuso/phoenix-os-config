@@ -231,77 +231,15 @@ owner baseline advancement/runtime hold, fresh contender baseline and mapped bro
 socket rejection. It does not prove live systemd cgroup, graphical Polkit or VM
 activation acceptance; those remain the final isolated acceptance window.
 
+## Proof in a VM
 
-## On-demand systemd lifetime acceptance
+[`tests/reservation-lifetime.nix`](tests/README.md) passes with the real broker, kernel peer
+identities, installed client and activation helper. It shows that
 
-`tests/reservation-lifetime.nix { pkgs = ...; }` uses locked Nixpkgs'
-`testers.runNixOSTest` (two CPUs, 2 GiB, 120-second global bound). It is not a
-default check. The actual VM passed from source
-`ecd35ed25e419e9f8962353a897c183e200ff6d1`; evidence is in
-`/nix/store/cnwjwkjxy1hy0br7l94mnjhn54h69c0y-vm-test-run-phoenix-reservation-lifetime/evidence`. Build from an exact committed Git-flake source,
-not the checkout path, then select this factory with that flake's locked pkgs.
+- the guarded service survives when the client that started it is killed, and a competitor gets
+  `mutation-still-running`;
+- an expired lease promotes the next task without stopping running work;
+- only the recovery helper can revoke an owner, and no capability reaches the journal.
 
-The guest supplies synthetic immutable source provenance to its own current
-runtime; if its initial system profile is absent, setup points it at that runtime.
-A separate immutable candidate closure contains only a fixed recorder executable
-and matching provenance. Real `recheck_bound`, root ownership checks, default
-Management mapping, activation guard, `activate_reserved`, reservation operation
-and inherited-descriptor child runner execute. No baseline/store/identity methods
-are mocked. Recorder activation only starts a child, waits for a guest release
-marker and records completion; successful recorder execution does not activate
-NixOS or update a profile. On unexpected candidate failure, production rollback
-may reassert the disposable guest configuration; no host path is involved.
-
-After recorder readiness the driver kills only the submitting `systemd-run`
-client. The actual transient service and recorder descendant must survive, reject
-a competing activation helper, finish after release and relinquish exclusion.
-A separate short `Operation.run_child` timeout must kill a delayed descendant
-before it can write after return; subsequent gate entry must succeed. The service
-has a 30-second runtime bound/five-second stop bound; captures retain its unit
-properties and journals even on failure, excluding capability/config/envelopes.
-
-The actual guest run verified the killed process was the submitting `systemd-run`
-client, distinct from the service PID. The real transient helper retained the
-activation guard; its competitor reported `mutation-still-running`, and the unit
-journal recorded successful deactivation. Descendant completion, timeout cleanup
-and subsequent gate reuse assertions passed. The rerun also passed the explicit assertion requiring that exact competitor
-rejection reason.
-That original recorder-only receipt excludes Polkit, broker SO_PEERCRED admission,
-protected identity, real OS activation/rollback and broad reservation workflow
-acceptance; the extended packaged-broker receipt below adds kernel-peer evidence. Production
-reservations remain OFF; every service/state/profile operation above is guest-only.
-
-## Packaged broker and recovery acceptance
-
-The extended `tests/reservation-lifetime.nix` passed using actual broker/reservation
-modules, installed client, kernel peer UIDs and production private state settings.
-Evidence: `/nix/store/5340x28qlgfa8hbb5qg90i6y0asd316w-vm-test-run-phoenix-reservation-lifetime/evidence`;
-the driver completed in 21.79 seconds with a 180-second global bound.
-
-Two task capabilities acquired owned/queued generations through the broker; an
-outsider admitted by socket permissions and a forged operator envelope were denied.
-After submitting-client death the recorder retained the activation guard. Management
-remained responsive; a real two-second renewed lease expired and promoted task two,
-without stopping the recorder, overlapping mutation or triggering rollback. The
-promoted task's independently bound competitor still hit the held guard. The exact
-installed recovery helper revoked its generation; normal-helper recovery and wrong
-operator identity failed. A fresh task then completed recorder activation, retained
-its runtime-validation lease, passed the existing child-timeout/gate-reuse checks
-and explicitly released. All issued capabilities were absent from the guest journal.
-
-The trial exposed missing dynamic-import dependencies: plain `toString` repository
-paths did not retain engine/adapter in the closure. Those files are now individually
-packaged and shared by broker/deployment clients; both native and sandbox deployment
-client derivation closures retain the adapter. No whole-source dependency was added.
-The fixture recreates a consumed competitor envelope with the promoted capability;
-it never replaces the active helper's envelope or reuses revoked authority.
-
-A later disruption inspection extension adds independent cases to this same
-factory; its current full-gate status is described in [disruption evidence](disruption.md#partial-isolated-systemd-evidence).
-The reservation receipt above remains the passed checkpoint.
-
-Activation remains a recorder and provenance synthetic. The real immutable operator
-helper and root socket run, but `PKEXEC_UID` is explicitly doubled: native Polkit
-session authentication/dialogs are not proved. This is not real NixOS activation,
-protected OpenShell, model or broad host workflow acceptance. Production
-reservations remain OFF.
+Activation is recorded there, not executed, and the operator's identity is supplied by the
+test. A real dialog, a real activation under a reservation and protected identity are open.

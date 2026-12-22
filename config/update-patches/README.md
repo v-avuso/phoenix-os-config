@@ -18,7 +18,7 @@ This folder holds only patches without a module of their own:
 [The candidate package recipe](../../modules/development/ai/agent/shutdown/packages.nix)
 applies all three patches to OpenShell 0.1.2 at `6648bd0` for the
 opt-in shutdown ordering feature. Provenance is `08d7c870` and the
-[shutdown validation receipts](../../modules/development/ai/agent/tests/shutdown-cancellation/README.md).
+[description and tests](../../modules/development/ai/agent/shutdown/README.md).
 
 - [supervisor.patch](openshell/supervisor.patch) delivers explicit administrative
   cancellation to an attached client with bounded writer drain. This path

@@ -2,8 +2,8 @@
 
 Technical documentation; user setup and testing: [USER_GUIDE.md](USER_GUIDE.md).
 
-The integration stays in the existing separate-history mode until an explicit
-cold handoff publishes readiness. Before readiness, reviewed Native entry points keep their original locations. Do not enable sharing while it owns this conversation.
+The handoff on this computer is done (2026-10-15); do not repeat it. A new installation keeps
+separate histories until an explicit cold handoff publishes readiness.
 
 ## Upstream layout
 
@@ -74,11 +74,6 @@ reconstructible from rollout files.
 
 ## Bounded live GUI-sharing trial
 
-The original trial used a sharing-OFF recovery closure and a temporary sharing-ON
-configuration. Its primary workflow was accepted, and this repository now enables
-sharing on `main`. See [the recorded acceptance](HANDOFF.md) for the scope of the
-trial. Use reviewed current source for any new trial.
-
 For a new trial, prepare the candidate and a compatible fallback closure before
 closing clients. Verify their history and GUI wrappers, retain a native operator
 terminal, and inventory old sandbox-only state with the metadata-only planner.
@@ -138,7 +133,6 @@ Close and switch; upstream active-work cancellation remains authoritative.
 Permission preference adapters discover semantic owners independently of generated
 asset hashes, while accepting only reviewed resolver/reconciliation logic. Unknown
 logic stops packaging rather than weakening restricted chat policies.
-Installed/live GUI acceptance remains pending; see [limits and usage](README.md#shared-desktop-state-opt-in-gui-acceptance-pending).
 
 `tests/agent-gui-state.py` checks readiness, exclusion, lock retention despite
 child FD closure, failure cleanup and synthetic atomic pin replacement. The
@@ -151,3 +145,10 @@ local format/path compatibility, not actual OpenShell, retained auth or GUI/mode
 acceptance. A representative real trial must check existing and newly saved chats,
 pins, permitted workspace resume, native fallback with OpenShell unavailable, and
 contained CLI denial of native credentials/personal files before enabling daily use.
+
+## Private backup of the first shared chat
+
+`~/.local/state/phoenix-agent-backups/01a0fe72-f176-7fb2-b116-94a49cbd4633/` holds one
+conversation as of 2026-10-15, with checksums and without credentials or databases. It is
+private: keep it out of Git and the Nix store. Neither app imports it by itself; try the
+normal history first, and have any import from it reviewed.

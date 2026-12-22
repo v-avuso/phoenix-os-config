@@ -70,39 +70,10 @@ is read-only; source/fixture checks do not establish live GUI, systemd or Polkit
 acceptance. Sandbox denial of the user bus must remain typed inspection failure,
 never a reason to broaden access merely for validation.
 
-## Isolated systemd evidence
+## Proof in a VM
 
-The existing reservation-lifetime VM now includes a real guest user manager and
-an active idle `kando.service` stand-in. Its generated systemd artifact and synthetic
-immutable HM generation use identical unit bytes; the fixed `hm-setup-env` plus
-one generation argument preserves the strict metadata schema. The actual
-`activate_reserved` helper, reservation operation and stable activation guard permit
-unchanged artifacts and reject changed unit bytes or unsupported HM metadata before
-any recorder invocation. Earlier reservation/client-death/expiry checks still ran.
-No real desktop application or Home Manager migration was exercised.
-
-The full extended reservation-lifetime gate now passes from frozen fixture source
-`/nix/store/gv87hi6aa3k6b4zvgwgrgc7jna6cnzb3-source`, output
-`/nix/store/lhbrki88lza1rg5s9wv0qrpx9bpjl431-vm-test-run-phoenix-reservation-lifetime`.
-The guest runtime-masks `user@1000.service` before stopping it, preventing the
-stdio bridge/PAM from simply restarting the manager. The exact supported query
-`systemctl --user --machine=client@.host show --property=Id --property=ActiveState
--- kando.service` returns 1. Production inspection reports
-`active-unit-query-unavailable`; actual `activate_reserved` returns typed
-`disruption: inspection-required`, with no recorder invocation. Unmask/restart
-restores the active stand-in and unchanged-artifact pass. The full reservation,
-mutation-lifetime, recovery, release and capability-nondisclosure checks finish
-in 23.11s under the existing 210s guest bound.
-
-Stopping the manager alone is not a valid unavailability stimulus: the supported
-bridge can restart it and validly report inactive units. The prior red attempt used
-that invalid stimulus; the new pass proves the bounded query-failure gate, not a
-product repair. Exact operator exception publication/consumption and native Polkit
-acceptance remain pending. No live desktop, real activation or Home Manager
-migration is proved by the recorder.
-
-Deployment's dynamically imported disruption, security-review and routine-update
-helpers are now individually packaged immutable files. Enabled and disabled
-configuration derivation closures retain all three; metal/VM evaluation passes.
-This establishes packaging, not model/updater/runtime acceptance. The guard remains
-OFF and cannot detect arbitrary disruptive activation shell effects.
+The [reservation VM](tests/README.md) also has a real user manager with a stand-in for
+`kando.service`. Unchanged units pass; changed bytes, unknown Home Manager metadata and a failed
+query stop before activation. To provoke a failed query, mask `user@1000.service` before
+stopping it. Stopping alone is not a valid test, because the query starts it again. The operator
+exception through the real dialog is still open.

@@ -90,7 +90,7 @@ Native conversation that must remain alive.
 
 ## Boundaries and initial access
 
-- **CLI files:** only `~/repos/code` and `~/Projects` are mounted writable.
+- **CLI files:** only `~/repos/code`, `~/Projects` and `~/.codex/worktrees` are mounted writable.
   Pictures, SSH keys, private profiles, host authentication, control sockets and
   unrelated home state are omitted. Effective agent policy/source is immutable.
 - **CLI network:** exact OpenAI destinations plus declared public documentation,
@@ -105,7 +105,7 @@ Native conversation that must remain alive.
 - **Diagnostics:** `phoenix-admin --reason "authorized task purpose" OPERATION ...` exposes bounded kernel journal/dmesg,
   selected tracing metadata and selected service status. Kernel logs may contain
   task data or identifiers; this read capability is intentional. Reasons must be
-  nonempty, bounded and contain no control characters; only their hash is audited.
+  nonempty, bounded and contain no control characters. They are kept in the journal as written, so never put a secret in one.
 - **Mutation:** only allowlisted xHCI wakeup settings can change, and only for the
   devices the host names in `phoenix.agent.wakeupDevices`. Cooling and recovery protections remain.
 - **Development:** Nix uses an isolated store/database without the host daemon.
@@ -160,8 +160,7 @@ human/agent identity separation; root authentication remains required.
 OpenShell packages human commands and the separate sandbox broker client. With AI
 review disabled, broker activation requires native host Polkit; the sandbox
 client fails with host guidance. Sources must
-be visible in configured workspace mounts; `~/.codex/worktrees` is absent by default. Enabled-review
-socket routing has existing mounts, but remains without live runtime acceptance.
+be visible in configured workspace mounts, which include `~/.codex/worktrees` here.
 
 Authenticated Phoenix activation commands freeze tracked working-tree edits plus
 Git-visible untracked files; ignored files are excluded. A clean commit is **not**
@@ -176,7 +175,7 @@ whole repository. It checks dangerous authority, executable hooks, destructive
 behavior and private-data exposure rather than code style. Distributor/package
 updates do not generate automatic dependency-review batches. The controller can
 invoke the reviewer at most twice: the first response may request up to eight frozen
-baseline/candidate line ranges, totaling at most 128 KiB; the second must conclude.
+baseline/candidate line ranges, totaling at most 64 KiB; the second must conclude.
 There is no arbitrary shell/network context tool. These are controller invocation
 bounds, not a guarantee about its internal API call count or exact AI cost.
 
@@ -240,12 +239,8 @@ workload cgroups/resource limits remain. This prevents systemd from independentl
 tearing down those scopes while gateway cleanup is running. The existing 45-second
 stop deadline remains a final safety net.
 
-A disposable Podman 5.8.7/crun 1.27.1 trial verified annotation propagation,
-resource limits, TERM handling and a final log line with a 1.96-second concurrent
-stop. It did not run the actual OpenShell supervisor/log RPC or a full shutdown;
-those remain acceptance requirements. See the [disposable regression procedure](../modules/development/ai/agent/shutdown-acceptance.md). Exact pinned OpenShell 0.1.2 has unbounded
-cleanup awaits; which await stalled on October 6 is still unproven. Upgrading to
-0.1.3 does not establish a fix. Do not enable this option just from fixture results.
+VM and scoped host trials pass; the real GUI and the host user manager are open. See
+[what it changes and how it is tested](../modules/development/ai/agent/shutdown/README.md).
 
 ## Auditing, trust and recovery
 
@@ -256,7 +251,8 @@ transcripts cover their respective activity; these are not a complete host
 process-command audit.
 
 The deployment controller journals bounded stages, caller UID/PID, source,
-closure, target, action and reason digest. It omits task content and credentials.
+closure, target and action. The authorization journal adds task label and reason. Neither
+contains source or credentials.
 Private legacy review reports are never read as approval inputs.
 
 The broker authenticates the desktop UID using kernel credentials. Other
