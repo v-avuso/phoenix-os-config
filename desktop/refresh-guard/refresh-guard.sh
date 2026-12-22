@@ -60,10 +60,12 @@ check() {
 
 events() {
     socat -u "UNIX-CONNECT:$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock" - &
+    local hyprland=$!
     gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 &
-    wait -n
+    wait -n || true
     echo "event source exited" >&2
-    kill 0
+    # Not `kill 0`: systemd counts a guard ended by SIGTERM as stopped, not failed.
+    kill "$hyprland" "$!" 2>/dev/null || true
 }
 
 check startup
