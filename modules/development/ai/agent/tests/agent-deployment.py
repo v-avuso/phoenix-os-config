@@ -369,8 +369,7 @@ class DeploymentTests(unittest.TestCase):
                 review.run = mock.Mock(return_value=b'')
                 config = dict(target='metal', work=directory, builderUser='builder', reviewerUser='reviewer',
                               reviewHome='/protected/auth', nix='nix', nixStore='nix-store', baseline=str(baseline),
-                              python='python', controller='controller', configPath='config', systemdRun='systemd-run',
-                              upstreamReviewScript=str(Path(__file__).resolve().parents[5] / 'modules/development/ai/agent/upstream-review.py'))
+                              python='python', controller='controller', configPath='config', systemdRun='systemd-run')
                 request = self.request()
                 def user_command(config, user, argv, run, **kwargs):
                     if argv[:3] == ['nix', 'store', 'add-path']:
