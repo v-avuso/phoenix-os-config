@@ -1,0 +1,29 @@
+# Modules prepared for their own repository; read by commands/phoenix-push.
+# A module without a url is prepared but never published.
+#
+#   [module "name"]
+#     path = <current folder in Phoenix>
+#     url = <repository>
+#     former = <earlier folder/ or file>==><place inside the module>
+#
+# former keeps the history from before a move. When a published module moves,
+# add its old folder as "former = old/folder/==>"; existing lines stay, so
+# the published commits keep their hashes.
+
+[module "phoenix-wow-toolkit"]
+	path = modules/apps/games/wow/AddOns/PhoenixWoWToolkit
+
+[module "phoenix-letter"]
+	path = modules/apps/documents/typst/templates/phoenix-letter
+	former = modules/apps/documents/typst/template-adapters/omd2typst/phoenix-letter.typ==>adapters/omd2typst/phoenix-letter.typ
+	former = modules/apps/documents/typst/DOCU.md==>template/DOCU.md
+	former = modules/apps/documents/typst/tests/dates.typ==>template/tests/dates.typ
+	former = modules/apps/documents/typst/tests/pagination.py==>template/tests/pagination.py
+	former = modules/apps/documents/typst/tests/standalone.typ==>template/tests/standalone.typ
+	former = modules/apps/documents/typst/tests/optional-sender.typ==>template/tests/standalone.typ
+	former = modules/apps/documents/typst/tests/window.py==>template/tests/window.py
+	former = modules/apps/documents/typst/tests/accessibility.py==>tests/accessibility.py
+	former = modules/apps/documents/typst/tests/german-letter.md==>tests/german-letter.md
+	former = modules/apps/documents/typst/tests/layout.py==>tests/layout.py
+	former = modules/apps/documents/typst/tests/omd2typst.cjs==>tests/omd2typst.cjs
+	former = modules/apps/documents/typst/tests/run.py==>tests/run.py

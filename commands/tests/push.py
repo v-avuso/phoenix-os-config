@@ -1,0 +1,118 @@
+"""phoenix-push against disposable local repositories; no network or real remote."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'phoenix-push'
+
+
+class Push(unittest.TestCase):
+    path = 'modules/tool'
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.env = {**os.environ, 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_SYSTEM': '/dev/null',
+                    'GIT_AUTHOR_NAME': 'T', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
+                    'GIT_COMMITTER_NAME': 'T', 'GIT_COMMITTER_EMAIL': 't@example.invalid'}
+        for name in ('origin', 'tool'):
+            self.git('init', '-q', '--bare', '-b', 'main', str(self.root / name), cwd=self.root)
+        self.repo = self.root / 'phoenix'
+        self.git('init', '-q', '-b', 'main', str(self.repo), cwd=self.root)
+        self.git('remote', 'add', 'origin', str(self.root / 'origin'))
+        self.publish()
+        self.commit('modules/tool/a', '1')
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(['git', *args], cwd=cwd or self.repo, env=self.env, check=True,
+                              text=True, capture_output=True).stdout.strip()
+
+    def commit(self, name, content):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'change ' + name)
+
+    def publish(self, former=''):
+        self.commit('config/published-modules', f'[module "tool"]\npath = {self.path}\nurl = {self.root / "tool"}\n{former}')
+
+    def push(self, *args):
+        return subprocess.run([str(SCRIPT), *args], cwd=self.repo, env=self.env,
+                              text=True, capture_output=True)
+
+    def log(self, name):
+        return self.git('log', '--format=%s', 'main', cwd=self.root / name).splitlines()
+
+    def heads(self, name):
+        return self.git('for-each-ref', cwd=self.root / name)
+
+    def test_one_commit_reaches_both_repositories(self):
+        self.assertEqual(self.push().returncode, 0)
+        self.commit('unrelated', 'x')
+        self.commit('modules/tool/a', '2')
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log('tool'), ['change modules/tool/a'] * 2)
+        self.assertEqual(self.git('show', 'main:a', cwd=self.root / 'tool'), '2')
+        self.assertEqual(self.git('rev-parse', 'main', cwd=self.root / 'origin'), self.git('rev-parse', 'main'))
+
+    def test_dry_run_changes_nothing(self):
+        result = self.push('--dry-run')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('would push tool', result.stdout)
+        self.assertEqual(self.heads('origin') + self.heads('tool'), '')
+
+    def test_foreign_commits_stop_everything(self):
+        self.assertEqual(self.push().returncode, 0)
+        other = self.root / 'other'
+        self.git('clone', '-q', str(self.root / 'tool'), str(other), cwd=self.root)
+        (other / 'b').write_text('foreign')
+        self.git('add', 'b', cwd=other)
+        self.git('commit', '-qm', 'foreign', cwd=other)
+        self.git('push', '-q', 'origin', 'main', cwd=other)
+        before = self.heads('origin')
+        self.commit('modules/tool/a', '3')
+        result = self.push()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('commits from elsewhere', result.stderr)
+        self.assertEqual(self.heads('origin'), before)
+
+    def test_moves_keep_history_messages_and_published_hashes(self):
+        body = 'explain the reason\n\nProblem: long text, see 1234567.\n\nApproach: details'
+        (self.repo / 'old.py').write_text('first version\n' * 9)
+        self.git('add', '-A')
+        self.git('commit', '-qm', body)
+        self.git('mv', 'old.py', 'modules/tool/new.py')
+        self.git('commit', '-qm', 'move into the module')
+        self.publish('former = old.py==>new.py\n')
+        self.assertEqual(self.push().returncode, 0)
+        published = self.git('rev-parse', 'main', cwd=self.root / 'tool')
+        self.assertEqual(self.git('log', '--format=%B', '--follow', '--', 'new.py', cwd=self.root / 'tool').split('\n\n\n')[-1], body)
+        # The old path lives on for something else: neither collides nor leaks in.
+        self.commit('old.py', 'unrelated')
+        # Moving the whole module only appends to what is already published.
+        (self.repo / 'tools').mkdir()
+        self.git('mv', 'modules/tool', 'tools/tool')
+        self.path = 'tools/tool'
+        self.publish('former = old.py==>new.py\nformer = modules/tool/==>\n')
+        self.commit('tools/tool/new.py', 'after the move')
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.git('merge-base', '--is-ancestor', published, 'main', cwd=self.root / 'tool')
+        self.assertEqual(self.log('tool')[0], 'change tools/tool/new.py')
+        self.assertEqual(self.git('show', 'main:new.py', cwd=self.root / 'tool'), 'after the move')
+
+    def test_export_writes_a_local_repository(self):
+        target = self.root / 'export'
+        result = self.push('--export', 'tool', str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git('log', '--format=%s', cwd=target), 'change modules/tool/a')
+        self.assertEqual(self.heads('origin') + self.heads('tool'), '')
+
+
+if __name__ == '__main__':
+    unittest.main()

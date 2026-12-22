@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Push main and every published module with one command.
+#
+# Phoenix is the only place where modules are edited. A module repository is a
+# generated view of it: git filter-repo keeps the commits that touched the
+# module, with author, dates and full message, and follows the earlier paths
+# listed in config/published-modules. The same history always yields the same
+# commit hashes, so every push is a fast-forward and nothing is committed twice.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: commands/phoenix-push [--dry-run]
+       commands/phoenix-push --export MODULE DIRECTORY
+
+Pushes main to origin, then each module of config/published-modules that has a
+url to its own repository. --dry-run shows what would be pushed.
+--export writes one module's repository to a new local directory for inspection.
+
+Everything is checked before anything is pushed: an export must equal the
+module's folder on main, and a repository with commits from elsewhere is refused.
+EOF
+}
+fail() { printf 'phoenix-push: %s\n' "$*" >&2; exit 1; }
+
+dry_run='' export_name='' export_dir=''
+case "$#:${1:-}" in
+  0:) ;;
+  1:--dry-run) dry_run=1 ;;
+  1:-h|1:--help) usage; exit 0 ;;
+  3:--export) export_name=$2 export_dir=$(realpath -m "$3")
+    [ ! -e "$export_dir" ] || fail "$export_dir already exists" ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+here=$(dirname "$(realpath "$0")")
+root=$(git rev-parse --show-toplevel)
+if ! command -v git-filter-repo >/dev/null; then
+  exec nix shell --inputs-from "$root" nixpkgs#git-filter-repo --command "$0" "$@"
+fi
+cd "$root"
+# An export may show a branch; a push always publishes main, never local edits.
+revision=refs/heads/main
+[ -z "$export_name" ] || revision=HEAD
+source=$(git rev-parse --verify --quiet "$revision^{commit}") || fail "no $revision"
+setting() { git config --blob "$source:config/published-modules" "$@"; }
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Write module $1 as a bare repository to $2.
+export_module() {
+  local path
+  path=$(setting --get "module.$1.path") || fail "unknown module $1"
+  path=${path%/}
+  git clone --quiet --bare --shared "$root" "$2"
+  git -C "$2" for-each-ref --format='delete %(refname)' | git -C "$2" update-ref --stdin
+  git -C "$2" update-ref refs/heads/main "$source"
+  git -C "$2" symbolic-ref HEAD refs/heads/main
+  # Messages stay byte-identical: hashes they mention refer to Phoenix.
+  PHOENIX_PUBLISH_PATHS="$path
+$(setting --get-all "module.$1.former" || true)" \
+    git -C "$2" filter-repo --force --quiet --preserve-commit-hashes --preserve-commit-encoding \
+    --replace-refs delete-no-add --commit-callback "$here/publish-paths.py" >/dev/null
+  [ "$(git -C "$2" rev-parse 'main^{tree}')" = "$(git rev-parse "$source:$path")" ] ||
+    fail "the export of $1 differs from $path; a former path still exists or collides"
+}
+
+if [ -n "$export_name" ]; then
+  export_module "$export_name" "$work/export"
+  git clone --quiet --no-local "$work/export" "$export_dir"
+  git -C "$export_dir" remote remove origin
+  printf '%s: %s commits in %s\n' "$export_name" "$(git -C "$export_dir" rev-list --count HEAD)" "$export_dir"
+  exit 0
+fi
+
+names=() urls=()
+while read -r key url; do
+  [ -n "$key" ] || continue
+  name=${key#module.} name=${name%.url}
+  export_module "$name" "$work/$name"
+  remote=$(git ls-remote "$url" refs/heads/main) || fail "cannot read $url"
+  remote=${remote%%[[:space:]]*}
+  if [ -n "$remote" ] && ! git -C "$work/$name" merge-base --is-ancestor "$remote" main 2>/dev/null; then
+    fail "$url does not continue the export of $name: it has commits from elsewhere, or the former paths changed"
+  fi
+  names+=("$name") urls+=("$url")
+done < <(setting --get-regexp '^module\..*\.url$' || true)
+
+if [ -n "$dry_run" ]; then
+  printf 'would push main -> origin\n'
+  for i in "${!names[@]}"; do printf 'would push %s -> %s\n' "${names[$i]}" "${urls[$i]}"; done
+  exit 0
+fi
+git push origin main
+for i in "${!names[@]}"; do
+  git -C "$work/${names[$i]}" push "${urls[$i]}" main
+done
