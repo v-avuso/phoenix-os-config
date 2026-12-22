@@ -11,3 +11,9 @@
   the selected upstream source provides equivalent behavior and the
   [session fixture](../tests/hypr-persist.nix) plus a
   reboot with three Firefox windows on separate monitors pass.
+- [quote-restored-commands.patch](quote-restored-commands.patch) quotes saved
+  directories, browser profiles and program names, because restored commands run
+  through a shell. Processes in another mount namespace, such as sandboxed ones, no
+  longer choose a command by their arguments; such an app needs a desktop entry or
+  `phoenix.hyprPersist.launchCommands`. Applies on top of the patch above and
+  contains its own tests. Remove it when upstream quotes these values itself.

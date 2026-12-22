@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.phoenix.hyprPersist;
-  # Pinned upstream plus one local patch (see patches/README.md): saved title
+  # Pinned upstream plus local patches (see patches/README.md): saved title
   # identities let same-class windows return to their own workspaces, and
   # splash superseding during layout restore is limited to listed classes so
   # a browser restoring several windows never loses one.
@@ -15,7 +15,10 @@ let
     version = "0.1.2";
     src = cfg.source;
     cargoLock.lockFile = cfg.source + "/Cargo.lock";
-    patches = [ ./patches/window-identity-splash-allowlist.patch ];
+    patches = [
+      ./patches/window-identity-splash-allowlist.patch
+      ./patches/quote-restored-commands.patch
+    ];
     nativeBuildInputs = [
       pkgs.python3
       pkgs.mold

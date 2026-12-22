@@ -1,0 +1,354 @@
+diff --git a/src/core/restore.rs b/src/core/restore.rs
+index 997cc12..93ef725 100644
+--- a/src/core/restore.rs
++++ b/src/core/restore.rs
+@@ -13,6 +13,7 @@ use crate::core::state::normalize_address;
+ use crate::ipc::client::HyprCtl;
+ use crate::ipc::event_listener::parse_event;
+ use crate::models::{HyprEvent, SessionFile, TrackedWindow, WindowEntry};
++use crate::shell::shell_word;
+ 
+ const WINDOW_APPEAR_TIMEOUT: Duration = Duration::from_secs(15);
+ 
+@@ -2012,18 +2013,19 @@ fn build_launch_cmd(window: &WindowEntry) -> String {
+ 
+     terminal_cwd_flag(&cmd).map_or_else(
+         || {
+-            let escaped = shell_escape(cwd);
+-            format!("sh -c 'cd {escaped} && exec {cmd}'")
++            let inner = format!("cd {} && exec {cmd}", shell_word(cwd));
++            format!("sh -c {}", shell_word(&inner))
+         },
+         |flag| {
+             let clean = strip_single_instance_flags(&cmd);
+-            format!("{clean} {flag}{cwd}")
++            format!("{clean} {}", shell_word(&format!("{flag}{cwd}")))
+         },
+     )
+ }
+ 
+ fn strip_single_instance_flags(cmd: &str) -> String {
+-    cmd.split_whitespace()
++    // Split at single spaces, so that spaces inside a quoted path survive.
++    cmd.split(' ')
+         .filter(|arg| !SINGLE_INSTANCE_FLAGS.contains(arg))
+         .collect::<Vec<_>>()
+         .join(" ")
+@@ -2048,10 +2050,6 @@ fn terminal_cwd_flag(launch_cmd: &str) -> Option<&'static str> {
+         .map(|(_, flag)| *flag)
+ }
+ 
+-fn shell_escape(s: &str) -> String {
+-    format!("'{}'", s.replace('\'', "'\\''"))
+-}
+-
+ /// Before restoring windows, move each workspace to the monitor it was
+ /// originally saved on. Only binds to monitors that are currently connected;
+ /// workspaces targeting unavailable monitors get default Hyprland placement
+@@ -2336,6 +2334,51 @@ mod tests {
+         );
+     }
+ 
++    /// Run a launch command like Hyprland does, with `foot` and `app` as stubs
++    /// that print their last argument or directory.
++    fn run_launch_cmd(cmd: &str, dir: &std::path::Path) -> String {
++        use std::os::unix::fs::PermissionsExt;
++        for (name, body) in [("foot", "printf %s \"$1\""), ("app", "pwd")] {
++            let path = dir.join(name);
++            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
++            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
++        }
++        let _guard = crate::shell::CHILD_SHELLS.lock();
++        let path = format!("{}:{}", dir.display(), std::env::var("PATH").unwrap());
++        let output = std::process::Command::new("sh")
++            .args(["-c", cmd])
++            .env("PATH", path)
++            .current_dir(dir)
++            .output()
++            .unwrap();
++        String::from_utf8(output.stdout)
++            .unwrap()
++            .trim_end()
++            .to_string()
++    }
++
++    #[test]
++    fn directory_name_is_never_run_as_shell_code() {
++        let temp = tempfile::tempdir().unwrap();
++        let bin = temp.path().canonicalize().unwrap();
++        for name in ["a$(touch pwned)  b", "a'; touch pwned; '", "a`touch pwned`"] {
++            let cwd = bin.join(name);
++            std::fs::create_dir(&cwd).unwrap();
++            let cwd = cwd.to_str().unwrap();
++            for (app, expected) in [
++                ("foot", format!("--working-directory={cwd}")),
++                ("app", cwd.to_string()),
++            ] {
++                let entry = make_entry(app, app, None, Some(cwd));
++                for cmd in [build_launch_cmd(&entry), build_bsp_launch_cmd(&entry)] {
++                    assert_eq!(run_launch_cmd(&cmd, &bin), expected, "{cmd}");
++                    assert!(!bin.join("pwned").exists(), "{cmd}");
++                    assert!(!std::path::Path::new(cwd).join("pwned").exists(), "{cmd}");
++                }
++            }
++        }
++    }
++
+     #[test]
+     fn build_cmd_profile_does_not_affect_cwd() {
+         let entry = make_entry("ghostty", "ghostty", None, Some("/tmp"));
+diff --git a/src/main.rs b/src/main.rs
+index 3506c4e..4ec323f 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -3,6 +3,7 @@ mod core;
+ mod ipc;
+ mod models;
+ mod resolver;
++mod shell;
+ 
+ #[cfg(test)]
+ mod tests;
+diff --git a/src/resolver/cwd.rs b/src/resolver/cwd.rs
+index f08db49..c702686 100644
+--- a/src/resolver/cwd.rs
++++ b/src/resolver/cwd.rs
+@@ -81,6 +81,7 @@ mod tests {
+ 
+     #[test]
+     fn own_process_has_no_shell_child() {
++        let _guard = crate::shell::CHILD_SHELLS.lock();
+         let pid = i64::from(std::process::id());
+         assert!(resolve_all_shell_cwds(pid).is_empty());
+     }
+diff --git a/src/resolver/flatpak.rs b/src/resolver/flatpak.rs
+index fa10a1e..4b9ad81 100644
+--- a/src/resolver/flatpak.rs
++++ b/src/resolver/flatpak.rs
+@@ -1,3 +1,10 @@
++fn is_app_id(name: &str) -> bool {
++    name.starts_with(|c: char| c.is_ascii_alphanumeric())
++        && name
++            .chars()
++            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
++}
++
+ /// Detect if a process is running inside a Flatpak sandbox by inspecting its cgroup.
+ /// Returns the Flatpak application ID if found.
+ pub fn detect_flatpak_app(pid: i64) -> Option<String> {
+@@ -7,7 +14,7 @@ pub fn detect_flatpak_app(pid: i64) -> Option<String> {
+     // Flatpak cgroup entries look like:
+     // 0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.mozilla.firefox-12345.scope
+     for line in content.lines() {
+-        if let Some(app_id) = extract_flatpak_id(line) {
++        if let Some(app_id) = extract_flatpak_id(line).filter(|id| is_app_id(id)) {
+             return Some(app_id);
+         }
+     }
+@@ -18,7 +25,7 @@ pub fn detect_flatpak_app(pid: i64) -> Option<String> {
+         for line in info.lines() {
+             if let Some(name) = line.strip_prefix("name=") {
+                 let name = name.trim();
+-                if !name.is_empty() {
++                if is_app_id(name) {
+                     return Some(name.to_string());
+                 }
+             }
+@@ -51,6 +58,14 @@ pub fn extract_flatpak_id(cgroup_line: &str) -> Option<String> {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn only_real_application_ids() {
++        assert!(is_app_id("org.mozilla.firefox"));
++        for name in ["", "--command=sh", "a.b; id", "a.b$(id)"] {
++            assert!(!is_app_id(name), "{name}");
++        }
++    }
++
+     #[test]
+     fn extract_standard_firefox() {
+         assert_eq!(
+diff --git a/src/resolver/proc.rs b/src/resolver/proc.rs
+index d7cd39a..e1f6004 100644
+--- a/src/resolver/proc.rs
++++ b/src/resolver/proc.rs
+@@ -1,12 +1,24 @@
+ use std::path::Path;
+ 
++use crate::shell::shell_word;
++
+ const INTERPRETER_PREFIXES: &[&str] = &[
+     "python3", "python", "node", "electron", "ruby", "perl", "java", "sh", "bash", "zsh", "fish",
+     "env",
+ ];
+ 
++/// A sandboxed process has its own mount namespace: its paths name other files
++/// here, and it must not choose a command that runs outside its sandbox.
++fn same_mount_namespace(pid: i64) -> bool {
++    let namespace = |pid: &str| std::fs::read_link(format!("/proc/{pid}/ns/mnt")).ok();
++    namespace("self").is_some_and(|own| namespace(&pid.to_string()) == Some(own))
++}
++
+ /// Try to resolve a launch command from /proc/<pid>/cmdline.
+ pub fn resolve_from_proc(pid: i64) -> Option<String> {
++    if !same_mount_namespace(pid) {
++        return None;
++    }
+     let cmdline_path = format!("/proc/{pid}/cmdline");
+     let raw = std::fs::read(&cmdline_path).ok()?;
+ 
+@@ -59,16 +71,16 @@ pub fn resolve_from_args(args: &[String], which_fn: &dyn Fn(&str) -> bool) -> Op
+ 
+     if program.starts_with('/') {
+         if which_fn(&basename) {
+-            return Some(basename);
++            return Some(shell_word(&basename));
+         }
+-        return Some(program.clone());
++        return Some(shell_word(program));
+     }
+ 
+     if which_fn(&basename) {
+-        return Some(basename);
++        return Some(shell_word(&basename));
+     }
+ 
+-    Some(program.clone())
++    Some(shell_word(program))
+ }
+ 
+ fn which_exists(name: &str) -> bool {
+@@ -87,6 +99,25 @@ fn which_exists(name: &str) -> bool {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn program_name_is_one_shell_word() {
++        let args = vec!["x; id".to_string()];
++        assert_eq!(
++            resolve_from_args(&args, &|_| false).as_deref(),
++            Some("'x; id'")
++        );
++        assert_eq!(
++            resolve_from_args(&args, &|_| true).as_deref(),
++            Some("'x; id'")
++        );
++    }
++
++    #[test]
++    fn unreadable_mount_namespace_counts_as_foreign() {
++        assert!(same_mount_namespace(i64::from(std::process::id())));
++        assert!(!same_mount_namespace(999_999_999));
++    }
++
+     fn s(val: &str) -> String {
+         val.to_string()
+     }
+diff --git a/src/resolver/profile.rs b/src/resolver/profile.rs
+index fceafa3..12e97d8 100644
+--- a/src/resolver/profile.rs
++++ b/src/resolver/profile.rs
+@@ -1,5 +1,7 @@
+ use std::path::Path;
+ 
++use crate::shell::shell_word;
++
+ const FIREFOX_BROWSERS: &[&str] = &[
+     "firefox",
+     "firefox-esr",
+@@ -145,13 +147,13 @@ fn extract_firefox_profile(args: &[String]) -> Option<String> {
+         let arg = &args[i];
+ 
+         if arg == "-P" && i + 1 < args.len() {
+-            profile_flag = Some(format!("-P {}", args[i + 1]));
++            profile_flag = Some(format!("-P {}", shell_word(&args[i + 1])));
+             i += 2;
+             continue;
+         }
+ 
+         if (arg == "--profile" || arg == "-profile") && i + 1 < args.len() {
+-            profile_flag = Some(format!("-profile {}", args[i + 1]));
++            profile_flag = Some(format!("-profile {}", shell_word(&args[i + 1])));
+             i += 2;
+             continue;
+         }
+@@ -160,7 +162,7 @@ fn extract_firefox_profile(args: &[String]) -> Option<String> {
+         if let Some(name) = arg.strip_prefix("-P")
+             && !name.is_empty()
+         {
+-            profile_flag = Some(format!("-P {name}"));
++            profile_flag = Some(format!("-P {}", shell_word(name)));
+         }
+ 
+         if arg == "-no-remote" || arg == "--no-remote" {
+@@ -182,7 +184,7 @@ fn extract_firefox_profile(args: &[String]) -> Option<String> {
+ fn extract_chromium_profile(args: &[String]) -> Option<String> {
+     for arg in args {
+         if arg.starts_with("--profile-directory=") {
+-            return Some(arg.clone());
++            return Some(shell_word(arg));
+         }
+     }
+     None
+@@ -192,6 +194,22 @@ fn extract_chromium_profile(args: &[String]) -> Option<String> {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn profile_is_one_shell_word() {
++        for (args, expected) in [
++            (["firefox", "-P", "x; id"], "-P 'x; id'"),
++            (["firefox", "--profile", "/a$(id)"], "-profile '/a$(id)'"),
++            (["firefox", "-Px;id", ""], "-P 'x;id'"),
++            (
++                ["chromium", "--profile-directory=a;id", ""],
++                "'--profile-directory=a;id'",
++            ),
++        ] {
++            let args: Vec<String> = args.iter().map(|&a| a.to_string()).collect();
++            assert_eq!(detect_profile_from_args(&args).as_deref(), Some(expected));
++        }
++    }
++
+     fn s(val: &str) -> String {
+         val.to_string()
+     }
+@@ -312,7 +330,7 @@ mod tests {
+         let args = vec![s("chromium"), s("--profile-directory=Profile 1")];
+         assert_eq!(
+             detect_profile_from_args(&args),
+-            Some(s("--profile-directory=Profile 1"))
++            Some(s("'--profile-directory=Profile 1'"))
+         );
+     }
+ 
+@@ -330,7 +348,7 @@ mod tests {
+         let args = vec![s("brave-browser"), s("--profile-directory=Profile 2")];
+         assert_eq!(
+             detect_profile_from_args(&args),
+-            Some(s("--profile-directory=Profile 2"))
++            Some(s("'--profile-directory=Profile 2'"))
+         );
+     }
+ 
+diff --git a/src/shell.rs b/src/shell.rs
+new file mode 100644
+index 0000000..c431093
+--- /dev/null
++++ b/src/shell.rs
+@@ -0,0 +1,14 @@
++/// Quote a value from outside (path, process argument) as one shell word.
++/// Restored commands run through `sh -c`.
++pub fn shell_word(value: &str) -> String {
++    let plain = |c: char| c.is_ascii_alphanumeric() || "_-./:=@%+,".contains(c);
++    if !value.is_empty() && value.chars().all(plain) {
++        value.to_string()
++    } else {
++        format!("'{}'", value.replace('\'', "'\\''"))
++    }
++}
++
++/// Held by tests that start a shell or expect that none is running.
++#[cfg(test)]
++pub static CHILD_SHELLS: std::sync::Mutex<()> = std::sync::Mutex::new(());

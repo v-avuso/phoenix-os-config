@@ -1,7 +1,7 @@
 # hypr-persist
 
 Windows come back to their places after a reboot, using
-[hypr-persist](https://github.com/ngamber/hypr-persist) with one [patch](patches/README.md).
+[hypr-persist](https://github.com/ngamber/hypr-persist) with local [patches](patches/README.md).
 It starts missing apps again and rebuilds the tiling. It does not continue running
 programs and is no backup.
 
