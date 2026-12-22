@@ -128,6 +128,10 @@ yt_args=(
   --parse-metadata ':(?P<meta_disc_number>)'
   --output-na-placeholder ''
   --paths "$destination"
+  # A retry repeats the whole command; finished items must not be filed twice.
+  --download-archive "$temporary_files/finished"
+  # Direct links are only known by their file name, which two of them may share.
+  --parse-metadata '%(extractor_key)s %(webpage_url)s:^Generic (?P<id>.+)'
 )
 if [[ "$media_mode" == audio ]]; then
   yt_args+=(

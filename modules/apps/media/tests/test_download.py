@@ -230,6 +230,29 @@ class DownloadCommandTests(unittest.TestCase):
         self.assertEqual(json.loads(log.read_text()), event)
         self.assertEqual(0o600, log.stat().st_mode & 0o777)
 
+    def test_every_file_and_every_other_error_is_listed(self):
+        def event(name, reason):
+            return json.dumps({"component": "phoenix-media-ingest", "event": "file_result", "route": "review",
+                               "reason": reason, "destination": f"/music/_review/{name}.opus"})
+        output = "\n".join([event("One", "no_match"), event("Two", "unusable_audio"),
+                            "ERROR: Postprocessing: Command returned error code 1"])
+        result = self.run_command("music", "https://youtu.be/source",
+                                  env=dict(self.env, FAKE_STDOUT=output, FAIL="1"))
+        self.assertEqual(1, result.returncode)
+        self.assertIn("✓ Downloaded: One.opus", result.stdout)
+        self.assertIn("✗ Downloaded audio is unusable: Two.opus", result.stderr)
+        self.assertIn("✗ Download failed: [youtube] Requested video is unavailable", result.stderr)
+        self.assertNotIn("Command returned", result.stderr)
+
+    def test_a_file_that_a_retry_filed_is_no_failure(self):
+        def event(route, reason):
+            return json.dumps({"component": "phoenix-media-ingest", "event": "file_result", "file": "One.opus",
+                               "route": route, "reason": reason, "destination": "/music/One.opus"})
+        result = self.run_command("music", "https://youtu.be/source", env=dict(self.env, FAKE_STDOUT="\n".join([
+            event("inbox", "filesystem_failure"), event("library", "accepted")])))
+        self.assertEqual((0, ""), (result.returncode, result.stderr))
+        self.assertEqual(1, result.stdout.count("✓ Downloaded"))
+
     def test_concise_matched_result(self):
         event = {
             "component": "phoenix-media-ingest", "event": "file_result",

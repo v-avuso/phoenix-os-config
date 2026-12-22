@@ -890,11 +890,6 @@ def process_file(
         reason = "filesystem_failure"
         error_type = type(error).__name__
         error_message = safe_error_message(error, (key,) if key else ())
-    operational = reason in {
-        "missing_acoustid_client_key", "fingerprint_failure", "acoustid_request_failure",
-        "musicbrainz_request_failure", "musicbrainz_release_request_failure",
-        "tag_write_failure", "filesystem_failure", "metadata_read_failure", "operational_failure",
-    }
     error_fields = {"error_message": error_message} if error_message else {}
     emit(
         "file_result",
@@ -907,9 +902,7 @@ def process_file(
         destination=destination_text,
         elapsed_seconds=round(time.monotonic() - started, 3),
     )
-    unusable_audio = reason == "unusable_audio"
-    failed_route = operational and route not in {"review", "library"}
-    return 1 if unusable_audio or failed_route else 0
+    return 1 if reason == "unusable_audio" or route == "inbox" else 0
 
 
 def audio_files(inbox: Path) -> list[Path]:

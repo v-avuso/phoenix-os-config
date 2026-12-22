@@ -19,17 +19,6 @@ import uuid
 
 
 COMPONENT = "phoenix-media-ingest"
-OPERATIONAL_FAILURES = {
-    "missing_acoustid_client_key",
-    "fingerprint_failure",
-    "acoustid_request_failure",
-    "musicbrainz_request_failure",
-    "musicbrainz_release_request_failure",
-    "tag_write_failure",
-    "filesystem_failure",
-    "metadata_read_failure",
-    "operational_failure",
-}
 REVIEW_LABELS = {
     "no_match": "No AcoustID match, manual review required.",
     "low_fingerprint_score": "No confident AcoustID match; manual review required",
@@ -41,6 +30,7 @@ FAILURE_LABELS = {
     "fingerprint_failure": "audio fingerprinting failed",
     "musicbrainz_request_failure": "MusicBrainz lookup failed",
     "musicbrainz_release_request_failure": "MusicBrainz release lookup failed",
+    "musicbrainz_invalid_response": "MusicBrainz sent an unusable answer",
     "tag_write_failure": "MusicBrainz tags could not be written",
     "filesystem_failure": "the file could not be routed safely",
     "metadata_read_failure": "audio metadata could not be read",
@@ -94,10 +84,6 @@ def display_path(value: object) -> str:
     return path
 
 
-def basename(value: object) -> str:
-    return Path(str(value or "downloaded audio")).name
-
-
 def operational_message(result: dict[str, object]) -> str:
     reason = str(result.get("reason") or "operational_failure")
     message = FAILURE_LABELS.get(reason, "metadata processing failed")
@@ -110,89 +96,91 @@ def operational_message(result: dict[str, object]) -> str:
     return message
 
 
-def download_error(output: Path, exit_code: int) -> str:
+def report_errors(output: Path, exit_code: int, stage: str, rejected: bool = False) -> None:
+    """Name each failure of the last attempt; earlier ones were retried."""
     try:
-        lines = output.read_text(encoding="utf-8", errors="replace").splitlines()
+        text = output.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        lines = []
-    matches = [line.strip() for line in lines if line.strip().startswith("ERROR:")]
-    if matches:
-        message = matches[-1].removeprefix("ERROR:").strip()
-        message = re.sub(r"(?i)(?:/tmp/)?phoenix-download\.[A-Za-z0-9._-]+(?:/[^\s]*)?", "[temporary file]", message)
-        return message[:240]
-    return f"yt-dlp exited with status {exit_code}"
+        text = ""
+    last_attempt = text.rpartition("Phoenix download attempt ")[2]
+    errors = [line.strip().removeprefix("ERROR:").strip()
+              for line in last_attempt.splitlines() if line.strip().startswith("ERROR:")]
+    if rejected:
+        # A rejected file already gave its reason; yt-dlp only repeats the status.
+        errors = [error for error in errors if "Command returned error code" not in error]
+        if not errors:
+            return
+    for error in dict.fromkeys(errors or [f"yt-dlp exited with status {exit_code}"]):
+        error = re.sub(r"(?i)(?:/tmp/)?phoenix-download\.[A-Za-z0-9._-]+(?:/[^\s]*)?", "[temporary file]", error)[:240]
+        label = "Processing" if error.startswith("Postprocessing:") else stage
+        print(f"✗ {label} failed: {error.removeprefix('Postprocessing:').strip()}", file=sys.stderr)
+
+
+def report_result(result: dict[str, object]) -> bool:
+    """Print where one downloaded file went; False when it needs a failure status."""
+    if result.get("route") == "inbox":
+        print(f"✗ Could not route the downloaded audio safely: {operational_message(result)}", file=sys.stderr)
+        return False
+    if result.get("route") not in {"library", "review"} or not result.get("destination"):
+        print("✗ The downloaded audio was not moved to the library or review folder.", file=sys.stderr)
+        return False
+    destination = Path(str(result["destination"]))
+    folder = display_path(str(destination.parent)).rstrip(os.sep)
+    if result["route"] == "library":
+        print(f"✓ Downloaded: {destination.name}")
+        print("✓ Metadata: confidently matched")
+        print(f"→ Library: {folder}/")
+        return True
+    reason = str(result.get("reason") or "")
+    if reason == "unusable_audio":
+        print(f"✗ Downloaded audio is unusable: {destination.name}", file=sys.stderr)
+        print(f"→ Moved to {folder}/")
+        return False
+    print(f"✓ Downloaded: {destination.name}")
+    if reason in FAILURE_LABELS:
+        print(f"⚠ Metadata: {operational_message(result)}")
+    else:
+        print(f"ℹ {REVIEW_LABELS.get(reason, 'No confident match; manual review required')}")
+    print(f"→ Review: {folder}/")
+    return True
 
 
 def summarize(output: Path, exit_code: int) -> int:
     events = load_events(output)
     save_events(events)
     results = [event for event in events if event.get("event") == "file_result"]
-    result = results[-1] if results else None
-
-    if result and result.get("route") in {"library", "review"} and result.get("destination"):
-        destination = str(result["destination"])
-        filename = basename(destination)
-        if result.get("route") == "library":
-            print(f"✓ Downloaded: {filename}")
-            print("✓ Metadata: confidently matched")
-            print(f"→ Library: {display_path(str(Path(destination).parent)).rstrip(os.sep)}/")
-            return exit_code
-
-        reason = str(result.get("reason") or "")
-        if reason == "unusable_audio":
-            print(f"✗ Downloaded audio is unusable: {filename}", file=sys.stderr)
-            print(f"→ Moved to {display_path(str(Path(destination).parent)).rstrip(os.sep)}/")
-            return exit_code or 1
-        print(f"✓ Downloaded: {filename}")
-        if reason in OPERATIONAL_FAILURES:
-            print(f"⚠ Metadata: {operational_message(result)}")
-        else:
-            print(f"ℹ {REVIEW_LABELS.get(reason, 'No confident match; manual review required')}")
-        review_directory = str(Path(destination).parent)
-        print(f"→ Review: {display_path(review_directory).rstrip(os.sep)}/")
-        if exit_code != 0:
-            print("✗ The downloaded file could not be processed safely.", file=sys.stderr)
-        return exit_code
-
-    if result and result.get("route") == "inbox":
-        print(f"✗ Could not route the downloaded audio safely: {operational_message(result)}", file=sys.stderr)
-        return exit_code or 1
-
+    # A retry may have filed what an earlier attempt could not.
+    results = [result for number, result in enumerate(results) if not (
+        (result.get("route") == "inbox" or result.get("reason") == "unusable_audio") and result.get("file")
+        and any(later.get("file") == result["file"] for later in results[number + 1:]))]
+    reported = [report_result(result) for result in results]
     if exit_code:
-        error = download_error(output, exit_code)
-        stage = "Processing" if error.startswith("Postprocessing:") else "Download"
-        print(f"✗ {stage} failed: {error.removeprefix('Postprocessing:').strip()}", file=sys.stderr)
+        report_errors(output, exit_code, "Download", rejected=not all(reported))
         return exit_code
-
-    if result:
-        print("✗ The downloaded audio was not moved to the library or review folder.", file=sys.stderr)
+    if not all(reported):
         return 1
-    ignored = [e for e in events if e.get("event") == "file_ignored"]
-    if ignored:
-        print("✗ Audio was downloaded but ingestion rejected its path or format.", file=sys.stderr)
-        return 1
-    print("✓ Download completed.")
+    if not results:
+        if any(event.get("event") == "file_ignored" for event in events):
+            print("✗ Audio was downloaded but ingestion rejected its path or format.", file=sys.stderr)
+            return 1
+        print("✓ Download completed.")
     return 0
 
 
 def summarize_video(result_file: Path, exit_code: int) -> int:
     try:
-        reported_paths = [line.strip() for line in result_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+        reported = result_file.read_text(encoding="utf-8").splitlines()
     except OSError:
-        reported_paths = []
+        reported = []
+    paths = [Path(line.strip()) for line in dict.fromkeys(reported) if line.strip()]
+    for path in paths:
+        print(f"✓ Downloaded: {path.name}")
+        print(f"→ {display_path(str(path.parent)).rstrip(os.sep)}/")
     if exit_code:
-        error = download_error(result_file.with_name("yt-dlp.log"), exit_code)
-        stage = "Processing" if error.startswith("Postprocessing:") else "Video download"
-        print(f"✗ {stage} failed: {error.removeprefix('Postprocessing:').strip()}", file=sys.stderr)
-        return exit_code
-    if not reported_paths:
+        report_errors(result_file.with_name("yt-dlp.log"), exit_code, "Video download")
+    elif not paths:
         print("ℹ No new video file was reported; any existing file was left untouched.")
-        return 0
-    destination = Path(reported_paths[-1])
-    print(f"✓ Downloaded: {destination.name}")
-    print(f"→ {display_path(str(destination.parent)).rstrip(os.sep)}/")
-    return 0
-
+    return exit_code
 
 
 class CombinedProgress:
@@ -436,37 +424,6 @@ def run_download(command: list[str], output_path: Path, temporary_root: Path, *,
     with os.fdopen(descriptor, "w", encoding="utf-8") as log:
         log.write(output_path.read_text(encoding="utf-8"))
     return status
-
-
-def diagnose_merge(output_path: Path, seconds: int) -> int:
-    """Host-side evidence collector; only inspect this user's FFmpeg processes."""
-    descriptor = os.open(output_path, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
-    deadline = time.monotonic() + seconds
-    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
-        while time.monotonic() < deadline:
-            for proc in Path("/proc").iterdir():
-                if not proc.name.isdecimal():
-                    continue
-                try:
-                    if proc.stat().st_uid != os.getuid() or (proc / "comm").read_text().strip() != "ffmpeg":
-                        continue
-                    argv = (proc / "cmdline").read_bytes().decode(errors="replace").strip("\0").split("\0")
-                    files = []
-                    for fd in (proc / "fd").iterdir():
-                        target = os.readlink(fd)
-                        if target.startswith("/"):
-                            stat = fd.stat()
-                            files.append({"fd": fd.name, "path": target, "size": stat.st_size})
-                    record = {"time": time.time(), "pid": int(proc.name), "argv": argv,
-                              "exe": os.readlink(proc / "exe"), "stat": (proc / "stat").read_text(),
-                              "status": (proc / "status").read_text(), "io": (proc / "io").read_text(),
-                              "wchan": (proc / "wchan").read_text(), "files": files}
-                    output.write(json.dumps(record) + "\n")
-                    output.flush()
-                except (OSError, PermissionError):
-                    continue
-            time.sleep(.5)
-    return 0
 
 
 def codec_policy() -> dict:
@@ -806,13 +763,15 @@ def enforce_codecs(source: Path, mode: str, *, original: bool = False, whatsapp:
             try:
                 for line in process.stdout:
                     key, _, value = line.strip().partition("=")
-                    if key == "out_time_us":
-                        completed = max(0, float(value) / 1000000)
+                    # Not a number until the first packet is written.
+                    position = positive_number(value) if key == "out_time_us" else None
+                    if position:
+                        completed = position / 1000000
                         elapsed = time.monotonic() - start
                         event = {"status": "encoding", "encoder": encoder, "elapsed": elapsed}
                         if duration:
                             event["percent"] = min(99, int(completed / duration * 100))
-                            if completed > 0 and elapsed >= 1:
+                            if elapsed >= 1:
                                 event["eta"] = max(0, (duration - completed) * elapsed / completed)
                         emit('PHOENIX_ENCODE ' + json.dumps(event))
                 if process.wait():
@@ -884,9 +843,6 @@ def main() -> int:
     progress_parser.add_argument("--video", action="store_true")
     progress_parser.add_argument("--verbose", action="store_true")
     progress_parser.add_argument("argv", nargs=argparse.REMAINDER)
-    diagnose_parser = commands.add_parser("diagnose-merge")
-    diagnose_parser.add_argument("--output", type=Path, required=True)
-    diagnose_parser.add_argument("--seconds", type=int, default=240)
     policy_parser = commands.add_parser("policy-args")
     policy_parser.add_argument("mode", choices=["audio", "video"])
     policy_parser.add_argument("--original", action="store_true")
@@ -894,8 +850,6 @@ def main() -> int:
     arguments = parser.parse_args()
     if arguments.command == "policy-args":
         return policy_args(arguments.mode, original=arguments.original, whatsapp=arguments.whatsapp)
-    if arguments.command == "diagnose-merge":
-        return diagnose_merge(arguments.output, arguments.seconds)
     if arguments.command == "run-download":
         argv = arguments.argv[1:] if arguments.argv[:1] == ["--"] else arguments.argv
         return run_download(argv, arguments.output, arguments.temporary_root,

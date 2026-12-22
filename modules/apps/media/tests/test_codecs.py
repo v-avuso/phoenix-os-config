@@ -232,6 +232,17 @@ class CodecRuntimeTests(unittest.TestCase):
             search.assert_not_called()
         self.assertFalse(source.with_suffix(".webm").exists())
 
+    def test_progress_without_a_position_does_not_abort_the_conversion(self):
+        source = self.source()
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "ffprobe").symlink_to(shutil.which("ffprobe"))
+        # FFmpeg reports N/A until the first packet is written.
+        (tools / "ffmpeg").write_text(f'#!/bin/sh\necho out_time_us=N/A\nexec {shutil.which("ffmpeg")} "$@"\n')
+        (tools / "ffmpeg").chmod(0o755)
+        with patch.dict("os.environ", PHOENIX_MEDIA_FFMPEG_DIRECTORY=str(tools)):
+            self.assertTrue(self.convert(source).is_file())
+
     def test_unavailable_nvenc_uses_software(self):
         source = self.source(ext="mp4")
         with patch.object(cli, "nvenc_available", return_value=False):

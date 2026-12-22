@@ -1,5 +1,6 @@
 """Real yt-dlp/FFmpeg pipeline: final tags/artwork must precede safe publication."""
 import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,6 +133,42 @@ if __name__ == '__main__':
         self.assertNotEqual(0, result.returncode)
         self.assertFalse(list(self.inbox.rglob("*.opus")))
         self.assertNotIn("✓ Downloaded:", result.stdout)
+
+    def test_retry_after_a_failed_item_files_finished_ones_only_once(self):
+        requests = []
+        source, _info = self.fixture("libopus")
+        media = {f"/{name}.opus": source.read_bytes() for name in ("first", "second", "other/first")}
+
+        class Server(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                broken = self.path == "/second.opus" and requests.count(self.path) == 1
+                self.send_response(503 if broken else 200)
+                body = b"" if broken else media[self.path]
+                self.send_header("Content-Type", "audio/ogg")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except ConnectionError:
+                    pass  # yt-dlp only looks at the start to find the type.
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = f"http://127.0.0.1:{server.server_port}"
+        result = subprocess.run(["bash", str(ROOT / "download"), "music", "--extractor-retries", "0",
+            f"{address}/first.opus", f"{address}/other/first.opus", f"{address}/second.opus", "-P", str(self.inbox)],
+            env=self.env, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        # Two links with the same file name are two files.
+        self.assertEqual(3, len(list((self.inbox / "_review").iterdir())), result.stdout)
+        self.assertIn("✓ Downloaded: first.opus", result.stdout)
+        self.assertIn("✓ Downloaded: second.opus", result.stdout)
 
     def test_metadata_failure_never_publishes_or_claims_processing_success(self):
         _, info = self.fixture("aac")
