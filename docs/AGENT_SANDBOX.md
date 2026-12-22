@@ -23,11 +23,9 @@ Launchers start their required services automatically. The current declaration f
 sandboxed GUI entry; fuzzy matching and usage history still affect search order.
 Native remains available for repair. There is no automatic native fallback.
 
-Native keeps the known-good `codex-desktop-linux` lock revision. The contained
-GUI uses the separately pinned `codex-desktop-sandbox` package from the same
-upstream, sharing its existing dependencies. Its newer desktop protocol does not
-update Native or import another NixOS module. Review Native upgrades separately;
-the Flatpak/Bubblewrap framework remains shared.
+Both apps come from the same upstream, and the nightly update moves both to the same
+revision. They keep separate inputs so that one can be held back while the other moves.
+The Flatpak/Bubblewrap framework is shared.
 
 The sandbox GUI requests a normal quit when its last primary window closes.
 Its current Chromium runtime
@@ -127,7 +125,7 @@ require a reviewed declaration and host deployment, rather than a worker edit.
 
 OpenShell 0.1.2 enforces strict Landlock, seccomp and mediated network access.
 It blocks the user namespaces required by Codex's inner Bubblewrap sandbox.
-Pinned Codex 0.159 therefore explicitly uses `danger-full-access` **inside
+Codex therefore explicitly uses `danger-full-access` **inside
 OpenShell only**; this is not unrestricted host execution. There is no retry
 that silently changes containment. Codex `workspace-write` fails in this outer
 sandbox; GUI permission selection must be checked during acceptance.

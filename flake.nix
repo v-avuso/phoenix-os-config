@@ -54,8 +54,8 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # Independently locked Native/Sandbox sources retain their runtime contracts.
-    # Advance stable payloads only after upstream checks and Phoenix review.
+    # Same source as codex-desktop-linux and updated with it; separate so that the
+    # sandboxed app can be held back. flake.lock decides, not the revision below.
     codex-desktop-sandbox = {
       url = "github:ilysenko/codex-desktop-linux/664436c7d0f3f7919a626c25999424f92bf4a044";
       inputs.nixpkgs.follows = "codex-desktop-linux/nixpkgs";

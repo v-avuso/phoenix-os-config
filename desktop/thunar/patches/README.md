@@ -6,4 +6,4 @@
   applies it. Provenance is `eb5f275`. Remove when native behavior can switch
   the palette in a running Thunar instance and retain the prior valid rules
   after a bad update. The [Thunar fixture](../tests/thunar.nix)
-  exercises both patches.
+  exercises it.
