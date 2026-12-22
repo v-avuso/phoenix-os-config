@@ -31,6 +31,9 @@ Prefer events (udev, systemd, D-Bus) to polling and fixed delays.
   [checks](tests/README.md).
 - Evaluate the system:
   `nix eval --raw --no-write-lock-file .#nixosConfigurations.phoenix.config.system.build.toplevel.drvPath`
+- Before handing work over, also build it: `nix build --no-link --no-write-lock-file` with
+  `.#nixosConfigurations.phoenix.config.system.build.toplevel`. Neither the checks nor the
+  evaluation run the ShellCheck of packaged scripts.
 - Changes that must not alter the system: compare that path, or `nix-diff`, before and after.
 - Never use `path:.` as a flake reference; it copies ignored private files into the store.
 - Review against the last activated source and the resulting system, not only against the
