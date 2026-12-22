@@ -1,24 +1,12 @@
-{ pkgs, ... }:
-
-let
-  nmsFrameGenerationFix = import ./nms-frame-generation { inherit pkgs; };
-in
+{ pkgs, user, ... }:
 {
-  imports = [
-    ./epic-games-launcher
-    ./wow
-  ];
+  imports = import ../../discover.nix "default.nix" ./.;
+  home-manager.users.${user.name}.imports = import ../../discover.nix "home.nix" ./.;
+
   nixpkgs.config.allowUnfreePackages = [
     "steam"
     "steam-unwrapped"
   ];
-
   programs.steam.enable = true;
-
-  # The explicit layer is inert unless a game requests it. No Man's Sky's
-  # per-game launch options are documented in this module's README.md.
-  environment.systemPackages = [
-    pkgs.lutris-free
-    nmsFrameGenerationFix
-  ];
+  environment.systemPackages = [ pkgs.lutris-free ];
 }

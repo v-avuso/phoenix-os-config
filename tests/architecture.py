@@ -28,6 +28,18 @@ ALLOWED = {
     'modules/apps/firefox': {'assets/phoenix-logo.svg'},
 }
 
+# Options of another module that a module may use: (module, option) -> why.
+SHARED_OPTIONS = {
+    ('*', 'mutableSettings'): 'a service made for all modules',
+    ('desktop/firefox-window-identity', 'firefox'): 'exists to connect Firefox with session restore',
+    ('desktop/firefox-window-identity', 'hyprPersist'): 'see above',
+    ('modules/apps/default-apps', 'firefox'): 'the default browser',
+    ('modules/apps/codex-desktop-linux', 'agent'): 'opens the sandboxed edition',
+    ('modules/services/updates', 'authorization'): 'part of the reviewed deployment path',
+    ('modules/services/updates', 'target'): 'part of the reviewed deployment path',
+    ('modules/services/updates', 'firefox'): 'selects the Firefox package',
+}
+
 
 def module_of(name):
     owners = [c for c in COLLECTIONS if name.startswith(c + '/')]
@@ -47,11 +59,43 @@ class ArchitectureTests(unittest.TestCase):
                 continue
             for path in re.findall(r'(?<![\w./])\.\.(?:/[\w.+-]+)+', (ROOT / name).read_text()):
                 target = os.path.normpath(os.path.join(os.path.dirname(name), path))
-                if target.startswith(module) or any(
+                if (target + '/').startswith(module + '/') or any(
                         target == allowed or target.startswith(allowed + '/') for allowed in ALLOWED.get(module, ())):
                     continue
                 self.fail(f'{name} reads {target}. Give {module} an option and set it in the parent '
                           f'folder\'s default.nix or in the host.')
+
+    def test_modules_do_not_use_options_of_other_modules(self):
+        sources = {name: re.sub(r'#.*', '', (ROOT / name).read_text()) for name in FILES
+                   if name.endswith('.nix') and '/tests/' not in name and module_of(name)}
+
+        def options(pattern, text):
+            for option in re.findall(pattern + r'(\w+(?:\.\w+)?)', text):
+                yield option if option.startswith('hardware.') else option.split('.')[0]
+
+        owner = {option: module_of(name) for name, text in sources.items()
+                 for option in options(r'options\.phoenix\.', text)}
+        self.assertIn('kando', owner)
+        for name, text in sources.items():
+            module = module_of(name)
+            if name.startswith(OWN_RULES):
+                continue
+            for option in options(r'(?<!options\.)\bphoenix\.', text):
+                if owner.get(option, module) != module and not {('*', option), (module, option)} & SHARED_OPTIONS.keys():
+                    self.fail(f'{name} uses phoenix.{option} of {owner[option]}. Give {module} its own option '
+                              f'and set it in the parent folder\'s default.nix or in the host.')
+
+    def test_every_module_folder_is_loaded(self):
+        """Both halves are found by name; a folder with neither would silently do nothing."""
+        for collection in COLLECTIONS:
+            if collection != 'hardware':  # The host names the devices it has.
+                loader = (ROOT / collection / 'default.nix').read_text()
+                for half in ('default.nix', 'home.nix'):
+                    self.assertRegex(loader, rf'discover\.nix "{half}" \./\.', f'{collection} does not load {half}')
+            for folder in {module_of(name) for name in FILES if name.endswith('.nix')} - {None}:
+                if os.path.dirname(folder) == collection and folder not in COLLECTIONS:
+                    self.assertTrue({f'{folder}/default.nix', f'{folder}/home.nix'} & set(FILES),
+                                    f'{folder} needs a default.nix or home.nix, or nothing loads it')
 
     def test_new_modules_are_known_to_git(self):
         for name in FILES:
