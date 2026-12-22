@@ -150,7 +150,7 @@ class OfflineSetup(unittest.TestCase):
         nested = self.workspace / "nested"; nested.mkdir(); (nested / "file").write_text("fixture")
         outside = self.root / "outside"; outside.mkdir(); (outside / "file").write_text("fixture")
         (self.workspace / "link").symlink_to(outside, target_is_directory=True)
-        config = self.config | {"uid": os.getuid() + 7}
+        config = self.config | {"uid": os.getuid()}  # The only UID mapped in a user namespace.
         setup.acl(config, str(self.workspace), recursive=True)
         getfacl = shutil.which("getfacl")
         result = subprocess.check_output([getfacl, "-n", str(nested / "file")], stderr=subprocess.DEVNULL).decode()

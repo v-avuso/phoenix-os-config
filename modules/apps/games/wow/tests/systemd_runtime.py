@@ -1,4 +1,4 @@
-"""Opt-in isolated user-unit checks: PHOENIX_WOW_SYSTEMD_TEST=1 python -m unittest discover -s modules/apps/games/wow/tests -v.
+"""Opt-in isolated user-unit checks: python3 modules/apps/games/wow/tests/systemd_runtime.py.
 
 Requires access to the user manager. Creates only uniquely named disposable units;
 never starts the real updater or emits desktop notifications.
@@ -16,7 +16,6 @@ import uuid
 HELPER = Path(__file__).resolve().parents[1] / "scheduled-update.sh"
 
 
-@unittest.skipUnless(os.environ.get("PHOENIX_WOW_SYSTEMD_TEST") == "1", "opt-in native user-manager fixture")
 class SystemdRuntimeTests(unittest.TestCase):
     def test_terminal_notification_and_persistent_catchup(self):
         prefix = "phoenix-wow-fixture-" + uuid.uuid4().hex

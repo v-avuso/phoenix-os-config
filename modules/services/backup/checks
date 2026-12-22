@@ -1,2 +1,3 @@
+nix shell --inputs-from ../../.. nixpkgs#rustic --command sh -c 'python3 -B tests/runner.py "$(command -v rustic)"'
 python3 -B tests/phone-mirror.py
 nix build --no-link '../../..#checks.x86_64-linux.phone-backup'

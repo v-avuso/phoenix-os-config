@@ -102,6 +102,23 @@ class ArchitectureTests(unittest.TestCase):
             if name.startswith(('modules/', 'desktop/', 'hardware/', 'hosts/')) and name.endswith('.nix'):
                 self.assertIn(name, TRACKED, f'Nix cannot see {name} until you run: git add {name}')
 
+    def test_every_test_runs_or_is_documented(self):
+        """A test that no `checks` file, code or guide of its module names has been forgotten."""
+        forgotten = []
+        for name in FILES:
+            found = re.fullmatch(r'(.+)/tests/(([\w.+-]+)\.(?:py|cjs|js|lua|sh|nix))', name)
+            if not found:
+                continue
+            folder, script, stem = found.groups()
+            module = 'modules/development/ai' if name.startswith(OWN_RULES) else module_of(name) or folder
+            others = [other for other in FILES if other.startswith(module + '/') and other != name
+                      and (other.endswith(('/checks', '.md', '.nix', '.py', '.lua', '.sh', '.cjs')))]
+            text = '\n'.join((ROOT / other).read_text() for other in others)
+            discovered = script.startswith('test_') and re.search(rf'(?m)^.*unittest discover', text)
+            if not (discovered or script in text or f"'{stem}'" in text or f'"{stem}"' in text):
+                forgotten.append(name)
+        self.assertEqual([], forgotten, 'List them in `checks`, or describe in a guide how to run them by hand.')
+
     def test_every_patch_is_explained_where_it_lives(self):
         """Its README says why the patch exists and when it can go."""
         for name in FILES:

@@ -7,7 +7,7 @@
   7.3.0. Provenance is `871b4d38`.
   [Upstream 7.3.1](https://github.com/layday/instawow/blob/v7.3.1/src/instawow/_sources/github.py#L168-L195)
   still uses suffix probes with an unrestricted fallback. Remove when the selected
-  source passes the [native regression fixture](../tests/test_instawow_ranges.py)
+  source passes the [native regression fixture](../tests/instawow_ranges.py)
   and a read-only update dry run against the affected release provider.
 - [instawow-warn-only.patch](instawow-warn-only.patch) lets scheduled
   work warn and continue for explicitly optional add-ons while surfacing

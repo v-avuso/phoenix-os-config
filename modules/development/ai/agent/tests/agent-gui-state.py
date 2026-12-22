@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import socket
@@ -102,9 +103,8 @@ class SharedGuiState(unittest.TestCase):
             self.assertEqual(lock.read_text(), "retained")
             self.assertEqual(lock.stat().st_mode & 0o777, mode)
 
-    @unittest.skipUnless(os.environ.get("PHOENIX_TEST_NODE"), "Set PHOENIX_TEST_NODE to an absolute Node executable")
     def test_guard_owner_normal_close_new_guard(self):
-        node = os.environ["PHOENIX_TEST_NODE"]
+        node = shutil.which("node")
         self.assertTrue(Path(node).is_absolute())
         config = json.loads(self.config.read_text())
         config["controlDir"] = str(self.root / "control")
@@ -117,7 +117,7 @@ delete process.env.PHOENIX_GUI_CONTROL_DIR;
 const {createControl} = require(%s);
 const app = new EventEmitter();
 app.whenReady = async () => {};
-app.on('phoenix-shared-open-link', () => console.log('link-received'));
+app.on('second-instance', () => console.log('link-received'));
 app.quit = () => { app.emit('will-quit'); process.exit(0); };
 const electron = {app, BrowserWindow:{getFocusedWindow:()=>null},
   Menu:{getApplicationMenu:()=>null}, dialog:{showMessageBox:async()=>({response:1})}};

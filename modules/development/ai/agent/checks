@@ -2,6 +2,8 @@ python3 -B shutdown/tests.py
 python3 -B tests/disruption.py
 nix eval --impure --file tests/security-review.nix --apply 'f: f {}'
 node tests/agent-gui-http-hook.cjs
+node tests/agent-gui-control.cjs
+python3 -B tests/identity-setup.py
 python3 -B tests/agent-admin.py
 python3 -B tests/agent-launch.py
 python3 -B tests/agent-history.py
@@ -36,6 +38,5 @@ nix eval --impure --file authorization/tests/automatic-diagnostics.nix
 nix eval --impure --file authorization/tests/command-options.nix
 nix eval --impure --file authorization/tests/policy.nix
 nix eval --impure --file authorization/tests/presentation.nix
-nix eval --impure --file tests/shutdown.nix
-nix eval --impure --file tests/workspaces.nix
+nix eval --impure --file tests/workspaces.nix --apply 'f: f {}'
 nix eval --impure --file tests/gui-state.nix

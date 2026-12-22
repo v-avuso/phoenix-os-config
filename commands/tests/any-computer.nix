@@ -1,4 +1,5 @@
 # A computer known only by its generated hardware file must get a complete system.
+# Run: nix eval --impure --file commands/tests/any-computer.nix desktop (or: server)
 let
   flake = builtins.getFlake ("git+file://" + toString ../..);
   inherit (flake.inputs.nixpkgs) lib;
@@ -21,12 +22,16 @@ let
       ];
     }).config;
   complete = c: builtins.stringLength c.system.build.toplevel.drvPath > 0;
-  computer = system [ ../../desktop ];
-  # Without the desktop, and with the optional game module.
-  server = system [ { phoenix.wow.enable = true; } ];
 in
-assert complete computer;
-assert complete server;
-# The deployment policy knows only the Phoenix PC; elsewhere the updater would fail every evening.
-assert !(computer.systemd.timers ? phoenix-updates);
-true
+{
+  desktop =
+    let
+      computer = system [ ../../desktop ];
+    in
+    assert complete computer;
+    # The deployment policy knows only the Phoenix PC; elsewhere the updater would fail every evening.
+    assert !(computer.systemd.timers ? phoenix-updates);
+    true;
+  # Without the desktop, and with the optional game module.
+  server = complete (system [ { phoenix.wow.enable = true; } ]);
+}

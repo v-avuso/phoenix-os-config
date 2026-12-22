@@ -1,5 +1,5 @@
 # Composition defaults append narrowly; an explicit operator list still replaces them.
-{ flake }:
+{ flake ? builtins.getFlake ("git+file://" + toString ../../../../..) }:
 let
   base = flake.nixosConfigurations.phoenix;
   lib = flake.inputs.nixpkgs.lib;

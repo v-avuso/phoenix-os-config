@@ -167,7 +167,7 @@ let
     nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.python3.pkgs.versioningit ];
     # GitHub archives omit Git metadata; versioningit supports an explicit fallback.
     postPatch = ''
-      cp ${./tests/test_instawow_ranges.py} tests/phoenix_ranges_fixture.py
+      cp ${./tests/instawow_ranges.py} tests/phoenix_ranges_fixture.py
       cat > tests/test_phoenix_ranges.py <<'EOF'
       def test_phoenix_regressions():
           import unittest

@@ -15,6 +15,11 @@ Preview with `--dry-run` first and stop at unexpected downloads or rebuilds. Evi
 written to the build output; name the commit, not the store path, when you cite a result.
 Garbage collection removes the paths.
 
+## Patches against the real desktop app
+
+`python3 -B agent-gui-control-patch.py --source BUILD` patches a copy of an extracted `.vite/build`
+folder of the app and proves that nothing but the menu identifier changed.
+
 ## Virtual machines
 
 | Factory | Argument | What it proves |

@@ -36,15 +36,18 @@ logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 export logs
 run_one() {
-  local dir=$1 command=$2 log start status=0
+  local dir=$1 command=$2 log start result="" status=0
   log=$(mktemp "$logs/XXXXXX")
   start=$SECONDS
   (cd "$dir" && timeout 900 bash -c "$command") >"$log" 2>&1 </dev/null || status=$?
-  if [ "$status" -eq 0 ]; then
+  if [ "$status" -ne 0 ]; then result="exit $status"
+  # Nix exits 0 for a function that nobody called, and Python for skipped tests.
+  elif grep -qE '^«(lambda|primop)|^OK \(.*skipped=|^Ran 0 tests|^SKIP ' "$log"; then result="it did not test everything"; fi
+  if [ -z "$result" ]; then
     printf 'ok   %3ss  %s: %s\n' "$((SECONDS - start))" "$dir" "$command"
   else
     touch "$log.failed"
-    { printf 'FAIL %3ss  %s: %s (exit %s)\n' "$((SECONDS - start))" "$dir" "$command" "$status"
+    { printf 'FAIL %3ss  %s: %s (%s)\n' "$((SECONDS - start))" "$dir" "$command" "$result"
       tail -n 15 "$log" | sed 's/^/     | /'; } >"$log.report"
     cat "$log.report"
   fi

@@ -49,6 +49,8 @@
 - Keep the scheduled network updater restricted to its AddOns and tool data paths.
   `ProtectSystem` alone limits writes but still permits reading unrelated home data;
   retain home masking and verify both updater success and unrelated-path denial.
+  After changing its units, run `tests/systemd_runtime.py`: it needs the user manager and
+  creates only disposable units.
 
 ## Phoenix WoW Toolkit
 

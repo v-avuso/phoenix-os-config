@@ -1,6 +1,12 @@
-# Pass the module directory from a Git-flake source, not a checkout-wide path copy.
-{ pkgs, typstRoot, letterPro }:
+# Build against the Git source of this module, as the system does.
+# Run: nix build --impure --no-link --file tests/source-layout.nix
 let
+  flake = builtins.getFlake ("git+file://" + toString ../../../../..);
+  inherit (flake.nixosConfigurations.phoenix) config pkgs;
+  user = import ../../../../../config/user.nix { inherit (pkgs) lib; };
+  typstRoot = flake.outPath + "/modules/apps/documents/typst";
+  letterPro =
+    config.home-manager.users.${user.name}.xdg.dataFile."typst/packages/preview/letter-pro/3.0.0".source;
   templates = builtins.path {
     path = typstRoot + "/templates";
     name = "phoenix-typst-templates-snapshot";
