@@ -133,7 +133,7 @@ python3 -B modules/development/ai/agent/tests/reservation-deployment.py
   bounds, named tracing reads, xHCI wakeup round-trip, malformed requests, and
   symlink escape rejection. These use temporary trees and mocked subprocesses;
   real systemd socket activation, root diagnostics, sysfs writes, and auditing
-  require the [agent acceptance pass](../docs/AGENT_SANDBOX_ACCEPTANCE.md).
+  require an acceptance pass on the real system.
 - **History fixtures:** disposable homes verify SQLite WAL backup, source and
   credential preservation, cold-writer refusal, lifecycle exclusion, interrupted
   staging recovery and conditional locations. Real listing/resume/archive and

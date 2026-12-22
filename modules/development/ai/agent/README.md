@@ -210,7 +210,6 @@ containment, decision and execution responsibilities.
   The approximately 24,000-token diff warning is an estimate, not a gate.
   No automatic upstream dependency batches run; routine updates use zero AI.
   See
-  [acceptance evidence](../../../../docs/AGENT_SANDBOX_ACCEPTANCE.md) and
   [review usage and baseline adoption](security-review.md) and
   [review policy](review-policy.md).
 - **Approval reuse and fallback:** Root-owned approval records bind exact immutable

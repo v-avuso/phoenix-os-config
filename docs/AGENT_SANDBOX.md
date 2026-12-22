@@ -1,8 +1,6 @@
 # Agent containment and reviewed deployment
 
-The declarations are in `modules/development/ai/agent`. Installation and runtime
-status are recorded separately in [acceptance](AGENT_SANDBOX_ACCEPTANCE.md).
-A successful build does not install these services or launcher entries.
+The declarations are in `modules/development/ai/agent`. A successful build does not install these services or launcher entries.
 The CLI and diagnostic broker have runtime acceptance. Earlier model-reviewed
 deployment acceptance is historical; mandatory AI review is now suspended. The installed GUI completes interactive tasks and
 retains them across normal close/reopen. Exact source and runtime evidence are

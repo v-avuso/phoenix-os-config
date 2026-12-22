@@ -50,8 +50,7 @@ when actual repetition warrants them. Comments and commit bodies preserve local 
 there is no exhaustive decision ledger to maintain.
 
 The [agent operating guide](AGENT_SANDBOX.md) describes containment,
-launchers and reviewed deployment; [acceptance](AGENT_SANDBOX_ACCEPTANCE.md)
-records installation and runtime status separately.
+launchers and reviewed deployment.
 
 ## Everyday commands
 

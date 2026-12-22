@@ -452,8 +452,8 @@ Production review remains OFF; this does not establish general command AI review
   timeout and SIGKILL. That original report is historical; the scoped repairs and
   current VM/host trial limits are in shutdown acceptance. The 45s fallback remains.
 - Music, Kando and other side tasks are delegated elsewhere and outside this scope.
-  The [2026-10-04 acceptance report](../../../../docs/AGENT_SANDBOX_ACCEPTANCE.md)
-  preserves historical evidence; its claims are not current acceptance of this trial.
+  The 2026-10-04 acceptance report is in Git history
+  (`git show 4db6387:docs/AGENT_SANDBOX_ACCEPTANCE.md`); its claims are not current.
 
 ## Private conversation backup
 
