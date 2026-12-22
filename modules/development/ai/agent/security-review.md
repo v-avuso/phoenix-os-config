@@ -83,8 +83,8 @@ does not invalidate approval, while actual helper changes do. Experimental
 reservation settings can still contain generation-sensitive paths and conservatively
 invalidate reuse when enabled; reservations remain off. At most 32 approved and,
 separately, 32 pending records retain their source/closure GC roots, so rejected
-candidates never displace an approval. Submitting the same candidate again replaces
-its pending record and nonce. Changing policy, target, closure or source prevents stale exact approval.
+candidates never displace an approval. The same decision about
+the same candidate replaces its earlier record and nonce. Changing policy, target, closure or source prevents stale exact approval.
 
 With review enabled on an isolated test system, the native operator may run:
 
@@ -185,6 +185,45 @@ Markdown remains reviewed: policy prompts and documents consumed by automation
 can affect security. A future documentation optimization must classify consumers
 and preserve prompt/policy changes rather than exempt every `.md` file.
 
+## Where content comes from
+
+Before the review, and before a policy transition is offered to the operator, the
+controller proves the origin of what the reviewer sees only as an address and a hash.
+The shared Nix store is not consulted for this.
+
+- **Locked inputs:** every reviewed build evaluates in an empty private store
+  (`--eval-store`), so Nix fetches the inputs and compares them with `flake.lock`. An
+  input of `flake.nix` that the lock does not contain stops the build, and the lock that
+  Nix used must equal the frozen file.
+- **GitHub inputs:** a revision that no approved lock contains must be on the declared
+  branch of its repository, according to GitHub's compare API. References to commits or
+  pull requests, other hosts, GitHub addresses in `git` or `tarball` inputs, other types and unknown fields need the operator.
+  So does a repository that has moved, until its address in the flake is updated.
+- **Downloads:** a fixed-output source that the newest approved system does not use is
+  downloaded again (`nix build --rebuild`) and compared with its hash. This includes
+  sources needed during the evaluation.
+
+Limits: the first approved system is taken as given. A result of the binary cache is
+accepted under the cache's signature, and Nixpkgs can fall back to its own mirrors.
+The proof is "this address delivers this content",
+not that the address deserves trust; that is the reviewer's part. Revisions in
+`builtins.getFlake`, `fetchTree`, `fetchGit` or a hold in `config/updates.json` are
+compared with their hash, but not with a branch, so the review policy sends them to the
+operator. Reviewed builds take a few minutes longer and need the hosts of all inputs to be
+reachable; the native `phoenix-switch` does not. Routine updates verify their publishers
+themselves and skip this stage.
+
+| Code | Meaning | Next step |
+| --- | --- | --- |
+| `build/input-hash-mismatch` | an input does not have the locked content | find out why; never just refresh the hash |
+| `build/lock-file-outdated` | `flake.nix` and `flake.lock` do not match | run `nix flake lock` and commit it |
+| `sources/input-origin-unverified` | revision not on its branch, unsupported input, or GitHub not reachable | the message names the input |
+| `sources/download-unverified` | a new download failed or differs from its hash | the message names the candidates |
+
+The two `sources` failures of `test`, `switch` and `boot` retain a pending candidate for
+[the operator](#operator-vouch-from-an-agent-session). No reviewer has seen such a
+candidate, so it should contain nothing but the input or download in question. A build failure retains none.
+
 ## Failures and evidence
 
 A `review/model-denied` response displays the reviewer's advisory explanation
@@ -236,7 +275,7 @@ source still needs review. Pending requests may become stale and require resubmi
 ### Operator vouch from an agent session
 
 Agents in no_new_privs shells (Claude Desktop) cannot run pkexec. After a
-`model-denied` or review-error result, or a `policy-transition-required` /
+`model-denied`, `sources` or review-error result, or a `policy-transition-required` /
 `toolchain-transition-required` result (which now also retains an exact pending
 candidate, `pendingKind: transition`), the agent runs:
 

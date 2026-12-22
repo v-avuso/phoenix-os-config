@@ -63,6 +63,8 @@ it; no extra questions.
   never influences approval.
 - It reviews security in the frozen difference, not code quality or distributor packages.
   Routine Nixpkgs updates are trusted; new packages and sources need the operator.
+- Origin is proven by fetching, not by the store. Take `.drv` files only from the
+  controller's own evaluation, and keep the proof [before the review](security-review.md#where-content-comes-from).
 - Policy and exact tool versions are versioned separately. The installed recipe and
   publisher-verified Nixpkgs prove a tool update, never the candidate itself. Publish a
   successor approval only from an approved predecessor.

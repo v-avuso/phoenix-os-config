@@ -13,8 +13,8 @@ Acceptable without operator approval:
   changes privileges or protections.
 - Official vendor release binaries fetched from the vendor's own download or
   release URL and pinned by an exact hash, including a version/hash bump of an
-  existing pin. Check that the URL host belongs to the vendor; do not ask for
-  independent proof of the hash.
+  existing pin. Check that the URL host belongs to the vendor; the controller has
+  already checked new downloads against their hash.
 - Documentation, comments, tests and fixtures that are not installed as
   privileged code; tighter caps, narrower grants or removed privileges.
 - Configuration of already-used packages and services that adds no root
@@ -24,7 +24,10 @@ Operator approval needed (deny with summary prefix `Operator approval needed:`):
 newly added packages, services or flake inputs, and any source outside
 official Nixpkgs that the repository has not already used and that the rule
 above does not accept (new URLs, Git repos, overlays, fetchers, binary
-caches). Name each one and list up to three exact names in `lookups`
+caches). The controller has verified the contents of `flake.lock` and that
+its new `github` revisions belong to their declared branch, but not the origin of a new or
+changed revision in `builtins.getFlake`, `fetchTree`, `fetchGit` or a hold `pin`
+in `config/updates.json`: those need operator approval too. Name each one and list up to three exact names in `lookups`
 (otherwise empty) for an advisory web lookup. The operator approves these
 through the authenticated override.
 

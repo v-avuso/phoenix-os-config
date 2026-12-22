@@ -391,6 +391,8 @@ class DeploymentTests(unittest.TestCase):
                     if argv[:3] == ['nix', 'store', 'add-path']:
                         shutil.copytree(argv[3], frozen)
                         return str(frozen).encode()
+                    if argv[:3] == ['nix', 'flake', 'metadata']:
+                        return b'{"locks": {}}'
                     if argv[:2] == ['nix', 'build']:
                         return str(closure).encode()
                     if mode in {'compacted', 'oversized'}:
@@ -770,6 +772,7 @@ class DeploymentTests(unittest.TestCase):
             class Review:
                 run = mock.Mock(return_value=b'')
                 run_build = staticmethod(native_review.run_build)
+                LOCKED = native_review.LOCKED
                 BuildError = native_review.BuildError
                 CommandError = native_review.CommandError
                 baseline_files = staticmethod(native_review.baseline_files)
@@ -783,11 +786,15 @@ class DeploymentTests(unittest.TestCase):
                     shutil.copytree(argv[3], frozen, symlinks=True)
                     return str(frozen).encode()
                 if argv[:2] == ['nix', 'build']:
+                    self.assertEqual('--eval-store' in argv, action != 'update')
                     if progress:
                         script = ('import sys; print("package failure",file=sys.stderr); sys.exit(7)' if build_failure else
                                   'import sys; print("building package",file=sys.stderr); print(' + repr(str(closure)) + ')')
                         return _run([sys.executable, '-c', script], **kwargs)
                     return str(closure).encode()
+                if argv[:3] == ['nix', 'flake', 'metadata']:
+                    lock = Path(argv[-1].removeprefix('path:'), 'flake.lock').read_text()
+                    return json.dumps(dict(locks=json.loads(lock))).encode()
                 if argv[:3] == ['nix', 'flake', 'prefetch']:
                     locked = dict(json.loads(candidate['flake.lock'])['nodes']['stable']['locked'])
                     return json.dumps(dict(hash=locked.pop('narHash'), locked=locked,
@@ -876,6 +883,7 @@ class DeploymentTests(unittest.TestCase):
                  mock.patch.object(deploy.pwd, 'getpwnam', return_value=account), \
                  mock.patch.object(deploy, 'successor_config', side_effect=lambda cfg, closure: successor if toolchain_update else dict(cfg, model='replacement-model')), \
                  mock.patch.object(deploy, 'request_valid', wraps=deploy.request_valid), \
+                 mock.patch.object(deploy, 'verify_sources'), \
                  mock.patch.object(deploy.os, 'geteuid', return_value=0 if operator or toolchain_update else os.getuid()):
                 if toolchain_update and not missing_approval:
                     predecessor = dict(config, source=str(baseline if update_base == 'active' else profile_source),
@@ -936,7 +944,7 @@ class DeploymentTests(unittest.TestCase):
                 return
             self.assertTrue(result['ok'], result)
             self.assertEqual(result['action'], action)
-            self.assertEqual([user for user, _argv in as_user_calls], ['builder'] * (3 if action == 'update' else 2))
+            self.assertEqual([user for user, _argv in as_user_calls], ['builder'] * 3)
             self.assertEqual(Review.run.call_count, 8 if toolchain_update else 4)
             if toolchain_update and missing_approval:
                 self.assertEqual({path.name: path.read_bytes() for path in state.glob('*.approved.json')}, prior_approvals)
@@ -1151,6 +1159,7 @@ class DeploymentTests(unittest.TestCase):
                     commands.append((user,argv))
                     if argv[:3]==['nix','store','add-path']:
                         shutil.copytree(argv[3],frozen);return str(frozen).encode()
+                    if argv[:3]==['nix','flake','metadata']:return b'{"locks":{}}'
                     if argv[:2]==['nix','build']:return str(closure).encode()
                     payload=json.loads(kwargs['data'])
                     self.assertEqual(payload['baseline'],{'flake.nix':'{}','flake.lock':'{}'})
@@ -1164,12 +1173,13 @@ class DeploymentTests(unittest.TestCase):
                 with mock.patch.object(deploy,'load_review',return_value=review),mock.patch.object(deploy,'load_security',return_value=security), \
                      mock.patch.object(deploy,'as_user',side_effect=user_command),mock.patch.object(deploy,'store_path'), \
                      mock.patch.object(deploy,'activation_executable'),mock.patch.object(deploy.pwd,'getpwnam',return_value=account), \
-                     mock.patch.object(Path,'resolve',resolve),mock.patch.object(deploy,'activate_bound',return_value={'ok':True}) as activation, \
+                     mock.patch.object(Path,'resolve',resolve),mock.patch.object(deploy,'verify_sources'), \
+                     mock.patch.object(deploy,'activate_bound',return_value={'ok':True}) as activation, \
                      contextlib.redirect_stdout(io.StringIO()):
                     if cached:
                         self.assertTrue(deploy.process(config,self.request(),1000,22)['ok'])
                         activation.assert_called_once();security.approve.assert_called_once();security.pending.assert_not_called()
-                        self.assertEqual([user for user,_ in commands],['builder','builder'])
+                        self.assertEqual([user for user,_ in commands],['builder']*3)
                     else:
                         with self.assertRaises(deploy.DeploymentDenied) as denied:deploy.process(config,self.request(),1000,22)
                         self.assertEqual(denied.exception.pending_nonce,'a'*64)
@@ -1204,7 +1214,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_mixed_stable_toolchain_uses_normal_bound_review(self):
         for case in ('approved', 'denied', 'wrong-tool', 'wrong-head',
-                     'unapproved-branch', 'wrong-recipe', 'policy-change', 'no-predecessor', 'profile-changed'):
+                     'unapproved-branch', 'wrong-recipe', 'policy-change', 'unverified-source',
+                     'no-predecessor', 'profile-changed'):
             with self.subTest(case=case):
                 self.test_controller_worker_adapter_and_checkpoints_as_one_disposable_workflow(
                     identity_version=2, mixed_toolchain=case)
@@ -1249,6 +1260,7 @@ class DeploymentTests(unittest.TestCase):
             config = dict(target='metal', work=str(requests), builderUser='builder', reviewerUser='reviewer',
                 reviewHome=str(auth), nix='nix', nixStore='nix-store', baseline=str(baseline),
                 python='python', controller=str(owner / 'deployment.py'), configPath='fixture', systemdRun='systemd-run',
+                activationEnvironment={'PATH': '/system/bin'},
                 reviewScript=str(owner / 'deploy-review.py'), securityReviewScript=str(owner / 'security-review.py'),
                 securityReviewState=str(state), policy=str(owner / 'review-policy.md'), claude='claude', bwrap='bwrap', adapter='claude', maxTurns=2, maxBudgetUsd='1',
                 caBundle='/fixture/cert', model='claude-sonnet-5-5', effort='medium', modelReviewEnabled=True, operatorUid=1000, clientUid=1000,
@@ -1276,7 +1288,7 @@ class DeploymentTests(unittest.TestCase):
                 successor = dict(config, **projected)
                 if mixed_toolchain == 'wrong-tool':
                     successor['python'] = '/candidate/override/python'
-                if mixed_toolchain == 'policy-change':
+                if mixed_toolchain in {'policy-change', 'unverified-source'}:
                     successor['effort'] = 'changed'
             else:
                 successor = config
@@ -1337,6 +1349,9 @@ class DeploymentTests(unittest.TestCase):
                         shutil.copytree(argv[3], frozen, symlinks=True)
                         frozen_sources[key] = frozen
                     return str(frozen_sources[key]).encode()
+                if argv[:3] == ['nix', 'flake', 'metadata']:
+                    lock = Path(argv[-1].removeprefix('path:'), 'flake.lock').read_text()
+                    return json.dumps(dict(locks=json.loads(lock))).encode()
                 if mixed_toolchain and argv[:3] == ['nix', 'flake', 'prefetch']:
                     self.assertEqual(user, 'builder')
                     self.assertEqual(argv[3:], ['--json', '--no-write-lock-file', 'github:NixOS/nixpkgs/nixos-26.11'])
@@ -1356,6 +1371,8 @@ class DeploymentTests(unittest.TestCase):
                     self.assertIn('allow-import-from-derivation', argv)
                     return str(profile).encode()
                 if argv[:2] == ['nix', 'build']:
+                    self.assertRegex(argv[argv.index('--eval-store') + 1], r'^local\?root=.*/evaluation&require-sigs=false$')
+                    self.assertEqual(kwargs['env']['PATH'], '/system/bin', 'git inputs need git')
                     frozen = Path(argv[-1].split('#')[0][5:])
                     if frozen not in closures:
                         closure = root / ('closure-' + str(len(closures)))
@@ -1399,6 +1416,11 @@ class DeploymentTests(unittest.TestCase):
                 decision = 'deny' if mixed_toolchain == 'denied' else 'approve'
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
             checks = contextlib.ExitStack()
+            # Covered by source-origin.py; these fixture locks and closures are not real.
+            unverified = deploy.DeploymentFailure('sources', 'download-unverified')
+            unverified.summary = 'One of these downloads could not be verified: fixture'
+            checks.enter_context(mock.patch.object(deploy, 'verify_sources',
+                side_effect=unverified if mixed_toolchain == 'unverified-source' else None))
             checks.enter_context(mock.patch.object(deploy, 'load_review', return_value=review))
             checks.enter_context(mock.patch.object(deploy, 'load_security', return_value=security))
             if mixed_toolchain:
@@ -1457,10 +1479,11 @@ class DeploymentTests(unittest.TestCase):
                         if mixed_toolchain == 'denied':
                             self.assertIsInstance(failure.exception, deploy.DeploymentDenied)
                         elif mixed_toolchain != 'profile-changed':
-                            code = ('policy-transition-required' if mixed_toolchain == 'policy-change'
+                            code = ('download-unverified' if mixed_toolchain == 'unverified-source' else
+                                    'policy-transition-required' if mixed_toolchain == 'policy-change'
                                     else 'toolchain-transition-required')
                             self.assertEqual(failure.exception.code, code)
-                        if mixed_toolchain in {'policy-change', 'denied', 'wrong-tool', 'unapproved-branch'}:
+                        if mixed_toolchain in {'policy-change', 'unverified-source', 'denied', 'wrong-tool', 'unapproved-branch'}:
                             self.check_vouch(config, security, state, failure.exception, activation,
                                              successor, mixed_toolchain, before_reviews, root)
                     if mixed_toolchain in {'approved', 'denied', 'profile-changed'}:
@@ -1470,7 +1493,7 @@ class DeploymentTests(unittest.TestCase):
                         self.assertEqual(prompts, [])
                     self.assertEqual(projection_calls, {
                         'wrong-head': ['publisher'], 'no-predecessor': [], 'unapproved-branch': [],
-                        'wrong-recipe': [], 'policy-change': [],
+                        'wrong-recipe': [], 'policy-change': [], 'unverified-source': [],
                     }.get(mixed_toolchain, ['publisher', 'roles']))
                     return
                 self.live_stage = 'seed-checkpoint'
@@ -1591,8 +1614,8 @@ class DeploymentTests(unittest.TestCase):
         """One desktop approval activates and vouches for the exact pending candidate."""
         nonce = failure.pending_nonce
         self.assertRegex(nonce or '', '^[a-f0-9]{64}$')
-        if case != 'denied':
-            self.assertEqual(failure.pending_metadata['pendingKind'], 'transition')
+        self.assertEqual(failure.pending_metadata.get('pendingKind'),
+                         {'denied': None, 'unverified-source': 'sources'}.get(case, 'transition'))
         pending = security.load_pending(config, nonce, 1000, deploy.store_path)
         request = dict(nonce=nonce, task='fixture-task', reason='Operator vouches for this exact candidate')
         installed_baseline = config['baseline']
@@ -1621,9 +1644,10 @@ class DeploymentTests(unittest.TestCase):
             self.assertIn('flake.nix', details['files'])
             self.assertNotIn('context.nix,', details['files'] + ',')
             self.assertEqual(details['task'], 'fixture-task')
-            self.assertEqual(details['policy'].startswith('CHANGES'), case == 'policy-change')
+            changes_policy = case in {'policy-change', 'unverified-source'}
+            self.assertEqual(details['policy'].startswith('CHANGES'), changes_policy)
             self.assertTrue(result['operatorVouched'])
-            self.assertEqual(result['policyTransition'], case == 'policy-change')
+            self.assertEqual(result['policyTransition'], changes_policy)
             activation.assert_called_once()
             bound = activation.call_args.args[1]
             self.assertEqual((bound['source'], bound['closure']), (pending['source'], pending['closure']))

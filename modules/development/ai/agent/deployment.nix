@@ -321,6 +321,7 @@ in
     ];
     environment.systemPackages = [
       deployReview
+      pkgs.git # The controller's isolated build fetches git inputs with it.
     ]
     ++ lib.optionals cfg.securityReview.enable [
       reviewLogin

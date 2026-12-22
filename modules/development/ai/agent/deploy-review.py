@@ -125,6 +125,9 @@ class BuildError(ValueError):
         super().__init__(code)
 
 
+# Refuse inputs that flake.lock does not contain. Together with --no-write-lock-file
+# Nix ignores this option and locks them in memory, so never add that one.
+LOCKED = ("--no-update-lock-file",)
 BUILD_HEARTBEAT = 'Phoenix update: Build still running\n'
 
 
@@ -173,7 +176,8 @@ def run_build(argv, *, env=None, timeout=3600, progress=None):
             except subprocess.TimeoutExpired:
                 raise BuildError('build-timeout', tail) from None
             if status:
-                raise BuildError('input-hash-mismatch' if 'NAR hash mismatch in input' in tail else 'build-failed', tail)
+                raise BuildError('input-hash-mismatch' if 'NAR hash mismatch in input' in tail else
+                                 'lock-file-outdated' if 'requires lock file changes' in tail else 'build-failed', tail)
             if os.fstat(output.fileno()).st_size > 65536:
                 raise BuildError('build-output-limit', tail)
             output.seek(0)
@@ -647,7 +651,7 @@ FAILURE_CODES = REVIEW_CODES | frozenset("""
     baseline-provenance-invalid baseline-provenance-missing baseline-runtime-mismatch
     baseline-state-changed baseline-target-mismatch baseline-verification-failed build-failed
     build-output-limit build-timeout download-unverified input-hash-mismatch input-origin-unverified
-    inspection-required invalid-capability invalid-json invalid-or-denied io-failed missing-binding
+    inspection-required invalid-capability invalid-json invalid-or-denied io-failed lock-file-outdated missing-binding
     model-denied mutation-still-running operator-approval-unavailable operator-authentication-required
     operator-declined operator-session-locked operator-session-unavailable pending-binding-invalid
     pending-caller-invalid pending-capacity pending-state-changed policy-transition-required
@@ -686,7 +690,7 @@ def deployment_failure(result, config=None):
             display[key] = value
     for key, allowed in {"pendingAction": {"test", "switch", "boot", "update"},
                          "pendingTarget": {"metal", "metal-4tb", "vm"},
-                         "pendingKind": {"security", "disruption", "transition"},
+                         "pendingKind": {"security", "disruption", "transition", "sources"},
                          "proofLimit": {"unit-artifacts-only"}}.items():
         value = result.get(key)
         if isinstance(value, str) and value in allowed:
@@ -713,7 +717,8 @@ def deployment_failure(result, config=None):
                 pass  # Missing desktop/session must not obscure the denial.
     if "pendingNonce" in display:
         prefix = {"disruption": "WARNING: Protected unit inspection requires approval: ",
-                  "transition": "CRITICAL: Security authority transition needs operator approval: "}.get(
+                  "transition": "CRITICAL: Security authority transition needs operator approval: ",
+                  "sources": "CRITICAL: Origin not proven, and no security review of this deployment ran: "}.get(
                       display.get("pendingKind"), "CRITICAL: Security review failed for this exact pending deployment: ")
         print(prefix + json.dumps(display, ensure_ascii=True), file=sys.stderr)
         if display.get("pendingKind") == "disruption":
@@ -997,7 +1002,7 @@ def main():
         # Never evaluate/build mutable checkout contents after review.
         try:
             closure = run([config["nix"], "build", "--no-link", "--print-out-paths",
-                       "--no-write-lock-file", "--option", "accept-flake-config", "false",
+                       *LOCKED, "--option", "accept-flake-config", "false",
                        "path:" + store + "#nixosConfigurations." + args.target + ".config.system.build.toplevel"],
                           timeout=1800, env=build_environment(config)).decode().strip()
         except (ValueError, OSError, subprocess.SubprocessError):

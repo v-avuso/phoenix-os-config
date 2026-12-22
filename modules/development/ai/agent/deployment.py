@@ -392,6 +392,97 @@ def as_user(config, user, argv, run, **kwargs):
                 '--clear-groups', '--no-new-privs', *argv], **kwargs)
 
 
+DERIVATION = re.compile(r'Derive\(\[(.*?)\],\[(.*?)\],\[', re.S)
+DERIVATION_OUTPUT = re.compile(r'\("([^"]*)","([^"]*)","([^"]*)","([^"]*)"\)')
+DERIVATION_INPUT = re.compile(r'\("([^"]+)",\[')
+
+
+def read_derivations(root, pending):
+    """Read the graph below the given .drv paths: path -> (outputs, inputs, fixed)."""
+    graph, pending = {}, list(pending)
+    while pending:
+        path = pending.pop()
+        if path in graph:
+            continue
+        text = Path(str(root) + path).read_text(encoding='utf-8', errors='replace')
+        header = DERIVATION.match(text)
+        outputs = DERIVATION_OUTPUT.findall(header[1]) if header else []
+        if not outputs:
+            raise ValueError('unsupported derivation format')
+        inputs = DERIVATION_INPUT.findall(header[2])
+        graph[path] = ({output[1] for output in outputs}, inputs, any(output[2] for output in outputs))
+        pending.extend(inputs)
+    return graph
+
+
+def verify_downloads(config, evaluation, store_url, closure, approved_closure, review, run_nix):
+    """Prove that every new fixed-output source has the declared content at its address.
+
+    Sources of the approved system and results of the binary cache are not fetched again.
+    """
+    names = set(os.listdir(evaluation / 'nix/store'))
+    graph = read_derivations(evaluation, ['/nix/store/' + name for name in names if name.endswith('.drv')])
+    # Import from derivation: these outputs were already needed for the evaluation.
+    imported = {path for path, (outputs, _, _) in graph.items()
+                if any(Path(output).name in names for output in outputs if output)}
+    roots = set(graph) - {name for _, inputs, _ in graph.values() for name in inputs}
+    wanted = roots | {name for path in imported for name in graph[path][1]}
+    plan = []
+    run_nix(['build', '--dry-run', '--no-link', '--store', store_url, *(path + '^*' for path in sorted(wanted))],
+            progress=lambda text: None if text == review.BUILD_HEARTBEAT else plan.append(text))
+    local = set(re.findall(r'^\s+(/nix/store/\S+\.drv)\s*$', ''.join(plan), re.M))
+    if not local <= set(graph) or not any(closure in graph[path][0] for path in local):
+        raise ValueError('build plan does not belong to the evaluated system')
+    known = set()
+    if approved_closure is not None:
+        deriver = review.run([config['nixStore'], '--query', '--deriver', approved_closure]).decode().strip()
+        try:
+            known = {output for outputs, _, fixed in read_derivations('', [deriver]).values() if fixed
+                     for output in outputs}
+        except OSError:
+            pass  # Without the approved build recipe every source counts as new.
+    changed = sorted(path for path in local | imported if graph[path][2] and not graph[path][0] <= known)
+    if not changed:
+        return
+    try:
+        run_nix(['copy', '--derivation', '--from', store_url, *changed])
+        targets = [path + '^*' for path in changed]
+        run_nix(['build', '--no-link', *targets])
+        run_nix(['build', '--no-link', '--rebuild', *targets])
+    except review.BuildError:
+        shown = [Path(path).name.split('-', 1)[-1].removesuffix('.drv') for path in changed]
+        error = ValueError('new download could not be verified')
+        error.summary = 'One of these downloads could not be verified: ' + ', '.join(shown[:6]) + (
+            ' and %d more' % (len(shown) - 6) if len(shown) > 6 else '')
+        raise error from None
+
+
+def verify_lock(files, source, store_url, review, run_nix):
+    """Require that Nix evaluates exactly the frozen lock, not one completed in memory."""
+    used = json.loads(run_nix(['flake', 'metadata', '--json', '--eval-store', store_url,
+                               *review.LOCKED, 'path:' + source]))
+    if used['locks'] != json.loads(files['flake.lock']):
+        raise DeploymentFailure('build', 'lock-file-outdated')
+
+
+def verify_sources(config, security, request, source, closure, evaluation, store_url, review, run_nix):
+    """Prove where new inputs and downloads come from, before any approval."""
+    states = security.approved_states(config, request['target'], store_path)
+    if any(state['source'] == source and state['closure'] == closure for state in states):
+        return
+    update = load_routine_update(config)
+    code, summary = 'input-origin-unverified', 'The origin of the locked inputs could not be verified.'
+    try:
+        update.verify_origins(request['files'], [review.baseline_files(Path(state['source'])) for state in states])
+        code, summary = 'download-unverified', 'The new downloads could not be verified.'
+        verify_downloads(config, evaluation, store_url, closure, states[0]['closure'] if states else None,
+                         review, run_nix)
+    except Exception as error:
+        failure = DeploymentFailure('sources', code)
+        failure.summary = getattr(error, 'summary', '') or summary
+        raise failure from None
+
+
 def load_security(config):
     spec = importlib.util.spec_from_file_location('security_review', config['securityReviewScript'])
     module = importlib.util.module_from_spec(spec)
@@ -649,20 +740,36 @@ def process_inner(config, request, uid, pid, state):
                     update_predecessor = update_installed_base
         state['stage'] = 'build'
         print(json.dumps(dict(event='building', uid=uid, pid=pid, source=source_store)), flush=True)
-        build_runner = review.run
         if request['action'] == 'update':
             progress('Phoenix update: Building updated system\n')
-            def build_runner(argv, **kwargs):
-                try:
-                    return review.run_build(argv, progress=progress, **kwargs)
-                except review.BuildError as error:
-                    failure = DeploymentFailure('build', error.code)
-                    failure.diagnostics = error.diagnostics
-                    raise failure from None
-        closure = as_user(config, config['builderUser'], [config['nix'], 'build', '--no-link', '--print-out-paths',
-                          '--no-write-lock-file', '--option', 'accept-flake-config', 'false',
-                          'path:' + source_store + '#nixosConfigurations.' + request['target'] + '.config.system.build.toplevel'],
-                          build_runner, env=env, timeout=3600).decode().strip()
+
+        # Nix calls git for inputs of type git. The result is compared with the lock.
+        build_env = dict(env, PATH=config.get('activationEnvironment', {}).get('PATH', env['PATH']))
+
+        def run_nix(arguments, **kwargs):
+            return as_user(config, config['builderUser'], [config['nix'], *arguments],
+                           review.run_build, env=build_env, timeout=3600, **kwargs)
+
+        # An empty store for the evaluation makes Nix fetch every input and compare it
+        # with the lock. The routine update has already asked its publishers.
+        evaluation = temporary / 'evaluation'
+        store_url = 'local?root=' + str(evaluation) + '&require-sigs=false'
+        if not routine_update:
+            evaluation.mkdir(mode=0o700)
+            os.chown(evaluation, account.pw_uid, account.pw_gid)
+        try:
+            if not routine_update:
+                verify_lock(request['files'], source_store, store_url, review, run_nix)
+            closure = run_nix(['build', '--no-link', '--print-out-paths',
+                               *([] if routine_update else ['--eval-store', store_url]),
+                               *review.LOCKED, '--option', 'accept-flake-config', 'false',
+                               'path:' + source_store + '#nixosConfigurations.' + request['target'] + '.config.system.build.toplevel'],
+                              progress=progress).decode().strip()
+        except review.BuildError as error:
+            failure = DeploymentFailure('build', error.code)
+            if request['action'] == 'update':
+                failure.diagnostics = error.diagnostics
+            raise failure from None
         state['stage'] = 'closure-binding'
         store_path(closure, 'closure')
         activation_executable(closure)
@@ -682,21 +789,40 @@ def process_inner(config, request, uid, pid, state):
             binding.update(reservation=request['reservation'], reservationUid=uid)
         binding.update(source=source_store, base=baseline, profile=profile,
                        profileSource=profile_source, closure=closure, nonce=secrets.token_hex(32))
+        security = load_security(config) if review_required and config.get('securityReviewState') else None
+        branch = request.get('branch', 'detached-' + request['commit'])
+
+        def with_pending(failure, summary, **metadata):
+            """Retain the exact rejected candidate, so that only the operator can vouch for it."""
+            if security:
+                failure.pending_nonce = security.pending(
+                    config, {key: value for key, value in binding.items() if key != 'reservation'}, uid,
+                    branch, failure.code, summary, review.run)
+                failure.pending_metadata = dict(pending_metadata(binding), **metadata)
+            return failure
+
+        def with_vouchable(failure, summary, **metadata):
+            if request['action'] in {'test', 'switch', 'boot'}:
+                try:
+                    return with_pending(failure, summary, **metadata)
+                except (ValueError, OSError, KeyError):
+                    failure.pending_nonce = None  # The failure itself stays authoritative.
+            return failure
+
+        if security:
+            state['stage'] = 'sources'
+            try:
+                verify_sources(config, security, request, source_store, closure, evaluation, store_url, review, run_nix)
+            except DeploymentFailure as failure:
+                raise with_vouchable(failure, failure.summary, pendingKind='sources') from None
+            state['stage'] = 'closure-binding'
         try:
             toolchain_predecessor = require_policy_continuity(
                 config, closure, validated_update=update_security is not None, verify_tools=verify_tools)
         except DeploymentFailure as failure:
-            # Retain the exact rejected candidate so only the operator can vouch for it.
-            if (failure.code in TRANSITION_CODES and review_required and config.get('securityReviewState')
-                    and request['action'] in {'test', 'switch', 'boot'}):
-                try:
-                    failure.pending_nonce = load_security(config).pending(
-                        config, {key: value for key, value in binding.items() if key != 'reservation'}, uid,
-                        request.get('branch', 'detached-' + request['commit']), failure.code,
-                        getattr(failure, 'summary', '') or 'Security authority transition required.', review.run)
-                    failure.pending_metadata = dict(pending_metadata(binding), pendingKind='transition')
-                except (ValueError, OSError, KeyError):
-                    failure.pending_nonce = None  # The transition failure itself stays authoritative.
+            if failure.code in TRANSITION_CODES:
+                raise with_vouchable(failure, getattr(failure, 'summary', '') or 'Security authority transition required.',
+                                     pendingKind='transition')
             raise
         if toolchain_predecessor is not None:
             binding['toolchainPredecessor'] = toolchain_predecessor
@@ -704,8 +830,6 @@ def process_inner(config, request, uid, pid, state):
             binding['updatePredecessor'] = update_predecessor
         elif update_installed_base is not None:
             binding['updateInstalledBase'] = update_installed_base
-        security = load_security(config) if review_required and config.get('securityReviewState') else None
-        branch = request.get('branch', 'detached-' + request['commit'])
         checkpoint, context_base, context_old = False, baseline, old
         if security:
             try:
@@ -747,31 +871,15 @@ def process_inner(config, request, uid, pid, state):
                     raise DeploymentFailure('verdict', 'worker-envelope-invalid')
                 review.validate_verdict(result.get('verdict'), review_binding)
             except review.ReviewDenied as error:
-                denial = DeploymentDenied(error.verdict['summary'])
-                if security:
-                    denial.pending_nonce = security.pending(config, {key: value for key, value in binding.items() if key != 'reservation'}, uid, branch, denial.code, denial.summary, review.run)
-                    denial.pending_metadata = pending_metadata(binding)
-                raise denial from None
+                raise with_pending(DeploymentDenied(error.verdict['summary']), error.verdict['summary'][:1000]) from None
             except review.ReviewVerdictError as error:
-                failure = DeploymentFailure('verdict', error.code)
-                if security:
-                    failure.pending_nonce = security.pending(config, {key: value for key, value in binding.items() if key != 'reservation'}, uid, branch, error.code,
-                                                             'Security review did not complete (' + error.code + ').', review.run)
-                    failure.pending_metadata = pending_metadata(binding)
-                raise failure from None
+                raise with_pending(DeploymentFailure('verdict', error.code),
+                                   'Security review did not complete (' + error.code + ').') from None
             except DeploymentFailure as error:
-                if security:
-                    error.pending_nonce = security.pending(config, {key: value for key, value in binding.items() if key != 'reservation'}, uid, branch, error.code,
-                                                           'Security review did not complete (' + error.code + ').', review.run)
-                    error.pending_metadata = pending_metadata(binding)
-                raise
+                raise with_pending(error, 'Security review did not complete (' + error.code + ').')
             except Exception:
-                failure = DeploymentFailure('review', 'reviewer-invocation-failed')
-                if security:
-                    failure.pending_nonce = security.pending(config, {key: value for key, value in binding.items() if key != 'reservation'}, uid, branch, failure.code,
-                                                             'Security review could not complete.', review.run)
-                    failure.pending_metadata = pending_metadata(binding)
-                raise failure from None
+                raise with_pending(DeploymentFailure('review', 'reviewer-invocation-failed'),
+                                   'Security review could not complete.') from None
         if security:
             # A checkpoint represents approved source; activated baseline is separate.
             def recheck_approval():
@@ -1527,7 +1635,7 @@ def serve(config):
             stage = error.stage if isinstance(error, DeploymentFailure) else 'protocol'
             code = error.code if isinstance(error, DeploymentFailure) else 'invalid-or-denied'
             authorization.audit('rejected', secrets.token_hex(16), uid, pid, category='invalid-or-denied')
-            summary = getattr(error, 'summary', '') if isinstance(error, DeploymentFailure) and (stage == 'routine-policy' or code in TRANSITION_CODES) else ''
+            summary = getattr(error, 'summary', '') if isinstance(error, DeploymentFailure) and (stage in {'routine-policy', 'sources'} or code in TRANSITION_CODES) else ''
             print(json.dumps(dict(event='failed', uid=uid, pid=pid, stage=stage, code=code, **({'summary': summary} if summary else {}))), flush=True)
             result = dict(ok=False, stage=stage, code=code, error='Deployment failed at ' + stage + ' (' + code + ').')
             if summary:

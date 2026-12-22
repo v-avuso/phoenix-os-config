@@ -9,6 +9,7 @@ import json
 import re
 import urllib.request
 import urllib.error
+import urllib.parse
 from pathlib import Path
 
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}\Z")
@@ -346,25 +347,75 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def validate_community_checks(revision, open_url=None):
+def github_api(url):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "phoenix-update-controller",
+        "Accept": "application/vnd.github+json"})
+    with opener.open(request, timeout=30) as response:
+        if not response.geturl().startswith("https://api.github.com/"):
+            raise PolicyError("unexpected GitHub API redirect")
+        data = response.read(2 * 1024 * 1024 + 1)
+    if len(data) > 2 * 1024 * 1024:
+        raise PolicyError("GitHub API response too large")
+    return json.loads(data)
+
+
+LOCKED_KEYS = {
+    "github": {"type", "owner", "repo", "dir", "rev", "narHash", "lastModified"},
+    "git": {"type", "url", "ref", "rev", "revCount", "narHash", "lastModified", "submodules", "shallow"},
+    "tarball": {"type", "url", "rev", "revCount", "narHash", "lastModified"},
+}
+
+
+def verify_origins(files, approved, open_url=github_api):
+    """Require that new GitHub inputs belong to the declared branch of their repository.
+
+    GitHub also serves commits of forks under the name of the original repository.
+    Other locations of git and tarball inputs are visible to the reviewer; that every
+    input has the locked content is proven by the evaluation in an empty store.
+    """
+    canonical = lambda locked: json.dumps(locked, sort_keys=True)
+    accepted = {canonical(node["locked"]) for source in approved
+                for node in _lock(source)["nodes"].values() if isinstance(node, dict) and "locked" in node}
+    lock = _lock(files)
+    for name, node in sorted(lock["nodes"].items()):
+        if name == lock["root"]:
+            continue
+        if not isinstance(node, dict) or not isinstance(node.get("locked"), dict):
+            raise PolicyError("invalid locked input", name)
+        locked, original = node["locked"], node.get("original")
+        if canonical(locked) in accepted:
+            continue
+        kind = locked.get("type")
+        if kind not in LOCKED_KEYS or not {"narHash", "rev"} <= set(locked) <= LOCKED_KEYS[kind]:
+            raise PolicyError("input type or field needs operator approval", name)
+        if kind != "github":
+            # GitHub addresses are verified only in their own input type.
+            if re.search(r"github(usercontent)?\.com", str(locked.get("url")), re.I):
+                raise PolicyError("GitHub input needs the github type or operator approval", name)
+            continue
+        _identity(node)
+        ref = original.get("ref", "HEAD")
+        if (original.get("type") != "github" or not re.fullmatch(r"[0-9a-f]{40}", str(locked["rev"]))
+                or any(not isinstance(value, str) or not re.fullmatch(r"(?!\.+$)[A-Za-z0-9_.-]+", value)
+                       for value in (locked["owner"], locked["repo"]))
+                or not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", ref)
+                or ".." in ref or re.match(r"(refs|pull)/", ref) or re.fullmatch(r"[0-9a-f]{7,64}", ref)):
+            raise PolicyError("input origin cannot be verified", name)
+        try:
+            result = open_url("https://api.github.com/repos/%s/%s/compare/%s...%s?per_page=1&page=2" % (
+                locked["owner"], locked["repo"], locked["rev"], urllib.parse.quote(ref, safe="")))
+        except (OSError, ValueError):
+            raise PolicyError("input origin lookup failed", name) from None
+        if not isinstance(result, dict) or result.get("status") not in {"ahead", "identical"}:
+            raise PolicyError("input revision is not on its declared branch", name)
+
+
+def validate_community_checks(revision, open_url=github_api):
     """Require the updater's fixed upstream checks on the exact locked head."""
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise PolicyError("invalid Community revision")
-    if open_url is None:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-
-        def open_url(url):
-            request = urllib.request.Request(url, headers={
-                "User-Agent": "phoenix-update-controller",
-                "Accept": "application/vnd.github+json"})
-            with opener.open(request, timeout=30) as response:
-                if not response.geturl().startswith("https://api.github.com/"):
-                    raise PolicyError("unexpected Community API redirect")
-                data = response.read(2 * 1024 * 1024 + 1)
-            if len(data) > 2 * 1024 * 1024:
-                raise PolicyError("Community check response too large")
-            return json.loads(data)
-
     checks, total = [], None
     for page in range(1, 11):
         try:

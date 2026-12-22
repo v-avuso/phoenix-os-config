@@ -16,6 +16,7 @@ python3 -B tests/agent-gui-permission-identifiers.py
 python3 -B tests/agent-gui-state.py
 python3 -B tests/agent-deployment.py
 python3 -B tests/source-manifest.py
+python3 -B tests/source-origin.py
 python3 -B tests/source-bootstrap.py
 python3 -B tests/policy-transition.py
 python3 -B tests/toolchain-policy.py
