@@ -3,6 +3,7 @@
 {
   imports = [
     ./codex.nix
+    ./codex-desktop
     ./agent/codex-sandbox.nix
     ./agent/deployment.nix
     ./agent
