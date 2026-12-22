@@ -4,7 +4,7 @@
   Keep the public `@local/phoenix-letter:0.1.0` import and `phoenix-letter` adapter
   identifier stable during structural changes. Retain outer `lib.typ`/`typst.toml`
   compatibility links while old deployed package links remain in use; see the
-  [integration boundaries](README.md#integration-boundaries-and-decisions).
+  [layout](README.md#how-it-is-organized).
 - Read [template/DOCU.md](template/DOCU.md) before consequential template/design
   changes and update its affected rationale, alternatives and tradeoffs. Integration
   decisions belong in [README.md](README.md), not the standalone design history.

@@ -8,13 +8,13 @@ Keep styling reusable independently of Obsidian and private identity defaults.
 
 [DOCU.md](DOCU.md) records the design history, measured rhythm, font comparisons,
 accessibility choices, provenance and dependency audit. The [integration README](../README.md)
-owns Markdown metadata, Obsidian export and deployment.
+owns installation, Markdown metadata and Obsidian export.
 
 ## Dependencies and parameters
 
 Typst 0.14.2 was tested. Import `@preview/letter-pro:3.0.0` and make Liberation Sans
-available to Typst (regular/bold are embedded subsets). Phoenix Nix/Home Manager
-supplies both dependencies; elsewhere install/cache the upstream package first.
+available to Typst (regular/bold are embedded subsets). Typst
+downloads the package on first use.
 Standalone use has no Obsidian, Omd2Typst, Node or Python requirement.
 
 | Parameter | Meaning |
@@ -36,10 +36,10 @@ DIN certification or physical-envelope guarantee is claimed.
 
 ## Standalone Typst
 
-After Phoenix installation, compile the example:
+Compile the example from the repository:
 
 ```sh
-typst compile modules/apps/documents/typst/templates/phoenix-letter/template/tests/standalone.typ /tmp/letter.pdf
+typst compile template/tests/standalone.typ --root . letter.pdf
 ```
 
 Or create a source independent of Obsidian:

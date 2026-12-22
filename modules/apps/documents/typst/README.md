@@ -44,8 +44,7 @@ The central `phoenix-letter.typ` is a relative link to
 `../../templates/phoenix-letter/adapters/omd2typst/phoenix-letter.typ`, its single
 canonical implementation. The vault helper links the entire central directory to
 `3-misc/phoenix-typst/omd2typst`; the extra link hop requires no copying or watcher.
-See [Phoenix Letter deployment](templates/phoenix-letter/README.md#installation-and-obsidian)
-for registration, copied-adapter migration and Obsidian configuration.
+See [Obsidian vaults](#obsidian-vaults) for registration and migration of copied adapters.
 
 Keep the common module root when storing or distributing the central collection;
 copying only `template-adapters/omd2typst/` with its symlinks would omit their targets.
@@ -53,6 +52,54 @@ The Home Manager templates snapshot contains the canonical component and its inn
 compatibility links. The package source targets the inner template directly.
 The two outer package compatibility links preserve the previous deployed source
 path until a later normal activation; they contain no duplicate implementation.
+
+## Obsidian vaults
+
+Activate the Phoenix configuration using the normal reviewed deployment flow.
+Install Omd2Typst separately in the vault. Then, with Obsidian closed (or the
+plugin disabled), register the vault once:
+
+```sh
+phoenix-typst-vault --register /absolute/path/to/vault
+```
+
+This creates one **directory symlink** at
+`3-misc/phoenix-typst/omd2typst` pointing to this checkout's
+`template-adapters/omd2typst` aggregation directory. Its parent folders remain regular vault
+directories. Saved edits and new adapters are visible through the link immediately;
+there is no copying service, timer, or persistent vault registry. Keep the configured
+checkout available. Edit adapters in Phoenix; editing through the vault link also
+edits the repository. A second machine needs its own valid local link.
+
+`--register` registers `phoenix-letter` and sets PDF output to `same-folder`.
+Existing templates, the default template and unrelated plugin settings are preserved.
+Enable/reload Omd2Typst after registration so it reads the settings. Choose
+**Export as PDF with template… → phoenix-letter** for letters. A note
+`folder/Name.md` exports to `folder/Name.pdf` (replacing an existing PDF).
+
+For an existing copied adapter directory, migrate once:
+
+```sh
+phoenix-typst-vault --migrate-copies /absolute/path/to/vault
+```
+
+The previous directory is preserved as hidden `.omd2typst.before-symlink` beside
+the new link; an existing backup or unexpected link is never replaced. Existing plugin
+paths remain valid, so migration needs no settings rewrite. The command refuses
+symlinked parent directories beneath the vault and never copies adapter contents
+through the destination link. To restore the copies, remove only the `omd2typst`
+symlink and rename `.omd2typst.before-symlink` back to `omd2typst`.
+
+Omd2Typst requires a vault-indexed `TFile`. The filesystem-backed installed-plugin
+fixture verifies export and rereading edited adapters through a directory link;
+live Obsidian directory-link discovery was also confirmed in the template list.
+Live exports and visual output were accepted before this structural refactor;
+filesystem/store checks cover the new link chain. Check the template picker/export in
+Obsidian after creating the link; reload Obsidian if needed. Folder symlinks have
+[documented Obsidian limitations](https://obsidian.md/help/symlinks), especially
+with syncing and overlapping link targets. If this installation cannot index the
+folder reliably, retain regular copies and refresh them manually rather than
+introducing background polling.
 
 ## Validation
 

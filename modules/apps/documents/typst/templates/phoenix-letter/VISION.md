@@ -5,9 +5,8 @@ specification. Keep the accepted template usable independently of any applicatio
 
 ## Possible standalone application
 
-A minimalist, free/open-source desktop tool could let ordinary users paste
-Markdown and save a professional letter with fully local processing. This could
-provide public benefit and a freelance portfolio project.
+A minimalist desktop tool could let ordinary users paste
+Markdown and save a professional letter with fully local processing.
 
 - One main multiline Markdown field, with a hint such as “Paste your letter here,
   for example from ChatGPT.” A small gear opens settings; clearly separate

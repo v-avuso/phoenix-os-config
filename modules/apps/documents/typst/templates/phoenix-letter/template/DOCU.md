@@ -133,9 +133,9 @@ helpers. `lib.typ` owns presentation, sender validation, document metadata/date
 handling, typography, return row, reference block, marks, closing name and links.
 It contains no Obsidian integration.
 
-The [integration package](../README.md#integration-boundaries-and-decisions) owns
+The [repository around it](../README.md#how-it-is-organized) owns
 Omd2Typst metadata normalization and its implementation history. The surrounding
-[Typst module](../../../README.md) owns Nix/Home Manager, pinned upstream installation,
+[Typst module of Phoenix](https://github.com/v-avuso/phoenix-os-config) owns Nix/Home Manager, pinned upstream installation,
 live local packages and adapter aggregation. Source directories were separated
 after `b1c434d`; those commits retain their historical paths. An extraction would
 still need dependency provisioning and licensing decisions, not a layout rewrite.
@@ -143,7 +143,7 @@ still need dependency provisioning and licensing decisions, not a layout rewrite
 ## Validation and its limits
 
 The template fixtures are in `tests/`; the [integration runner](../tests/run.py)
-exercises converter output. The [module README](../../../README.md) gives the locked
+exercises converter output. The Typst module of Phoenix gives the locked
 Nix test environment. Runtime requires Typst, font and Letter Pro; Markdown export also
 requires Obsidian and its separately installed Omd2Typst plugin. Python powers the
 registration helper. Node/plugin doubles, Poppler, pypdf, veraPDF and its Java
