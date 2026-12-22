@@ -1,4 +1,4 @@
-# What is specific to this computer. Shared by both SSD installations.
+# What the generated hardware file cannot know: monitors and device addresses.
 {
   phoenix.host.monitors = [
     {
@@ -24,4 +24,19 @@
       firstWorkspace = 11;
     }
   ];
+
+  phoenix.hardware = {
+    audio = {
+      card = "0000:10:00.6";
+      unusedCard = "0000:01:00.1";
+    };
+    mouseDebounce.serial = "Razer_Razer_Viper_V2_Pro_000000000000";
+    # Left LG 27GN950.
+    monitorResignal = {
+      output = "DP-1";
+      usbSerial = "010NTEPE3236";
+    };
+    # Port of the right LG ULTRAGEAR+.
+    monitorUsbRecovery.controller = "0000:10:00.3";
+  };
 }

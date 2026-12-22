@@ -34,6 +34,6 @@ Logs: `journalctl --user -u phoenix-monitor-resignal`.
 
 ## Limits
 
-Needs the monitor's USB cable. Update `usbSerial` and `output` in `default.nix`
+Needs the monitor's USB cable. Set `usbSerial` and `output` in the host's `facts.nix`
 if the monitor is replaced or moved to another port, or remove the module once
 DP-1 reports its own hotplug.

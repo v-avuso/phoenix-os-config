@@ -49,5 +49,5 @@ The lock screen's slow key after resume is a separate cause, handled in the
 
 A controller reset re-drives the bus; it cannot re-power a self-powered hub.
 If the hub stays absent after a reset with the monitor on, the hub itself is
-stuck and needs a monitor power cycle. Update `controller` in `default.nix` if
+stuck and needs a monitor power cycle. Set `controller` in the host's `facts.nix` if
 the cable moves to another PC port.
