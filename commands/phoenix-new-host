@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Adds the computer this runs on to Phoenix. Needs no answers and changes no
+# existing file: hosts/NAME/ is all that Phoenix knows about a computer.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: commands/phoenix-new-host NAME [--root DIRECTORY]
+
+Creates hosts/NAME/ from the running hardware:
+  hardware-configuration.nix  disks, boot modules and CPU, by nixos-generate-config
+  facts.nix                   monitors, if Hyprland is running
+  default.nix                 the desktop and all shared modules
+
+--root is where the installer mounted the new system, usually /mnt.
+EOF
+}
+
+fail() { printf 'phoenix-new-host: %s\n' "$1" >&2; exit 2; }
+
+name="" generate=(nixos-generate-config --show-hardware-config)
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --root) [ "$#" -ge 2 ] || fail '--root needs a directory'; generate+=(--root "$2"); shift ;;
+    -*) fail "unknown option: $1" ;;
+    *) [ -z "$name" ] || fail 'one name only'; name=$1 ;;
+  esac
+  shift
+done
+[[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] || { usage >&2; exit 2; }
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+host="$repo/hosts/$name"
+[ ! -e "$host" ] || fail "hosts/$name already exists"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Reading Btrfs subvolumes needs root; nothing is written there.
+[ "$(id -u)" = 0 ] || generate=(sudo "${generate[@]}")
+"${generate[@]}" > "$work/hardware-configuration.nix"
+grep -q 'fileSystems."/"' "$work/hardware-configuration.nix" ||
+  fail 'no root file system found; pass --root when installing'
+
+facts=""
+if monitors=$(hyprctl monitors -j 2>/dev/null) && [ -n "$monitors" ]; then
+  facts="
+    ./facts.nix"
+  # Left to right, five workspaces each; the fastest monitor is the main one.
+  jq -r '
+    (max_by(.refreshRate).name) as $main
+    | sort_by(.x) | to_entries
+    | map("    {\n      output = \(.value.name | @json);\n      mode = \"\(.value.width)x\(.value.height)@\(.value.refreshRate * 100 | round / 100)\";\n      position = \"\(.value.x)x\(.value.y)\";\n      scale = \(.value.scale * 100 | round / 100);\n      firstWorkspace = \(.key * 5 + 1);\n"
+        + (if .value.name == $main then "      primary = true;\n" else "" end) + "    }")
+    | "# What the generated hardware file cannot know.\n{\n  phoenix.host.monitors = [\n" + join("\n") + "\n  ];\n}"
+  ' <<<"$monitors" > "$work/facts.nix"
+fi
+
+cat > "$work/default.nix" <<EOF
+{
+  imports = [
+    ../../desktop
+    ../../modules$facts
+    ./hardware-configuration.nix
+  ];
+}
+EOF
+
+mkdir "$host"
+cp "$work"/*.nix "$host/"
+# Nix ignores files that Git does not know.
+git -C "$repo" add --intent-to-add "hosts/$name"
+printf 'Created hosts/%s. Check it with:\n  nix build %q#nixosConfigurations.%s.config.system.build.toplevel\n' "$name" "$repo" "$name"
+if grep -qsi 0x10de /sys/class/drm/card*/device/vendor; then
+  printf 'NVIDIA graphics found: hosts/phoenix/graphics.nix shows a working driver setup.\n'
+fi

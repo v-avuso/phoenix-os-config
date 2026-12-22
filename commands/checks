@@ -1,3 +1,5 @@
 python3 -B tests/commands.py
 nix shell --inputs-from ../ nixpkgs#git-filter-repo --command python3 -B tests/push.py
 nix build --impure --file tests/commands-packaging.nix --no-link
+nix shell --inputs-from ../ nixpkgs#jq --command python3 -B tests/new-host.py
+nix eval --impure --file tests/any-computer.nix

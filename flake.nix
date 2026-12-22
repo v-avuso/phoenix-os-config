@@ -89,24 +89,27 @@
       system = "x86_64-linux";
       lib = nixpkgs.lib;
       user = import ./config/user.nix { inherit lib; };
-      mkHost =
-        hostPath:
+      # Every folder in hosts/ is a computer named like the folder.
+      hosts = lib.mapAttrs (
+        name: _:
         lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs user; };
-          modules = [ hostPath ];
-        };
-      phoenix = mkHost ./hosts/phoenix;
+          modules = [
+            (./hosts + "/${name}")
+            { networking.hostName = lib.mkDefault name; }
+          ];
+        }
+      ) (builtins.readDir ./hosts);
     in
     {
       # Keep a stable attribute for version checks; the actual package recipe
       # and its companion/bubblewrap/ripgrep layout come from Nixpkgs.
       packages.${system}.codex-cli = inputs.nixpkgs-unstable.legacyPackages.${system}.codex;
-      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = phoenix; };
-      nixosConfigurations = {
-        inherit phoenix;
-        # Name of the same machine in the installed deployment policy.
-        metal-4tb = phoenix;
+      checks.${system}.phone-backup = import ./modules/services/backup/tests/check.nix { host = hosts.phoenix; };
+      nixosConfigurations = hosts // {
+        # Name of the same computer in the installed deployment policy.
+        metal-4tb = hosts.phoenix;
       };
     };
 }

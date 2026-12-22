@@ -22,7 +22,6 @@
     "yubikey-resume-probe"
   ];
 
-  networking.hostName = "phoenix";
   # Name of this machine in the installed deployment policy.
   phoenix.target = "metal-4tb";
   # The firmware entry already exists; do not change the boot order.
