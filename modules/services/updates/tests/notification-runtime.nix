@@ -64,7 +64,8 @@ in pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("test -S ${runtime}/bus", timeout=15)
     machine.succeed("test -f ${runtime}/hidden-sentinel")
     machine.succeed("systemctl start notification-probe.service", timeout=20)
-    machine.succeed("journalctl -u notification-probe.service --no-pager | grep -F 'notifier namespace round trip passed'")
+    # The oneshot can finish before journald has written its last line.
+    machine.wait_until_succeeds("journalctl -u notification-probe.service --no-pager | grep -F 'notifier namespace round trip passed'", timeout=15)
     machine.succeed("test -f ${runtime}/hidden-sentinel")
   '';
 }

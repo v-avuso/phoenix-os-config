@@ -1,0 +1,2 @@
+nix build --impure --no-link --file tests/packaging.nix
+lua hyprland/tests/shortcuts.lua hyprland/shortcuts.lua ../hyprland/gaming/windows/classification.lua

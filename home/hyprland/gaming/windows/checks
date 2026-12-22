@@ -1,0 +1,2 @@
+lua tests/game-windows.lua game-windows.lua classification.lua
+lua tests/game-overrides.lua game-overrides.lua

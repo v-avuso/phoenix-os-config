@@ -1,0 +1,1 @@
+nix build --impure --no-link --expr 'import ./. { pkgs = (builtins.getFlake "git+file://${toString ../..}").inputs.nixpkgs.legacyPackages.x86_64-linux; }'

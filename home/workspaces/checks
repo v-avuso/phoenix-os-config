@@ -1,0 +1,2 @@
+lua tests/navigation.lua navigation.lua
+lua tests/overview.lua overview.lua

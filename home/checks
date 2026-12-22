@@ -1,0 +1,3 @@
+nix build --impure --no-link --file tests/caelestia-cli.nix
+nix build --impure --no-link --file tests/discord-workspaces.nix
+# Needs the live Hyprland session and briefly opens a terminal: tests/quickshell-workspace-membership/run.sh

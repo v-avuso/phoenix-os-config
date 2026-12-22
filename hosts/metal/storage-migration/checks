@@ -1,0 +1,2 @@
+python3 -B test_restore.py
+python3 -B test_migrate.py

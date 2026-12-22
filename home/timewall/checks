@@ -1,0 +1,2 @@
+python3 -B tests/timewall.py
+nix build --impure --no-link --file tests/timewall-packaging.nix

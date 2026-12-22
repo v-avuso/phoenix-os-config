@@ -1,0 +1,2 @@
+python3 -B tests/deployment.py
+nix eval --impure --file tests/source-layout.nix

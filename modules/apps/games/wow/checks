@@ -1,0 +1,2 @@
+python3 -B -m unittest discover -s tests
+python3 -B AddOns/PhoenixWoWToolkit/tests/run.py

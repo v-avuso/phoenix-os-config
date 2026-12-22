@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 import importlib.util
-import multiprocessing as mp
+import multiprocessing
+
+# The children are closures; Python 3.14 stopped forking by default.
+mp = multiprocessing.get_context("fork")
 import os
 from pathlib import Path
 import sqlite3

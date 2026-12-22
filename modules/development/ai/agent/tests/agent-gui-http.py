@@ -133,6 +133,7 @@ class DesktopHTTP(unittest.TestCase):
         for code, category in ((401, "http-unauthorized"), (403, "http-forbidden")):
             error = worker.urllib.error.HTTPError("https://secret.invalid/?token=secret", code,
                                                   "secret-token", {}, io.BytesIO(b"secret-body"))
+            self.addCleanup(error.close)
             output, journal = [], io.StringIO()
             with patch.object(worker.sys, "stdin", type("Input", (), {"buffer": io.BytesIO(b'{"url":"https://chatgpt.com/backend-api/me"}\n')})()), \
                  patch.object(worker, "apply_routing", side_effect=error), \

@@ -1,0 +1,2 @@
+python3 -B tests/test_generations.py
+nix build --impure --no-link --file tests/runtime.nix

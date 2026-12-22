@@ -1,0 +1,2 @@
+lua tests/blank-cursor.lua blank-cursor.lua
+nix build --impure --no-link --file tests/idle-command.nix

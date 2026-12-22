@@ -1,0 +1,1 @@
+python3 -B tests/mutable-json-settings.py

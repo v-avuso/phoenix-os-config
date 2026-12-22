@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Run module checks in parallel. A module lists its commands in a `checks` file,
+# one per line, relative to its own directory; `#` starts a comment line.
+set -euo pipefail
+
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  cat <<'EOF'
+Usage: tests/run [--list] [PATH...]
+
+Runs every tracked or new `checks` file below the given paths (default: all).
+Failed commands print the end of their log and make the run fail.
+EOF
+  exit 0
+fi
+list=
+if [ "${1:-}" = --list ]; then list=1; shift; fi
+
+root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
+[ "$#" -gt 0 ] || set -- "$root"
+mapfile -t files < <(git ls-files --cached --others --exclude-standard --full-name -- "$@" | grep -E '(^|/)checks$' | sort -u)
+[ "${#files[@]}" -gt 0 ] || { echo "tests/run: no checks below: $*" >&2; exit 2; }
+cd "$root"
+
+if [ -n "$list" ]; then
+  for file in "${files[@]}"; do sed -nE "/^(#|$)/!s|^|$(dirname "$file"): |p" "$file"; done
+  exit 0
+fi
+
+# The interpreters the fixtures expect; none of them is on the user's PATH.
+if [ -z "${PHOENIX_TEST_SHELL:-}" ]; then
+  exec env PHOENIX_TEST_SHELL=1 nix shell --inputs-from "$root" \
+    nixpkgs#{python3,nodejs,lua,rsync,openssl,acl,gnupatch,zip,unzip} --command "$root/tests/run" "${files[@]}"
+fi
+
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+export logs
+run_one() {
+  local dir=$1 command=$2 log start status=0
+  log=$(mktemp "$logs/XXXXXX")
+  start=$SECONDS
+  (cd "$dir" && timeout 900 bash -c "$command") >"$log" 2>&1 </dev/null || status=$?
+  if [ "$status" -eq 0 ]; then
+    printf 'ok   %3ss  %s: %s\n' "$((SECONDS - start))" "$dir" "$command"
+  else
+    touch "$log.failed"
+    { printf 'FAIL %3ss  %s: %s (exit %s)\n' "$((SECONDS - start))" "$dir" "$command" "$status"
+      tail -n 15 "$log" | sed 's/^/     | /'; } >"$log.report"
+    cat "$log.report"
+  fi
+}
+export -f run_one
+
+: >"$logs/nix"; : >"$logs/plain"
+for file in "${files[@]}"; do
+  while IFS= read -r command || [ -n "$command" ]; do
+    case "$command" in ''|'#'*) continue ;; esac
+    # Flake evaluations need several GiB each, so they get a narrower lane.
+    case "$command" in *'nix build'*|*'nix eval'*|*'nix shell'*) lane=nix ;; *) lane=plain ;; esac
+    printf '%s\0%s\0' "$(dirname "$file")" "$command" >>"$logs/$lane"
+  done <"$file"
+done
+lane() { xargs -0 -r -n 2 -P "$2" bash -c 'run_one "$@"' _ <"$logs/$1"; }
+lane plain 12 &
+lane nix 5
+wait
+total=$(tr -cd '\0' <"$logs/nix" | wc -c); total=$(((total + $(tr -cd '\0' <"$logs/plain" | wc -c)) / 2))
+failed=$(find "$logs" -name '*.failed' | wc -l)
+printf '%s checks, %s failed, %ss\n' "$total" "$failed" "$SECONDS"
+[ "$failed" -eq 0 ]

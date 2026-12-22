@@ -25,7 +25,7 @@ assert !metal.home-manager.users.${user.name}.programs.plasma.enable;
 assert metal.services.displayManager.defaultSession == "hyprland";
 assert vm.services.desktopManager.plasma6.enable;
 assert vm.home-manager.users.${user.name}.programs.plasma.enable;
-assert vm.services.displayManager.defaultSession == "plasmax11";
+assert vm.services.displayManager.defaultSession == "plasma";
 assert !(metalUserServices ? phoenix-monitor-layout);
 assert !(metalUserServices ? phoenix-monitor-layout-enable);
 true

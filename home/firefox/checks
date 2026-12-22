@@ -1,0 +1,2 @@
+nix shell nixpkgs#zip nixpkgs#unzip -c tests/addon-trust.sh
+node own-addons/phoenix-toolkit/tests/tab-export.mjs

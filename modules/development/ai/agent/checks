@@ -1,0 +1,41 @@
+python3 -B shutdown/tests.py
+python3 -B tests/disruption.py
+nix eval --impure --file tests/security-review.nix --apply 'f: f {}'
+node tests/agent-gui-http-hook.cjs
+python3 -B tests/agent-admin.py
+python3 -B tests/agent-launch.py
+python3 -B tests/agent-history.py
+python3 -B tests/agent-review.py
+python3 -B tests/file-bindings.py
+python3 -B tests/agent-gui.py
+python3 -B tests/agent-gui-profile.py
+python3 -B tests/agent-gui-lifecycle.py
+python3 -B tests/agent-gui-permission-identifiers.py
+python3 -B tests/agent-gui-state.py
+python3 -B tests/agent-deployment.py
+python3 -B tests/source-manifest.py
+python3 -B tests/source-bootstrap.py
+python3 -B tests/policy-transition.py
+python3 -B tests/toolchain-policy.py
+python3 -B tests/upstream-review.py
+python3 -B tests/agent-gui-http.py
+python3 -B tests/agent-gui-connection.py
+python3 -B tests/reservation-deployment.py
+python3 -B tests/reservation-management.py
+python3 -B tests/reservations.py
+python3 -B tests/review-checkpoint-test.py
+python3 -B tests/identity-transport.py
+python3 -B authorization/tests/request.py
+python3 -B authorization/tests/ai-broker.py
+python3 -B authorization/tests/command-budget.py
+python3 -B authorization/tests/command-client.py
+python3 -B authorization/tests/command-model-trial-test.py
+python3 -B authorization/tests/commands.py
+python3 -B authorization/tests/presentation.py
+nix eval --impure --file authorization/tests/alias.nix
+nix eval --impure --file authorization/tests/automatic-diagnostics.nix
+nix eval --impure --file authorization/tests/command-options.nix
+nix eval --impure --file authorization/tests/policy.nix
+nix eval --impure --file authorization/tests/presentation.nix
+nix eval --impure --file tests/shutdown.nix
+nix eval --impure --file tests/workspaces.nix
