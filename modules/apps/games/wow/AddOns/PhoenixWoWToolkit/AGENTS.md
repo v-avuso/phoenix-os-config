@@ -5,7 +5,7 @@
 - Keep this directory portable as its own repository. Feature behavior, docs,
   dependency research and tests belong in `features/<name>/`; core owns only the
   registration/persistence/settings contract and shared test runner.
-- Use lowercase kebab-case for source directories and `phoenix-wow-toolkit` for the
+- Use lowercase kebab-case for source directories and `phoenix-wow-qol-addon` for the
   repository. Preserve the installed `PhoenixWoWToolkit` folder/TOC.
 - Preserve feature IDs and SavedVariables keys across file moves. Use the public
   versioned registration API described in README; avoid core feature-name switches.

@@ -1,7 +1,7 @@
-# Phoenix WoW Toolkit
+# Phoenix quality-of-life add-on for World of Warcraft
 
-Small improvements for World of Warcraft that you switch on one by one. No setup, one
-settings page, and each feature works without the others.
+Small improvements that you switch on one by one. No setup, one settings page, and each
+feature works without the others. In the game it is called **Phoenix WoW Toolkit**.
 
 - **Items:** the bank finds the right tab by itself; tooltips compare compactly and show
   a 3D preview.
@@ -127,6 +127,15 @@ requests reevaluation when a named add-on loads. Preserve existing IDs/default k
 when moving files. Late registrations rebuild the canvas on its next refresh.
 Independent distribution still requires choosing whether the core owns preferences
 or the extracted add-on migrates them; no speculative migration system is included.
+
+## Licence
+
+[MIT](LICENSE): free to use, change and share, without any warranty. The hold-to-cast
+feature is adapted from ElvUI HoldToCastFix and keeps
+[its own MIT notice](features/elvui-hold-to-cast/LICENSE). The add-ons it works with are not
+included and keep their own licences; `stage-opie.py` quotes a few short lines of OPie only
+to find the places it changes in your local copy. Not affiliated with Blizzard
+Entertainment.
 
 ## Validation
 
