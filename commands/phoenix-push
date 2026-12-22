@@ -3,7 +3,7 @@
 #
 # Phoenix is the only place where modules are edited. A module repository is a
 # generated view of it: git filter-repo keeps the commits that touched the
-# module, with author, dates and full message, and follows the earlier paths
+# module, with author, dates and full message, adds the original commit, and follows the earlier paths
 # listed in config/published-modules. The same history always yields the same
 # commit hashes, so every push is a fast-forward and nothing is committed twice.
 set -euo pipefail
@@ -15,6 +15,7 @@ Usage: commands/phoenix-push [--dry-run]
 
 Pushes main to origin, then each module of config/published-modules that has a
 url to its own repository. --dry-run shows what would be pushed.
+Commits that mostly changed other parts of Phoenix start with "phoenix:".
 --export writes one module's repository to a new local directory for inspection.
 
 Everything is checked before anything is pushed: an export must equal the
@@ -49,20 +50,23 @@ trap 'rm -rf "$work"' EXIT
 
 # Write module $1 as a bare repository to $2.
 export_module() {
-  local path
+  local path repository addresses
   path=$(setting --get "module.$1.path") || fail "unknown module $1"
   path=${path%/}
   git clone --quiet --bare --shared "$root" "$2"
   git -C "$2" for-each-ref --format='delete %(refname)' | git -C "$2" update-ref --stdin
   git -C "$2" update-ref refs/heads/main "$source"
   git -C "$2" symbolic-ref HEAD refs/heads/main
-  # Messages stay byte-identical: hashes they mention refer to Phoenix.
-  PHOENIX_PUBLISH_PATHS="$path
+  repository=$(setting --get phoenix.repository) || fail 'config/published-modules names no phoenix.repository'
+  PHOENIX_PUBLISH_SOURCE=$repository PHOENIX_PUBLISH_PATHS="$path
 $(setting --get-all "module.$1.former" || true)" \
     git -C "$2" filter-repo --force --quiet --preserve-commit-hashes --preserve-commit-encoding \
     --replace-refs delete-no-add --commit-callback "$here/publish-paths.py" >/dev/null
   [ "$(git -C "$2" rev-parse 'main^{tree}')" = "$(git rev-parse "$source:$path")" ] ||
     fail "the export of $1 differs from $path; a former path still exists or collides"
+  addresses=$(git -C "$2" log main --format='%ae%n%ce' | sort -u |
+    grep -vE '(@users\.noreply\.github\.com|^noreply@.*|@localhost)$' || true)
+  [ -z "$addresses" ] || fail "the history of $1 would publish these e-mail addresses: $addresses"
 }
 
 if [ -n "$export_name" ]; then

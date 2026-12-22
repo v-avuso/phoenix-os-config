@@ -16,8 +16,8 @@ class Push(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.env = {**os.environ, 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_SYSTEM': '/dev/null',
-                    'GIT_AUTHOR_NAME': 'T', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
-                    'GIT_COMMITTER_NAME': 'T', 'GIT_COMMITTER_EMAIL': 't@example.invalid'}
+                    'GIT_AUTHOR_NAME': 'T', 'GIT_AUTHOR_EMAIL': 't@users.noreply.github.com',
+                    'GIT_COMMITTER_NAME': 'T', 'GIT_COMMITTER_EMAIL': 't@users.noreply.github.com'}
         for name in ('origin', 'tool'):
             self.git('init', '-q', '--bare', '-b', 'main', str(self.root / name), cwd=self.root)
         self.repo = self.root / 'phoenix'
@@ -38,7 +38,7 @@ class Push(unittest.TestCase):
         self.git('commit', '-qm', 'change ' + name)
 
     def publish(self, former=''):
-        self.commit('config/published-modules', f'[module "tool"]\npath = {self.path}\nurl = {self.root / "tool"}\n{former}')
+        self.commit('config/published-modules', f'[phoenix]\nrepository = o/phoenix\n[module "tool"]\npath = {self.path}\nurl = {self.root / "tool"}\n{former}')
 
     def push(self, *args):
         return subprocess.run([str(SCRIPT), *args], cwd=self.repo, env=self.env,
@@ -59,6 +59,33 @@ class Push(unittest.TestCase):
         self.assertEqual(self.log('tool'), ['change modules/tool/a'] * 2)
         self.assertEqual(self.git('show', 'main:a', cwd=self.root / 'tool'), '2')
         self.assertEqual(self.git('rev-parse', 'main', cwd=self.root / 'origin'), self.git('rev-parse', 'main'))
+
+    def test_messages_point_to_the_original_and_mark_side_effects(self):
+        (self.repo / 'x').write_text('1'); (self.repo / 'y').write_text('1')
+        self.git('add', '-A')
+        (self.repo / 'modules/tool/a').write_text('2')
+        self.git('commit', '-qam', 'fix(x): both\n\nWhy.\n\nCo-Authored-By: A <noreply@example.com>')
+        original = self.git('rev-parse', 'main')
+        self.assertEqual(self.push().returncode, 0)
+        tool = self.root / 'tool'
+        self.assertEqual(self.git('log', '-1', '--format=%B', 'main', cwd=tool), f'''phoenix: fix(x): both
+
+Why.
+
+This commit also changed other parts of Phoenix, which are not shown here.
+
+Co-Authored-By: A <noreply@example.com>
+Phoenix-commit: o/phoenix@{original}''')
+        first = self.git('log', '--format=%B', 'main~1', cwd=tool)
+        self.assertRegex(first, r'^change modules/tool/a\n\nPhoenix-commit: o/phoenix@[0-9a-f]{40}$')
+
+    def test_private_addresses_are_never_published(self):
+        self.env['GIT_AUTHOR_EMAIL'] = 'person@example.com'
+        self.commit('modules/tool/a', '2')
+        result = self.push()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('person@example.com', result.stderr)
+        self.assertEqual(self.heads('origin') + self.heads('tool'), '')
 
     def test_dry_run_changes_nothing(self):
         result = self.push('--dry-run')
@@ -91,7 +118,7 @@ class Push(unittest.TestCase):
         self.publish('former = old.py==>new.py\n')
         self.assertEqual(self.push().returncode, 0)
         published = self.git('rev-parse', 'main', cwd=self.root / 'tool')
-        self.assertEqual(self.git('log', '--format=%B', '--follow', '--', 'new.py', cwd=self.root / 'tool').split('\n\n\n')[-1], body)
+        self.assertEqual(self.git('log', '--format=%B', '--follow', '--', 'new.py', cwd=self.root / 'tool').split('\n\n\n')[-1].rpartition('\n\nPhoenix-commit: ')[0], body)
         # The old path lives on for something else: neither collides nor leaks in.
         self.commit('old.py', 'unrelated')
         # Moving the whole module only appends to what is already published.

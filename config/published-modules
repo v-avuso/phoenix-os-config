@@ -10,6 +10,11 @@
 # put its old folder first in the list ("former = old/folder/==>"). The order
 # is newest move first; a line added at the end would change published hashes.
 
+[phoenix]
+	# Where exported commits point to for their signed original. Part of every
+	# published commit, so never change it.
+	repository = v-avuso/phoenix-os-config
+
 [module "phoenix-wow-toolkit"]
 	path = modules/apps/games/wow/AddOns/PhoenixWoWToolkit
 
