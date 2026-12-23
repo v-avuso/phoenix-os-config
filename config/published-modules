@@ -17,6 +17,7 @@
 
 [module "phoenix-wow-toolkit"]
 	path = modules/apps/games/wow/AddOns/PhoenixWoWToolkit
+	url = https://github.com/v-avuso/phoenix-wow-qol-addon.git
 
 [module "phoenix-letter"]
 	path = modules/apps/documents/typst/templates/phoenix-letter
