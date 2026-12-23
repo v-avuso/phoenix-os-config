@@ -49,13 +49,48 @@ in
           # Prefer the contained entry without renaming it or favouriting Native.
           # Query ordering still depends on Caelestia's fuzzy match/frequency score.
           settings.launcher.favouriteApps = [ "codex-desktop-sandboxed" ];
+          # The list replaces upstream's, so it repeats those five.
+          settings.bar.workspaces.specialWorkspaceIcons =
+            lib.mapAttrsToList (name: icon: { inherit name icon; }) {
+              special = "star";
+              communication = "forum";
+              music = "music_cast";
+              todo = "checklist";
+              sysmon = "monitor_heart";
+            }
+            ++ lib.mapAttrsToList (name: app: {
+              inherit name;
+              inherit (app) icon;
+            }) cfg.quickView.apps;
           # The order matters: Kando uses the predicate that game windows defines.
           extraLua = lib.concatStringsSep "\n" [
             cfg.gameWindows.lua
             cfg.kando.lua
             osConfig.phoenix.agent.gui.hyprlandLua
             cfg.workspaces.lua
+            cfg.quickView.lua
           ];
+        };
+
+        # Both apps keep their place on a normal workspace; the shortcut borrows them.
+        quickView = {
+          hyprland = hyprlandPackages.hyprland;
+          apps = {
+            claude = {
+              key = "SUPER + C";
+              class = "com.anthropic.Claude";
+              command = "claude-desktop";
+              icon = "smart_toy";
+            };
+            obsidian = {
+              key = "SUPER + O";
+              class = "md.obsidian.Obsidian";
+              command = "obsidian";
+              icon = "book_2";
+              # The vault in "Note - Vault - Obsidian 1.2.3".
+              instance = "^.* %- (.+) %- Obsidian [%d.]+$";
+            };
+          };
         };
 
         gameWindows = {

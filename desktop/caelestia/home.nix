@@ -180,6 +180,8 @@ let
     # action remains upstream-configured independently.
     kbSleep = "SUPER + SHIFT + L";
     sleepGestureCmd = "systemctl suspend";
+    # Super+C shows Claude; see the desktop wiring.
+    kbEditor = "SUPER + ALT + C";
     # Nixpkgs' Sweet cursor theme is case-sensitive; upstream's lowercase
     # default otherwise fails to identify the installed theme.
     cursorTheme = "Sweet-cursors";

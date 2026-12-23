@@ -11,7 +11,9 @@ launcher, lock screen, notifications, volume and theme.
 - **Unlock:** YubiKey fingerprint or password.
 - **Overlays:** Discord lives on Super+D and Psysonic on Super+M, not on a normal
   workspace. The shortcut starts a missing app and fetches one that was moved away. New
-  windows of both stay hidden until then.
+  windows of both stay hidden until then. [Quick view](../quick-view/README.md) does the
+  opposite: Claude and Obsidian keep a normal workspace and only visit.
+- **VSCodium:** Super+Alt+C, because Super+C shows Claude.
 - **Service:** Caelestia's own user service owns the shell process. A package
   change restarts it, so commands always reach the running version.
 - **Local changes:** [patches](patches/README.md), each with its removal condition.
