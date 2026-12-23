@@ -1,6 +1,6 @@
 local _, Toolkit = ...
 local feature = {id = 'wowProButtonBar', overrides = 'WoW-Pro', section = 'WoW-Pro', optionsTab = 'Overrides',
-    defaults = {enabled = true}, dependencies = {'WoWPro'}}
+    defaults = {enabled = true}, requires = {{'WoWPro', 'WoW-Pro'}}}
 
 function feature:GetAvailability()
     return not not (WoWPro and type(WoWPro.HideAndSeek) == 'function')

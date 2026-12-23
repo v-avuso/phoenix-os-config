@@ -42,6 +42,12 @@ function T.Options.Checkbox(_,text,_,settings,key,changed)
  w.scripts.OnClick=function() settings[key]=not settings[key]; changed() end
  return w
 end
+local missing
+function T.MissingAddOn(addons) assert(addons[1][1]=='ElvUI'); return missing end
+function T.Options.Block(w,reason) w.blocked=reason end
+function T.Options.Radio(menu,label,selected,choose,data,reason)
+ menu:CreateRadio(label,selected,choose,data); if reason then menu.blocked[label]=reason end
+end
 C_Spell={GetSpellInfo=function(id) if id>0 and id<2000000 then return {name='Spell '..id} end end}
 local panel=widget('panel')
 T.scroll={GetVerticalScroll=function() return 500 end,SetVerticalScroll=function(_,v) assert(v==500) end}
@@ -88,4 +94,15 @@ for _,w in ipairs(widgets) do
  end
 end
 assert(labels['Mage defaults'] and not labels['Druid defaults'],'Editor must follow the current class')
+missing='no ElvUI'
+T:BuildOptions()
+local menu={blocked={},CreateRadio=function(_,label,selected) labels[label]=selected() end}
+for _,w in ipairs(widgets) do if w.kind=='DropdownButton' then w.menu(nil,menu) end end
+assert(menu.blocked['ElvUI / ToxiUI texture']==missing and labels.Flat,'ElvUI texture is greyed out without ElvUI')
+assert(not menu.blocked.Flat)
+local blocked=0
+for _,w in ipairs(widgets) do
+ if w.blocked then assert(w.text:find('Player Power',1,true),w.text); blocked=blocked+1 end
+end
+assert(blocked>0,'the ElvUI player frame position is greyed out without ElvUI')
 print('Combat Tracking editor: input validation, colors, list CRUD/reorder, apply and reset passed')

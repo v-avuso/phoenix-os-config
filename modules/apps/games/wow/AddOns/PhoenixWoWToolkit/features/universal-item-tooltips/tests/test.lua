@@ -87,7 +87,12 @@ feature:Disable(); assert(#tooltip.lines==2)
 feature:Enable(); assert(#tooltip.lines==7)
 feature:SetAppearance('native'); assert(#tooltip.lines==7)
 feature:SetAppearance('invalid'); assert(feature.settings.appearance=='native')
-T.Options={Text=function() end,Checkbox=frame}
+local missing
+T.MissingAddOn=function() return missing end
+T.Options={Text=function() end,Checkbox=frame,Block=function(f,reason) f.blocked=reason end,
+    Radio=function(menu,text,selected,choose,value,reason)
+        menu:CreateRadio(text,selected,choose,value); if reason then menu.blocked=value end
+    end}
 feature.available=true; feature:RegisterSettings({},0); feature:RefreshSettings()
 feature.opacitySlider.scripts.OnValueChanged(feature.opacitySlider,82.2)
 assert(feature.settings.backgroundOpacity==82 and feature.opacitySlider.value==82,'opacity slider persists a rounded percentage')
@@ -96,6 +101,13 @@ feature.dropdown.generate(nil,{CreateRadio=function(_,label,selected,choose,valu
 assert(choices.native.selected('native') and not choices.dialogueUI.selected('dialogueUI'))
 choices.dialogueUI.choose('dialogueUI')
 assert(feature.settings.appearance=='dialogueUI' and feature.dropdown.label==choices.dialogueUI.label)
+missing='no Dialogue UI'; feature:RefreshSettings()
+local menu={CreateRadio=function(_,label,selected,choose,value) choices[value]={selected=selected} end}
+feature.dropdown.generate(nil,menu)
+assert(menu.blocked=='dialogueUI' and choices.native.selected('native') and feature.dropdown.label=='Default')
+assert(feature.settings.appearance=='dialogueUI','the choice is kept for when Dialogue UI is back')
+for _,checkbox in pairs(feature.previewCheckboxes) do assert(not checkbox.enabled and checkbox.blocked==missing) end
+missing=nil
 feature.settings.enabled=false; feature:RefreshSettings(); assert(not feature.dropdown.enabled)
 combat=true; feature:Disable()
 print('Item tooltips: native deltas, ring/weapon delegation, optional-dependency fallback, annotations, independent settings and approach migration passed')

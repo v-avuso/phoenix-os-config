@@ -3,7 +3,7 @@ local forever = WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 local feature = {
     id = "opieVisualDelay",
     overrides = 'OPie', section = "OPie Visual Delay",
-    dependencies = { "OPie" },
+    requires = {{"OPie", "OPie"}},
     defaults = { enabled = not forever, delayMs = 50, fadeMs = 100 },
 }
 
@@ -20,11 +20,11 @@ function feature:GetAvailability(dependencies)
     }
     if not dependencies.opieLoaded then return false, "OPie not loaded" end
     if dependencies.opieVersion ~= "8.10.2" then
-        return false, "Unverified OPie version: " .. (dependencies.opieVersion or "unknown")
+        return false, ("Made for OPie 8.10.2, you have %s."):format(dependencies.opieVersion or "another version")
     end
     local interface = GetBuildInfo and select(4, GetBuildInfo())
     if interface ~= 120105 and interface ~= 16001 then
-        return false, "Unverified client interface"
+        return false, "Not checked with this version of the game yet."
     end
     self.view, self.reason = Toolkit.OPieDelay.Find()
     if self.view and self.gate then

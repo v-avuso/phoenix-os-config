@@ -1,6 +1,6 @@
 local _, Toolkit = ...
 local feature = {id = 'playerFrameHealthFade', overrides = 'ElvUI', section = 'Unit frames', defaults = {enabled = true},
-    dependencies = {'ElvUI'}}
+    requires = {{'ElvUI', 'ElvUI'}}}
 
 -- ElvUI's player fader has a "Health" rule (stay visible below full health), but it
 -- skips the rule when UnitHealth is a Midnight secret value, so the frame fades out

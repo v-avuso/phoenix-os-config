@@ -123,7 +123,7 @@ for _, name in ipairs({ 'SetVertexColor', 'SetAlphaFromBoolean', 'SetTexCoord', 
     'SetBinding', 'SetCooldown', 'SetCooldownTextShown', 'SetShortLabel', 'SetCooldownDuration',
     'SetEquipState', 'SetHighlighted', 'SetActive', 'SetOuterGlow', 'SetQualityOverlay',
     'SetJustifyH', 'SetWordWrap', 'SetValueStep', 'SetObeyStepOnDrag', 'SetAutoFocus', 'SetNumeric',
-    'SetMaxLetters', 'RegisterEvent' }) do Methods[name] = noop end
+    'SetMaxLetters', 'RegisterEvent', 'EnableMouse' }) do Methods[name] = noop end
 function Methods:SetText(text) self.text = text end
 function Methods:SetFontObject() end
 function Methods:SetIcon(icon) self.icon = icon end

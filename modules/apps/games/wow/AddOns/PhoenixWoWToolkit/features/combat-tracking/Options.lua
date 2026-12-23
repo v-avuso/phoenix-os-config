@@ -21,14 +21,18 @@ local function input(panel,label,value,x,y,fn,width)
     end)
     return edit
 end
+-- ElvUI is optional here: only the choices that use it are greyed out without it.
+local function missingElvUI() return Toolkit.MissingAddOn({{'ElvUI','ElvUI'}}) end
 local function dropdown(panel,label,items,selected,y,changed)
+    -- Without ElvUI the bars are drawn flat; the saved choice stays.
+    if selected=='theme' and missingElvUI() then selected='Interface\\Buttons\\WHITE8X8' end
     Toolkit.Options.Text(panel,label,y,'GameFontHighlightSmall')
     local d=CreateFrame('DropdownButton',nil,panel,'WowStyle1DropdownTemplate')
     d:SetPoint('TOPLEFT',24,y-20); d:SetWidth(350)
     d:SetupMenu(function(_,menu)
         for _,entry in ipairs(items) do
-            menu:CreateRadio(entry[2],function() return selected==entry[1] end,
-                function() changed(entry[1]) end)
+            Toolkit.Options.Radio(menu,entry[2],function() return selected==entry[1] end,
+                function() changed(entry[1]) end,nil,entry[1]=='theme' and missingElvUI() or nil)
         end
     end)
     for _,entry in ipairs(items) do if entry[1]==selected then d:OverrideText(entry[2]) end end
@@ -81,11 +85,13 @@ function F:RegisterSettings(panel,y)
     button(panel,'Apply changes',200,y,function() self:RequestApply(); self:RefreshSettings() end,130)
     y=y-40
     Toolkit.Options.Text(panel,'Aura Bars',y,'GameFontNormal'); y=y-28
-    Toolkit.Options.Text(panel,'Move bars with ElvUI Toggle Anchors: Phoenix Combat Bar 1, 2, …',y,'GameFontHighlightSmall')
+    Toolkit.Options.Text(panel,missingElvUI() and 'Place the bars with the offsets below. With ElvUI you can also drag them.'
+        or 'Move bars with ElvUI Toggle Anchors: Phoenix Combat Bar 1, 2, …',y,'GameFontHighlightSmall')
     y=y-28
     local function check(label,key)
-        Toolkit.Options.Checkbox(panel,label..(overrides[key]==nil and ' (inherited)' or ' (override)'),
+        local checkbox=Toolkit.Options.Checkbox(panel,label..(overrides[key]==nil and ' (inherited)' or ' (override)'),
             y,config,key,function() save(key,config[key]) end)
+        if key=='anchorPlayer' then Toolkit.Options.Block(checkbox,missingElvUI(),400) end
         y=y-36
     end
     check('Show priority aura bars','barsEnabled')
@@ -179,9 +185,10 @@ function F:RegisterSettings(panel,y)
         end
         for _,entry in ipairs({{'icon','Show icon'},{'label','Show label'},
             {'anchorPlayer','Default position above Player Power'}}) do
-            Toolkit.Options.Checkbox(panel,entry[2],y,appearance,entry[1],function()
+            local checkbox=Toolkit.Options.Checkbox(panel,entry[2],y,appearance,entry[1],function()
                 bar[entry[1]]=appearance[entry[1]]; changed()
             end)
+            if entry[1]=='anchorPlayer' then Toolkit.Options.Block(checkbox,missingElvUI(),400) end
             y=y-34
         end
         dropdown(panel,'Bar texture',{{'inherit','Inherited texture'},{'theme','ElvUI / ToxiUI texture'},

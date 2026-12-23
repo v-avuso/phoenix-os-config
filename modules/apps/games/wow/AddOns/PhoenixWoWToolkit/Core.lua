@@ -33,6 +33,18 @@ function Toolkit.Try(feature, method, ...)
     end)
 end
 
+-- `addons` lists {folder name, name the player knows}. Returns why the first one that
+-- is not loaded keeps something from working, or nil when all are there.
+function Toolkit.MissingAddOn(addons)
+    for _, addon in ipairs(addons or {}) do
+        local folder, name = addon[1], addon[2]
+        if not C_AddOns.IsAddOnLoaded(folder) then
+            local installed = C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist(folder)
+            return ("Needs the add-on %s, which is %s."):format(name, installed and "installed but not loaded" or "not installed")
+        end
+    end
+end
+
 -- A failed feature stays off until the next reload, so the error does not repeat.
 local function fail(feature, message)
     feature.failed = feature.failed or message
@@ -43,7 +55,11 @@ end
 function Toolkit:RefreshFeatures()
     for _, feature in ipairs(self.features) do
         local ok, available, reason = false, nil, nil
-        if not feature.failed then
+        local missing = self.MissingAddOn(feature.requires)
+        if missing and not feature.failed then
+            -- The saved choice stays and applies again once the add-on is there.
+            feature.available, feature.reason = false, missing
+        elseif not feature.failed then
             ok, available, reason = self.Try(feature, "GetAvailability")
             if ok then feature.available, feature.reason = available, reason else fail(feature, available) end
         end
@@ -80,6 +96,9 @@ events:SetScript("OnEvent", function(_, event, loadedName)
         for _, feature in ipairs(Toolkit.features) do
             for _, dependency in ipairs(feature.dependencies or {}) do
                 if dependency == loadedName then refresh = true end
+            end
+            for _, addon in ipairs(feature.requires or {}) do
+                if addon[1] == loadedName then refresh = true end
             end
         end
         if refresh then Toolkit:RefreshFeatures() end

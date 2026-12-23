@@ -2,7 +2,7 @@
 local _, Toolkit = ...
 local feature = {
     id = "elvuiHoldToCast", overrides = 'ElvUI', section = "ElvUI", optionsTab = 'Overrides',
-    defaults = { enabled = false }, dependencies = { "ElvUI", "HoldToCastFix" },
+    defaults = { enabled = false }, requires = {{"ElvUI", "ElvUI"}}, dependencies = {"HoldToCastFix"},
 }
 local main = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
 local others = CreateFrame("Frame", nil, UIParent)
@@ -47,10 +47,11 @@ end
 
 function feature:GetAvailability()
     if not C_AddOns or not C_AddOns.IsAddOnLoaded or not C_AddOns.IsAddOnLoaded("ElvUI") then return false end
-    if C_AddOns.IsAddOnLoaded("HoldToCastFix") then return false end
+    if C_AddOns.IsAddOnLoaded("HoldToCastFix") then return false, "The add-on HoldToCastFix already does this." end
     local e = ElvUI and ElvUI[1]
-    return e and e.private and e.private.actionbar and e.private.actionbar.enable
-        and not e.IsGamepadActive and type(e.GetModule) == "function"
+    if e and e.private and e.private.actionbar and e.private.actionbar.enable
+        and not e.IsGamepadActive and type(e.GetModule) == "function" then return true end
+    return false, "Needs ElvUI's action bars, without a gamepad."
 end
 
 function feature:Apply()
@@ -125,5 +126,8 @@ function feature:RegisterSettings(panel, y)
         "Use Blizzard's press-and-hold casting on supported ElvUI bars.")
     return y - 64
 end
-function feature:RefreshSettings() self.checkbox:SetChecked(self.settings.enabled) end
+function feature:RefreshSettings()
+    self.checkbox:SetChecked(self.settings.enabled)
+    self.checkbox:SetEnabled(self.available)
+end
 Toolkit:RegisterFeature(feature)

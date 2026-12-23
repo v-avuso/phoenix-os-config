@@ -7,6 +7,12 @@ local appearances = {
     { "native", "Default" },
     { "dialogueUI", "Dialogue UI" },
 }
+local dialogueUI = {{ "DialogueUI", "Dialogue UI" }}
+-- Without Dialogue UI its choice falls back to the default, but stays saved.
+local function shown(value)
+    return value == "dialogueUI" and Toolkit.MissingAddOn(dialogueUI) and "native" or value
+end
+local function missingFor(value) return value == "dialogueUI" and Toolkit.MissingAddOn(dialogueUI) or nil end
 local function safe(tooltip)
     return tooltip and not tooltip:IsForbidden() and not tooltip:IsProtected()
         and not (tooltip.IsAnchoringSecret and tooltip:IsAnchoringSecret())
@@ -138,8 +144,8 @@ function feature:RegisterSettings(panel, y)
     self.dropdown:SetWidth(340)
     self.dropdown:SetupMenu(function(_, menu)
         for _, entry in ipairs(appearances) do
-            menu:CreateRadio(entry[2], function(value) return self.settings.appearance == value end,
-                function(value) self:SetAppearance(value) end, entry[1])
+            Toolkit.Options.Radio(menu, entry[2], function(value) return shown(self.settings.appearance) == value end,
+                function(value) self:SetAppearance(value) end, entry[1], missingFor(entry[1]))
         end
     end)
     Toolkit.Options.Text(panel,"Tooltip framing style",y-136)
@@ -147,8 +153,8 @@ function feature:RegisterSettings(panel, y)
     self.frameDropdown:SetPoint("TOPLEFT",24,y-162);self.frameDropdown:SetWidth(340)
     self.frameDropdown:SetupMenu(function(_,menu)
         for _,entry in ipairs(appearances) do
-            menu:CreateRadio(entry[2],function(value) return self.settings.framing==value end,
-                function(value) self.settings.framing=value;if self.style then self.style:Configure(self.running) end;self:RefreshOwned();self:RefreshSettings() end,entry[1])
+            Toolkit.Options.Radio(menu,entry[2],function(value) return shown(self.settings.framing)==value end,
+                function(value) self.settings.framing=value;if self.style then self.style:Configure(self.running) end;self:RefreshOwned();self:RefreshSettings() end,entry[1],missingFor(entry[1]))
         end
     end)
     Toolkit.Options.Text(panel,"Background opacity (%)",y-204)
@@ -193,11 +199,12 @@ function feature:RefreshSettings()
     self.frameDropdown:SetEnabled(self.settings.enabled and self.available)
     for key, checkbox in pairs(self.previewCheckboxes or {}) do
         checkbox:SetChecked(self.settings[key])
-        checkbox:SetEnabled(self.settings.enabled and self.available and self.settings.appearance=="dialogueUI")
+        checkbox:SetEnabled(self.settings.enabled and self.available and shown(self.settings.appearance)=="dialogueUI")
+        Toolkit.Options.Block(checkbox, Toolkit.MissingAddOn(dialogueUI), 400)
     end
     for _, entry in ipairs(appearances) do
-        if entry[1] == self.settings.appearance then self.dropdown:OverrideText(entry[2]) end
-        if entry[1] == self.settings.framing then self.frameDropdown:OverrideText(entry[2]) end
+        if entry[1] == shown(self.settings.appearance) then self.dropdown:OverrideText(entry[2]) end
+        if entry[1] == shown(self.settings.framing) then self.frameDropdown:OverrideText(entry[2]) end
     end
 end
 if SlashCmdList then

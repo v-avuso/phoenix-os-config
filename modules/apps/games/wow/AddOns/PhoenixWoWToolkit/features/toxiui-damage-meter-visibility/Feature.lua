@@ -1,6 +1,6 @@
 local _, Toolkit = ...
 local feature = {id = 'toxiuiDamageMeterVisibility', overrides = 'ToxiUI', section = 'Damage Meter',
-    optionsTab = 'Overrides', defaults = {enabled = true}, dependencies = {'ElvUI_ToxiUI'}}
+    optionsTab = 'Overrides', defaults = {enabled = true}, requires = {{'ElvUI_ToxiUI', 'ToxiUI'}}}
 
 -- ToxiUI's Damage Meter skin turns Blizzard's damageMeterEnabled setting back on through
 -- ElvUI's E:SetCVar whenever Blizzard_DamageMeter loads, but only when the player had it

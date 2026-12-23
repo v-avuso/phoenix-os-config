@@ -55,6 +55,9 @@ local function object(parent)
     function value:SetNumeric() end
     function value:SetMaxLetters() end
     function value:SetValue(v) self.value = v end
+    function value:GetFrameLevel() return 1 end
+    function value:SetFrameLevel() end
+    function value:EnableMouse() end
     function value:SetChecked(checked) self.checked = checked end
     function value:GetChecked() return self.checked end
     function value:CreateFontString() return object(self) end

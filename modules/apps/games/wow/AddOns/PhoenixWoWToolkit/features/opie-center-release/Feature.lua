@@ -3,11 +3,12 @@ local feature = {
     id = "opieHideActive",
     overrides = 'OPie', section = "OPie Quick Actions",
     defaults = {enabled = true},
-    dependencies = {"OPie"},
+    requires = {{"OPie", "OPie"}},
 }
 
 function feature:GetAvailability()
-    return OPie and type(OPie.SetPhoenixHideActive) == "function" or false
+    if OPie and type(OPie.SetPhoenixHideActive) == "function" then return true end
+    return false, "Needs a prepared copy of OPie. This feature's README explains how to make it."
 end
 
 function feature:Apply(enabled)

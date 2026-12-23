@@ -37,7 +37,7 @@ function Toolkit.Options.Checkbox(panel, text, y, settings, key, onChanged, desc
     checkbox.Text:SetFontObject("GameFontHighlight")
     checkbox:SetChecked(settings[key])
     if description then
-        local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        local label = checkbox:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         label:SetPoint("TOPLEFT", checkbox, "BOTTOMLEFT", 34, 2)
         label:SetPoint("RIGHT", panel, "RIGHT", -24, 0)
         label:SetJustifyH("LEFT")
@@ -49,6 +49,46 @@ function Toolkit.Options.Checkbox(panel, text, y, settings, key, onChanged, desc
         onChanged()
     end)
     return checkbox
+end
+
+local function explain(tooltip, reason)
+    GameTooltip_SetTitle(tooltip, "Not available")
+    GameTooltip_AddNormalLine(tooltip, reason)
+end
+
+-- Grey out a frame, block its controls and explain why on hover; nil undoes it.
+-- `extra` widens the hover area to the right, for the label beside a checkbox.
+local covers = setmetatable({}, {__mode = "k"})
+function Toolkit.Options.Block(frame, reason, extra)
+    local cover = covers[frame]
+    if not cover then
+        if not reason then return end
+        cover = CreateFrame("Frame", nil, frame)
+        cover:SetPoint("TOPLEFT")
+        cover:SetPoint("BOTTOMRIGHT", extra or 0, 0)
+        cover:SetFrameLevel(frame:GetFrameLevel() + 50)
+        cover:EnableMouse(true)
+        cover:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+            explain(GameTooltip, self.reason)
+            GameTooltip:Show()
+        end)
+        cover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        covers[frame] = cover
+    end
+    cover.reason = reason
+    cover:SetShown(reason ~= nil)
+    frame:SetAlpha(reason and 0.4 or 1)
+end
+
+-- A menu choice that is greyed out, with the reason on hover, while `reason` is set.
+function Toolkit.Options.Radio(menu, text, isSelected, select, data, reason)
+    local radio = menu:CreateRadio(text, isSelected, select, data)
+    if reason then
+        radio:SetEnabled(false)
+        radio:SetTooltip(function(tooltip) explain(tooltip, reason) end)
+    end
+    return radio
 end
 
 local function selectButton(button, selected)
@@ -129,9 +169,16 @@ function Toolkit:BuildOptions()
                     y = y - 28
                 end
                 for _, feature in ipairs(page.sections[section]) do
-                    local ok, result = self.Try(feature, "RegisterSettings", content, y)
-                    feature.hasSettings = ok
-                    if ok then y = result end
+                    -- Own frame per feature, so it can be greyed out as a whole.
+                    local area = CreateFrame("Frame", nil, content)
+                    area:SetPoint("TOPLEFT", 0, y)
+                    area:SetSize(600, 1)
+                    local ok, result = self.Try(feature, "RegisterSettings", area, 0)
+                    feature.hasSettings, feature.settingsArea = ok, area
+                    if ok then
+                        area:SetHeight(math.max(1, -result))
+                        y = y + result
+                    end
                     local failure = feature.failed or not ok and result
                     if failure then
                         self.Options.Text(content, "|cffff6060Stopped after an error. /reload tries again.|r\n"
@@ -183,6 +230,10 @@ function Toolkit:CreateOptions()
         if self.optionsDirty then self:BuildOptions() end
         for _, feature in ipairs(self.features) do
             if feature.hasSettings then feature.hasSettings = self.Try(feature, "RefreshSettings") end
+            if feature.requires and feature.settingsArea then
+                self.Options.Block(feature.settingsArea,
+                    not feature.available and not feature.failed and feature.reason or nil)
+            end
         end
     end
     self.optionsDirty = true

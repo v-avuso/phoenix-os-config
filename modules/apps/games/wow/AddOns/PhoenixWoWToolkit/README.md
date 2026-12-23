@@ -107,7 +107,9 @@ IDs must be unique. A registration provides:
 local Toolkit = PhoenixWoWToolkit
 Toolkit:RegisterFeature({
     id = "uniqueFeature", section = "My feature",
-    defaults = { enabled = true }, dependencies = {}, -- Optional add-on-load triggers.
+    defaults = { enabled = true },
+    requires = {{"OtherAddOn", "Its name"}}, -- Optional: off and greyed out while not loaded.
+    dependencies = {}, -- Optional add-ons it can use: reevaluates when one loads.
     GetAvailability = function(self) return true end,
     Enable = function(self) -- Start reversible behavior; self.settings is initialized.
     end,
@@ -122,6 +124,10 @@ Toolkit:RegisterFeature({
     RefreshSettings = function(self) self.checkbox:SetChecked(self.settings.enabled) end,
 })
 ```
+
+A feature that cannot work without another add-on names it in `requires`. Its settings are
+then greyed out, a hover says which add-on is missing, and the saved choice applies again
+once the add-on is there. For a single choice use `Toolkit.Options.Block` or `Radio`.
 
 Keep dependencies and capability detection within the feature; `dependencies` merely
 requests reevaluation when a named add-on loads. Preserve existing IDs/default keys

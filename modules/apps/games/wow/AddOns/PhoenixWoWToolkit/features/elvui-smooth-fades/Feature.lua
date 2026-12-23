@@ -1,6 +1,6 @@
 local _, Toolkit = ...
 local feature = {id = 'elvuiSmoothFades', overrides = 'ElvUI', section = 'Fades', optionsTab = 'Overrides',
-    defaults = {enabled = true}, dependencies = {'ElvUI'}}
+    defaults = {enabled = true}, requires = {{'ElvUI', 'ElvUI'}}}
 
 -- ElvUI steps every fade (unit frame fader, mouseover bars...) from one private
 -- manager frame that only updates every 0.05 s, so fades run at about 20 fps. Its
