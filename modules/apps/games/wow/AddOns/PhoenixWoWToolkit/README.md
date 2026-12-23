@@ -43,7 +43,7 @@ Retail loads the Retail features listed below. Forever loads the objective track
 tooltip features, experimental Combat Tracking and the opt-in ElvUI hold-to-cast
 feature. Combat Tracking and OPie Visual Delay default off in Forever. Combat probes
 for the native AuraSlot API; its Retail Druid presets and live behavior are not
-verified there. OPie is pinned to version 8.10.2 and the checked client interfaces.
+verified there.
 Empty pages say that no options are available.
 Forever behavior still requires in-game acceptance.
 
@@ -57,7 +57,7 @@ Forever behavior still requires in-game acceptance.
 
 - [Objective Tracker](features/objective-tracker/README.md): hide the global header and independently make section buttons invisible but clickable.
 
-- [OPie Visual Delay](features/opie-visual-delay/README.md): experimental version-pinned visual delay, without intentional action latency. Local proof passes; client/combat acceptance remains.
+- [OPie Visual Delay](features/opie-visual-delay/README.md): a quick click runs its action without the ring flickering up, holding shows it after a short delay. Checks the parts of OPie it needs instead of its version; client/combat acceptance remains.
 - [OPie hidden quick actions](features/opie-center-release/README.md): opt-in slices with `hide-active`, using a private local OPie adapter.
 
 - [Hidden cooldown tooltips](features/hidden-cooldown-tooltips/README.md): no tooltips from faded-out Cooldown Manager icons; in-game acceptance remains.

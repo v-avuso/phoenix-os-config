@@ -1,12 +1,20 @@
 # OPie Visual Delay
 
+## What it is for
+
+One button does two things. A quick click should only run its action, without the ring
+flickering up. Holding the button should show the ring almost at once. The delay is the
+balance between both: long enough to outlast a quick click, short enough not to be felt
+when holding. The right values are personal; the defaults of 50 ms delay and 100 ms fade-in
+are a start. Players tune them finely, so never change saved values.
+
 ## Intentions and status
 
 Delay only OPie's visuals, leaving bindings, cursor selection, quick actions and
 secure execution with OPie. This version uses narrowly scoped internal post-hooks
 explicitly authorized by the operator. It needs no wrapper or OPie source patch.
 
-**Experimental implementation; client acceptance remains required.** The local proof runs OPie's real
+**Experimental; client acceptance remains required.** The local proof runs OPie's real
 renderer and notification Lua with simulated WoW APIs. Actual displayed frames,
 protected actions and combat taint remain in-game acceptance; do not call them proven.
 
@@ -19,28 +27,24 @@ disables fading. Fade duration has its own slider and exact numeric field.
 Changing the delay while waiting uses the original opening time. Enabling while a
 ring is already visible takes effect on its next opening, without hiding it mid-use.
 
-## Exact source boundary
+## What it relies on
 
-Inspected installed **OPie 8.10.2** on Retail and Forever; interfaces **120105** and
-**16001** are runtime compatibility gates. The Forever option defaults off until a
-live trial establishes rendering, protected actions and combat behavior. Source paths
-below are relative to installed `AddOns/OPie`:
+OPie updates by itself, so the feature checks these parts at each start instead of OPie's
+version or the game's. If one is missing or found twice, it adds no hooks, OPie shows its
+ring normally, and the reason appears in the settings and once per login in the chat.
+Read from OPie 8.10.4 and 8.10.6; paths are relative to `AddOns/OPie`.
 
-| Location | Evidence and integration |
+| Part | How it is recognized and used |
 |---|---|
-| `OPieCore.lua:127` | The protected input/action button has generated name `OPieRT-<8 hex>-<4 hex>`. It stays under OPie's control. Discover it with `EnumerateFrames`, independently of parenting; require exactly one protected Button with this identity and `NotifyState`. |
-| `OPieCore.lua:1215–1265` | `NotifyState` is ordinary Lua, called by secure snippets via `CallMethod`. It dispatches `securecall(ORI.Show/Hide, ...)`. A `hooksecurefunc` observer runs **after** the complete original callback; no click, binding, secure snippet or protected attribute is replaced. |
-| `UI/RingView.lua:97–154` | Separate main and `OPieVisualElementsProxy` roots contain the central ring, slices and ghost groups. The unnamed main root is FULLSCREEN, level 100, 150×150 (allowing less than 0.05 units of client rounding per dimension), with the OPie pointer texture. Discovery requires exactly one matching main frame and notification frame. Pointer matching accepts local texture paths or file IDs and skips secret values. |
-| `UI/RingView.lua:781–812` | Native animation repeatedly writes alpha. Post-hooks record the intended alpha and immediately reassert zero while gated. All original OnUpdate, position, scale, cooldown and selection updates keep running. |
-| `UI/RingView.lua:822–880` | `Show` completes before the notification observer; Lua execution does not yield in this path. `Hide` starts a closing animation, so OnHide is too late to identify a cancelled pending reveal. Observe logical `close` instead. |
-| `UI/RingView.lua:489–529`, `Libs/NotGameTooltip.lua` | The separate tooltip is read through `OPie.HUM.NotGameTooltip`. Only while it belongs to the visual proxy is its alpha gated. Show, alpha and owner changes are observed; changing owner releases suppression. |
+| Notification frame, `OPieCore.lua` | The only frame with the methods `NotifyState` and `BadLizardError`. In 8.10.4 it was the protected ring button, in 8.10.6 it is a hidden frame without a name. OPie's secure code calls `NotifyState` with `open`, `switch` or `close`. `hooksecurefunc` observes it **after** the original; no click, binding, secure snippet or protected attribute is replaced. |
+| Ring center, `UI/RingView.lua` | The only ordinary child of `UIParent` that draws `gfx/pointer`, matched by path or file ID, skipping secret values. Size and layer do not matter. |
+| `OPieVisualElementsProxy`, `UI/RingView.lua` | The named second root with slices and ghosts. |
+| Tooltip, `OPie.HUM.NotGameTooltip` | Hidden with the ring only while it belongs to the proxy. |
 
-Source SHA-256 used by the local proof:
-
-```text
-OPieCore.lua     1a15a57015984a206732c6c17426fcf92d23145d0aa26aa4669e550ef17947ba
-UI/RingView.lua  c9fa518e33f6480fea27fb218f98c640cced5f90389213a984bc9c38fa974b91
-```
+`RingView.lua` writes alpha repeatedly during its own animation. Post-hooks record that
+intended alpha and reassert zero while the ring is held back; updates of position, scale,
+cooldown and selection keep running. `Show` finishes before the notification observer.
+`Hide` starts a closing animation, so the logical `close` is observed instead of OnHide.
 
 `Renderer.lua` owns discovery, alpha gating and timer cancellation; `Feature.lua` owns feature registration and settings. No OPie source is
 copied or redistributed. Its all-rights-reserved license remains intact.
@@ -64,13 +68,12 @@ delay while waiting still uses the original opening time.
 Only alpha on verified ordinary visual frames is changed. No Hide, SetParent,
 SetScript on OPie frames, WrapScript, secure-action override, input timer or error-catching fallback
 is used by the adapter. `hooksecurefunc` retains the original callback; its observer
-is not a new source of protected execution authority. Unknown versions/interfaces,
-missing notification methods, ambiguous discovery or protected visuals leave the
-feature unavailable, with no compatibility essay in the UI. Unexpected client errors
-are allowed to surface rather than being swallowed.
+is not a new source of protected execution authority. Missing notification methods,
+ambiguous discovery or protected visuals leave the feature unavailable. Unexpected client
+errors are allowed to surface rather than being swallowed.
 
-There is still runtime risk in an internal integration. Version/shape checks are
-not a cryptographic runtime hash of OPie or proof of compatibility with another
+There is still runtime risk in an internal integration. The checks are
+not proof of compatibility with another
 add-on wrapping those methods. The default Mirage skin is the inspected case;
 custom skins rendering outside these roots or ignoring parent alpha are unverified.
 First-frame suppression depends on normal WoW frame presentation after synchronous
@@ -78,11 +81,14 @@ Lua execution. Timers and screen presentation are frame-rate limited: 1 ms setti
 precision does not promise 1 ms display accuracy. An added observer takes execution
 time, but introduces no intentional wait in OPie's action path.
 
-On upgrades, leave the gate closed to unverified versions. Inspect exact source,
-notification ordering, frame identities, skin/tooltip parenting and protection;
-update version/interface checks only with a repeated proof and client acceptance.
-Prefer an upstream visual-only setting if one becomes available. Do not broaden
-matches or intercept secure input to make a failed structural check pass.
+They notice a removed or doubled part, not a changed meaning: if OPie drew the ring
+somewhere else or stopped reporting `open`, the ring would appear without a delay and
+without a notice. It can't stay hidden, because a timer reveals it after every `open`.
+
+When it switches itself off after an update, read the new source, adjust the recognition of
+that part, and repeat the proof with the old and the new release. Prefer an upstream
+visual-only setting if one becomes available. Do not broaden matches or intercept secure
+input to make a failed check pass.
 
 ## Local proof and in-game acceptance
 
@@ -97,11 +103,8 @@ Adding `baseline` as the third argument deliberately fails `ring leaked`, showin
 that native OPie immediately makes its visual alpha nonzero. With hooks, the proof
 passes taps, cursor/modifier changes during hidden updates, holds, repeated/reopened
 menus, nested switches, animation-on/off, tooltip ownership, cancellation, restoration,
-zero/max delay, partial/completed/cancelled fades, controls, numeric validation, unknown versions/interfaces and changed
-frame/method structure. Regressions cover the observed 149.994461 client dimensions,
-notification discovery outside direct UIParent children, materially different sizes
-and duplicate notification frames. The frame scan skips non-string `GetName()`
-results: Blizzard damage-meter entries override that method to return a FontString. It executes unmodified `RingView.lua` and extracts the exact
+zero/max delay, partial/completed/cancelled fades, controls, numeric validation, the login
+notice and changed, missing or duplicate parts. It executes unmodified `RingView.lua` and extracts the exact
 `NotifyState` callback into an isolated local environment. Frame APIs, protected
 snippets and actual casting are not executed in a WoW client.
 

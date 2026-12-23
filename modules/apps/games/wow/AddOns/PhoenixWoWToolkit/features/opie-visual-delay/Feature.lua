@@ -13,27 +13,28 @@ local function milliseconds(value, fallback)
     return math.max(0, math.min(1000, math.floor(value + 0.5)))
 end
 
-function feature:GetAvailability(dependencies)
-    dependencies = dependencies or {
-        opieLoaded = C_AddOns.IsAddOnLoaded("OPie"),
-        opieVersion = C_AddOns.GetAddOnMetadata("OPie", "Version"),
-    }
-    if not dependencies.opieLoaded then return false, "OPie not loaded" end
-    if dependencies.opieVersion ~= "8.10.2" then
-        return false, ("Made for OPie 8.10.2, you have %s."):format(dependencies.opieVersion or "another version")
-    end
-    local interface = GetBuildInfo and select(4, GetBuildInfo())
-    if interface ~= 120105 and interface ~= 16001 then
-        return false, "Not checked with this version of the game yet."
-    end
-    self.view, self.reason = Toolkit.OPieDelay.Find()
+function feature:GetAvailability()
+    local reason
+    self.view, reason = Toolkit.OPieDelay.Find()
     if self.view and self.gate then
         for _, key in ipairs({ "main", "proxy", "tip", "core" }) do
-            if self.view[key] ~= self.gate.view[key] then return false, "Renderer replaced; reload required" end
+            if self.view[key] ~= self.gate.view[key] then return false, "OPie rebuilt its ring. /reload turns the delay on again." end
         end
     end
-    return self.view ~= nil, self.reason
+    return self.view ~= nil, reason
 end
+
+-- An OPie update can end the delay unnoticed, so say it once per login. OPie itself is
+-- there: without it, the settings already explain what is missing.
+local login = CreateFrame("Frame")
+login:RegisterEvent("PLAYER_ENTERING_WORLD")
+login:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    if feature.settings and feature.settings.enabled and not feature.available
+        and not Toolkit.MissingAddOn(feature.requires) then
+        print("Phoenix WoW Toolkit: OPie Visual Delay is off. " .. tostring(feature.reason))
+    end
+end)
 
 function feature:Enable()
     self.settings.delayMs = milliseconds(self.settings.delayMs)

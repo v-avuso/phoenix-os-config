@@ -7,7 +7,7 @@ import sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--lua', default=shutil.which('lua'))
-parser.add_argument('--opie', help='Installed OPie 8.10.2 source for the optional real-renderer proof')
+parser.add_argument('--opie', help='Installed OPie source for the optional real-renderer proof')
 parser.add_argument('--comparison-source', help='Blizzard TooltipComparisonManager.lua for the optional real-source proof')
 parser.add_argument('--dialogue-ui', help='Installed Dialogue UI source for the optional actual-renderer reuse proof')
 parser.add_argument('--aura-source', help='Blizzard_AuraContainer sources for the optional secure aura Lua-contract checks')

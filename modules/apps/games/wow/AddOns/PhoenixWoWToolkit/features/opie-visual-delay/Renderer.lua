@@ -8,15 +8,25 @@ local function ordinary(frame)
         and not frame:IsForbidden() and not frame:IsProtected()
 end
 
--- OPie 8.10.2 creates one unnamed FULLSCREEN/100 frame with its pointer texture.
--- Discover once, before adding hooks; never guess if the result is ambiguous.
-function Adapter.Find()
-    if not UIParent or not OPie or not OPie.HUM then return nil, "OPie not initialized" end
-    local proxy, tip = OPieVisualElementsProxy, OPie.HUM.NotGameTooltip
-    if not ordinary(proxy) or not ordinary(tip) or type(tip.IsOwned) ~= "function"
-        or type(tip.SetOwner) ~= "function" or proxy:GetParent() ~= UIParent then
-        return nil, "Unexpected proxy/tooltip structure"
+local function has(frame, ...)
+    for _, method in ipairs({...}) do
+        if type(frame[method]) ~= "function" then return false end
     end
+    return true
+end
+
+-- Find the parts of OPie this feature relies on by what they do, not by OPie's version:
+-- 1. `proxy` and `main`, the two roots the ring is drawn on; `main` holds the pointer texture;
+-- 2. `tip`, OPie's own tooltip;
+-- 3. `core`, the one frame that is told when a ring opens, switches or closes.
+-- Runs before any hook. A missing or ambiguous part returns nil and what the player reads.
+local CHANGED = "This OPie version works differently: %s. The ring appears without a delay."
+local function changed(part) return nil, CHANGED:format(part) end
+function Adapter.Find()
+    if not UIParent or not OPie or not OPie.HUM then return nil, "OPie has not started." end
+    local proxy, tip = OPieVisualElementsProxy, OPie.HUM.NotGameTooltip
+    if not ordinary(proxy) or proxy:GetParent() ~= UIParent then return changed("the ring frame was not found") end
+    if not ordinary(tip) or not has(tip, "IsOwned", "SetOwner") then return changed("its tooltip was not found") end
     local pointer = GetFileIDFromPath("Interface\\AddOns\\OPie\\gfx\\pointer")
     local function isPointer(texture)
         if not public(texture) then return false end
@@ -26,42 +36,25 @@ function Adapter.Find()
         return pointer ~= nil and texture == pointer
     end
     local mains, cores = {}, {}
-    -- Parenting is not an identity: other UI add-ons can reparent the input frame.
-    -- Observe only its public identity; never mutate this protected button.
+    -- BadLizardError is a name only OPie uses, so another add-on's NotifyState never matches.
+    -- The frame may be unnamed, hidden or reparented, and is only observed, never changed.
     local frame = EnumerateFrames()
     while frame do
-        if not frame:IsForbidden() then
-            local name = frame:GetName()
-            if public(name) and type(name) == "string" and name:match("^OPieRT%-%x%x%x%x%x%x%x%x%-%x%x%x%x$")
-                and frame:IsObjectType("Button") and frame:IsProtected()
-                and type(frame.NotifyState) == "function" then
-                cores[#cores + 1] = frame
-            end
-        end
+        if not frame:IsForbidden() and has(frame, "NotifyState", "BadLizardError") then cores[#cores + 1] = frame end
         frame = EnumerateFrames(frame)
     end
-    for _, frame in ipairs({ UIParent:GetChildren() }) do
-        if not frame:IsForbidden() then
-            local name = frame:GetName()
-            if public(name) and ordinary(frame) and not name then
-                local strata, level = frame:GetFrameStrata(), frame:GetFrameLevel()
-                local w, h = frame:GetSize()
-                if public(strata) and public(level) and public(w) and public(h)
-                    and strata == "FULLSCREEN" and level == 100 and math.abs(w - 150) < 0.05 and math.abs(h - 150) < 0.05 then
-                    for _, region in ipairs({ frame:GetRegions() }) do
-                        if region:IsObjectType("Texture") then
-                            local texture = region:GetTexture()
-                            if isPointer(texture) then
-                                mains[#mains + 1] = frame
-                                break
-                            end
-                        end
-                    end
+    for _, child in ipairs({ UIParent:GetChildren() }) do
+        if ordinary(child) then
+            for _, region in ipairs({ child:GetRegions() }) do
+                if region:IsObjectType("Texture") and isPointer(region:GetTexture()) then
+                    mains[#mains + 1] = child
+                    break
                 end
             end
         end
     end
-    if #mains ~= 1 or #cores ~= 1 then return nil, ("Unexpected renderer/notification structure (visuals=%d, notifications=%d)"):format(#mains, #cores) end
+    if #mains ~= 1 then return changed(("%d ring centers instead of one"):format(#mains)) end
+    if #cores ~= 1 then return changed(("%d open/close signals instead of one"):format(#cores)) end
     return { main = mains[1], proxy = proxy, tip = tip, core = cores[1] }
 end
 

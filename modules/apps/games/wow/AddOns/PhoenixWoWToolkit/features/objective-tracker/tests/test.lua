@@ -58,6 +58,7 @@ local function object(parent)
     function value:GetFrameLevel() return 1 end
     function value:SetFrameLevel() end
     function value:EnableMouse() end
+    function value:UnregisterEvent(event) self.events[event] = nil end
     function value:SetChecked(checked) self.checked = checked end
     function value:GetChecked() return self.checked end
     function value:CreateFontString() return object(self) end

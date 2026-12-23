@@ -123,7 +123,7 @@ for _, name in ipairs({ 'SetVertexColor', 'SetAlphaFromBoolean', 'SetTexCoord', 
     'SetBinding', 'SetCooldown', 'SetCooldownTextShown', 'SetShortLabel', 'SetCooldownDuration',
     'SetEquipState', 'SetHighlighted', 'SetActive', 'SetOuterGlow', 'SetQualityOverlay',
     'SetJustifyH', 'SetWordWrap', 'SetValueStep', 'SetObeyStepOnDrag', 'SetAutoFocus', 'SetNumeric',
-    'SetMaxLetters', 'RegisterEvent', 'EnableMouse' }) do Methods[name] = noop end
+    'SetMaxLetters', 'RegisterEvent', 'UnregisterEvent', 'EnableMouse' }) do Methods[name] = noop end
 function Methods:SetText(text) self.text = text end
 function Methods:SetFontObject() end
 function Methods:SetIcon(icon) self.icon = icon end
@@ -153,29 +153,28 @@ local T = { OPieCore = PC, Evie = EV, NotGameTooltip = tip, L = function(text) r
     Niji = { _tex = {}, _pal = {} }, exUI = { Create = function(_, _, name, parent) return object('Frame', name, parent) end } }
 OPie = { HUM = { NotGameTooltip = tip } }
 assert(loadfile(opieSource .. '/UI/RingView.lua'))('OPie', T)
-local core = CreateFrame('Button', 'OPieRT-12345678-abcd', UIParent)
-core.protected = true
+-- In 8.10.6 the notification frame is hidden and has no name or
+-- parent; in 8.10.4 it was the named ring button. Both must work.
+local core = CreateFrame('Frame')
+core.protected, core.shown = true, false
 -- Run OPie's real notification callback with its original local dependencies.
 local handle = assert(io.open(opieSource .. '/OPieCore.lua', 'rb'))
-local coreSource = handle:read('*a'); handle:close()
-local notification = assert(coreSource:match('(function OR_SecCore:NotifyState.-\nend)\n\n%-%- Responding to WoW Events'))
-local environment = setmetatable({ OR_SecCore = core, ORI = T.OPieUI,
+local coreSource = handle:read('*a'):gsub('\r', ''); handle:close()
+local owner = assert(coreSource:match('\nfunction ([%w_]+):NotifyState%('), 'OPie still notifies through NotifyState')
+assert(coreSource:find(owner .. '.BadLizardError = ', 1, true), 'the notification frame is recognizable')
+for _, state in ipairs({ 'open', 'switch', 'close' }) do
+    assert(coreSource:find('CallMethod("NotifyState", "' .. state .. '"', 1, true), 'OPie still reports ' .. state)
+end
+core.BadLizardError = noop
+local notification = assert(coreSource:match('\n(function ' .. owner .. ':NotifyState.-\nend)\n'))
+local environment = setmetatable({ [owner] = core, ORI = T.OPieUI,
     coreEnvW = { activeRing = { name = 'TestRing' }, openCollection = { 1, 2, 3 } },
-    markSliceBindings = noop, OR_PadStickCapture = { Release = noop }, OR_PadRestoreState = {},
+    markSliceBindings = noop, OR_SyncScreenInfo = noop, OR_PadStickCapture = { Release = noop }, OR_PadRestoreState = {},
     OR_GetEffectiveGlobalOption = function() return false end }, { __index = _G })
 core.CheckCVars = noop
 assert(load(notification, '@OPieCore.lua:NotifyState', 't', environment))()
 local toolkit = {}
 assert(loadfile(toolkitSource .. '/features/opie-visual-delay/Renderer.lua'))('PhoenixWoWToolkit', toolkit)
--- Real client dimensions are rounded; the protected notification frame need not
--- remain a direct UIParent child (for example after another add-on reparents it).
-for _, frame in ipairs(UIParent.children) do
-    if frame.w == 150 and frame.level == 100 then frame:SetSize(149.99446105957, 149.99446105957) end
-end
-for i, frame in ipairs(UIParent.children) do
-    if frame == core then table.remove(UIParent.children, i); break end
-end
-core.parent = nil
 -- DamageMeterEntryMixin:GetName returns its name FontString, not a frame name.
 -- Enumerating unrelated frames must never stop toolkit initialization.
 local damageEntry = object('Button', nil, UIParent)
@@ -183,15 +182,14 @@ local damageName = object('FontString')
 damageEntry.GetName = function() return damageName end
 local view, why = toolkit.OPieDelay.Find()
 assert(view, why)
-local width, height = view.main:GetSize()
-view.main:SetSize(149, 150)
-assert(not toolkit.OPieDelay.Find(), 'materially different dimensions must fail closed')
-view.main:SetSize(width, height)
-local extraCore = object('Button', 'OPieRT-87654321-dcba')
-extraCore.protected, extraCore.NotifyState = true, core.NotifyState
+view.main:SetSize(149, 151); view.main:SetFrameLevel(90)
+assert(toolkit.OPieDelay.Find(), 'size and layer of the ring do not matter')
+local extraCore = object('Button')
+extraCore.NotifyState = core.NotifyState
+assert(toolkit.OPieDelay.Find().core == core, 'a NotifyState of another add-on is ignored')
+extraCore.BadLizardError = noop
 assert(not toolkit.OPieDelay.Find(), 'ambiguous notification frames must fail closed')
 extraCore.NotifyState = nil
-assert(toolkit.OPieDelay.Find())
 local pointer = view.main.regions[1]
 local filename = pointer.texture
 pointer.texture, GetFileIDFromPath = 777, function() return 777 end
@@ -292,7 +290,8 @@ notify('close')
 -- Structure checks must fail before adding hooks or touching any alpha.
 local notificationFunction = core.NotifyState
 core.NotifyState = nil
-assert(not toolkit.OPieDelay.Find(), 'missing lifecycle function must fail closed')
+local missing, why = toolkit.OPieDelay.Find()
+assert(not missing and why:find('0 open/close signals', 1, true), 'missing lifecycle function must fail closed')
 core.NotifyState = notificationFunction
 local duplicate = object('Frame', nil, UIParent)
 duplicate:SetSize(150, 150); duplicate:SetFrameStrata('FULLSCREEN'); duplicate:SetFrameLevel(100)
@@ -308,10 +307,10 @@ assert(loadfile(toolkitSource .. '/Core.lua'))('PhoenixWoWToolkit', toolkit)
 local events = frames[#frames]
 assert(loadfile(toolkitSource .. '/Options.lua'))('PhoenixWoWToolkit', toolkit)
 assert(loadfile(toolkitSource .. '/features/opie-visual-delay/Feature.lua'))('PhoenixWoWToolkit', toolkit)
+local login = frames[#frames]
 local feature = toolkit.features[1]
 feature.gate = gate -- Reuse the already hooked renderer, don't attach a second observer.
-local version = '8.10.2'
-C_AddOns = { IsAddOnLoaded = function() return true end, GetAddOnMetadata = function() return version end }
+C_AddOns = { IsAddOnLoaded = function() return true end }
 SlashCmdList = {}
 Settings = { RegisterCanvasLayoutCategory = function() return {} end, RegisterAddOnCategory = noop }
 PhoenixWoWToolkitDB = nil
@@ -336,15 +335,21 @@ feature.checkbox:SetChecked(false); feature.checkbox.scripts.OnClick(feature.che
 assert(not gate.enabled and not gate.hidden and feature.settings.enabled == false)
 feature.checkbox:SetChecked(true); feature.checkbox.scripts.OnClick(feature.checkbox)
 notify('close'); notify('open'); invisible()
-version = '8.11'
+-- OPie changed underneath: off without a trace on the ring, choice kept, said once at login.
+core.NotifyState = nil
 events.scripts.OnEvent(events, 'ADDON_LOADED', 'OPie')
 feature:RefreshSettings()
 assert(not feature.available and not gate.enabled and not gate.hidden and not feature.checkbox.enabled)
-assert(PhoenixWoWToolkitDB.features.opieVisualDelay.delayMs == 50)
-GetBuildInfo = function() return '12.2', '', '', 120200 end
-assert(not feature:GetAvailability({ opieLoaded = true, opieVersion = '8.10.2' }))
-GetBuildInfo = function() return '1.60.1', '', '', 16001 end
-assert(feature:GetAvailability({ opieLoaded = true, opieVersion = '8.10.2' }), 'Forever should accept the verified renderer')
-print('Actual OPie 8.10.2 renderer + notification: tap/hold/flick updates, stale timers, nested switches, animations, tooltip ownership, disable, 0/1000 ms and cancellable fade-in passed')
-print('Settings, numeric validation, version/client gating and missing/ambiguous/protected structure checks passed')
+assert(view.main:GetAlpha() == gate.alpha[view.main], 'the ring shows normally')
+assert(feature.settings.enabled and feature.settings.delayMs == 50)
+local said, realPrint = {}, print
+print = function(text) said[#said + 1] = text end
+login.scripts.OnEvent(login)
+print = realPrint
+assert(#said == 1 and said[1]:find('OPie Visual Delay is off. This OPie version works differently', 1, true), said[1])
+core.NotifyState = notificationFunction
+events.scripts.OnEvent(events, 'ADDON_LOADED', 'OPie')
+assert(feature.available and gate.enabled, 'works again')
+print('Actual OPie renderer + notification: tap/hold/flick updates, stale timers, nested switches, animations, tooltip ownership, disable, 0/1000 ms and cancellable fade-in passed')
+print('Settings, numeric validation, login notice and missing/ambiguous/protected structure checks passed')
 print('NOT TESTED: actual protected-action execution, GPU frame presentation, combat lockdown or taint in WoW')
