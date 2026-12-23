@@ -1,0 +1,78 @@
+--- a/modules/bar/BarWrapper.qml
++++ b/modules/bar/BarWrapper.qml
+@@ -4,6 +4,7 @@
+ import Quickshell
+ import Caelestia.Config
+ import qs.components
++import qs.services
+ import qs.utils
+ import qs.modules.bar.popouts as BarPopouts
+ 
+@@ -17,11 +18,14 @@
+ 
+     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
+ 
+-    readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth)
++    // Part of the hidden bar's width that shows it on hover; windows get no clicks there.
++    readonly property int hoverWidth: !disabled && Config.bar.showOnHover ? contentWidth * 0.75 : 0
++    readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth, hoverWidth)
+     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
+     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
+     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
+-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
++    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered || isHeld)
++    readonly property bool isHeld: ShellState.barHeld && Hypr.focusedMonitor === Hypr.monitorFor(screen)
+     property bool isHovered
+ 
+     function closeTray(): void {
+--- a/modules/drawers/Interactions.qml
++++ b/modules/drawers/Interactions.qml
+@@ -116,8 +116,8 @@
+         if (!screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
+             bar.isHovered = true;
+ 
+-        // Show/hide bar on drag
+-        if (pressed && dragStart.x < bar.clampedWidth) {
++        // Show/hide bar on drag; with hover, a drag from the edge would pin it by accident
++        if (!Config.bar.showOnHover && pressed && dragStart.x < bar.clampedWidth) {
+             if (dragX > Config.bar.dragThreshold)
+                 screenState.bar = true;
+             else if (dragX < -Config.bar.dragThreshold)
+--- a/modules/Shortcuts.qml
++++ b/modules/Shortcuts.qml
+@@ -85,6 +85,25 @@
+     // qmllint disable unresolved-type
+     CustomShortcut {
+         // qmllint enable unresolved-type
++        name: "bar"
++        description: "Show bar on the focused monitor while held"
++        onPressed: {
++            root.launcherInterrupted = false;
++            ShellState.barHeld = true;
++        }
++        onReleased: ShellState.barHeld = false
++    }
++
++    // Holding the key looks at the bar; only a tap opens the launcher
++    Timer {
++        interval: 500
++        running: ShellState.barHeld
++        onTriggered: root.launcherInterrupted = true
++    }
++
++    // qmllint disable unresolved-type
++    CustomShortcut {
++        // qmllint enable unresolved-type
+         name: "sidebar"
+         description: "Toggle sidebar"
+         onPressed: {
+--- a/services/ShellState.qml
++++ b/services/ShellState.qml
+@@ -8,6 +8,7 @@
+ 
+ Singleton {
+     property ShellRoot shellRoot
++    property bool barHeld // The bar key is down
+ 
+     function anySidebarOpen(): bool {
+         return states.instances.some(s => s.sidebar);

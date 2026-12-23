@@ -13,6 +13,14 @@ launcher, lock screen, notifications, volume and theme.
   workspace. The shortcut starts a missing app and fetches one that was moved away. New
   windows of both stay hidden until then. [Quick view](../quick-view/README.md) does the
   opposite: Claude and Obsidian keep a normal workspace and only visit.
+- **Bar:** hidden, and never moves windows. It shows on the focused monitor while Super is
+  held (a short tap opens the launcher), and when the pointer is at the left edge of a screen. That stripe, three quarters
+  of the bar wide, takes the clicks there; turn it off with "Show on hover" in the
+  shell's taskbar settings, or `bar.showOnHover` in `home.nix`.
+- **Space:** no frame around the screen; dashboard, volume and the other panels still open
+  at its edges. One window fills the screen with square corners and its thin border.
+  Several get small gaps and round corners. Size and gaps animate, corners switch at once,
+  because Hyprland cannot animate them. Overlays keep the small gaps.
 - **VSCodium:** Super+Alt+C, because Super+C shows Claude.
 - **Service:** Caelestia's own user service owns the shell process. A package
   change restarts it, so commands always reach the running version.

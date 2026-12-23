@@ -51,6 +51,7 @@ let
           ./patches/caelestia-u2f-lock.patch
           ./patches/caelestia-idle-command.patch
           ./patches/caelestia-audio-popout.patch
+          ./patches/caelestia-hidden-bar.patch
         ];
         postPatch = (old.postPatch or "") + ''
           cp ${./idle/BlankScreen.qml} modules/BlankScreen.qml
@@ -86,6 +87,13 @@ let
   caelestiaSettings = {
     # Three percentage points per scroll step; keep equal to volumeStep below.
     services.audioIncrement = 0.03;
+    # The bar takes no space: it shows while Super is held and, with showOnHover,
+    # while the pointer is at its edge. That stripe blocks clicks on the window below.
+    bar.persistent = false;
+    bar.showOnHover = true;
+    # No frame around the screen; the panels still come out of its edges.
+    border.thickness = 0;
+    border.rounding = 0;
     # Five-number groups align with the monitor-owned ranges below. The shell's
     # unoccupied mode displays all slots in the active group, including empty ones.
     bar.workspaces = {
@@ -180,6 +188,8 @@ let
     # action remains upstream-configured independently.
     kbSleep = "SUPER + SHIFT + L";
     sleepGestureCmd = "systemctl suspend";
+    # A lone window fills the screen; upstream gives it the widest gap.
+    singleWindowGapsOut = 0;
     # Super+C shows Claude; see the desktop wiring.
     kbEditor = "SUPER + ALT + C";
     # Nixpkgs' Sweet cursor theme is case-sensitive; upstream's lowercase
@@ -215,6 +225,16 @@ let
     } })
     -- Audio left the Kando Global menu for Focus blank (2026-12-19).
     hl.bind("SUPER + A", hl.dsp.exec_cmd("${pkgs.pwvucontrol}/bin/pwvucontrol"))
+    -- Show the bar while Super is down. Every flag keeps the release from getting lost
+    -- in shortcuts, submaps or on the lock screen, which would leave the bar open.
+    hl.bind("SUPER_L", hl.dsp.global("caelestia:bar"), {
+      non_consuming = true, transparent = true, ignore_mods = true,
+      locked = true, submap_universal = true, dont_inhibit = true,
+    })
+    -- Round corners of a window that fills the screen would show the wallpaper.
+    for _, alone in ipairs({ "w[tv1]s[false]", "f[1]s[false]" }) do
+      hl.window_rule({ match = { float = false, workspace = alone }, rounding = 0 })
+    end
     -- Silent: Discord replaces its window while starting and updating, and each one
     -- would open the overlay. Super+D and Super+M open it before starting the app.
     hl.window_rule({ match = { class = "^discord$" }, workspace = "special:communication silent" })
