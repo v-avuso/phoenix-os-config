@@ -20,8 +20,10 @@ in
     portal = hyprlandPackages.xdg-desktop-portal-hyprland;
   };
 
-  phoenix.claudeDesktop.browser =
-    config.home-manager.users.${user.name}.programs.firefox.finalPackage;
+  phoenix.claudeDesktop = {
+    browser = config.home-manager.users.${user.name}.programs.firefox.finalPackage;
+    updateAfter = "phoenix-updates.service";
+  };
 
   phoenix.sourcegit.screenScales = map (monitor: { inherit (monitor) output scale; }) (
     lib.filter (monitor: monitor.primary) monitors ++ lib.filter (monitor: !monitor.primary) monitors

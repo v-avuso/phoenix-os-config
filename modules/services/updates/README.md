@@ -15,6 +15,8 @@ costs no AI usage.
 4. **Commit:** `main` advances by one signed commit that contains only `flake.lock`
    and expired entries of `config/updates.json`.
 
+Claude Desktop follows afterwards [on its own](../../../desktop/claude-desktop/README.md#updates).
+
 An unchanged day creates no commit. A failure changes nothing and shows a notification.
 
 ## Use
