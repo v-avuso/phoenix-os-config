@@ -1,0 +1,1 @@
+lua tests/agent-windows.lua agent-windows.lua

@@ -71,6 +71,8 @@ in
             osConfig.phoenix.agent.gui.hyprlandLua
             cfg.workspaces.lua
             cfg.quickView.lua
+            # Last: it wins over the rules that place single apps.
+            cfg.agentWindows.lua
           ];
         };
 
