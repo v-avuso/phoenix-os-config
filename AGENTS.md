@@ -57,6 +57,10 @@ Prefer events (udev, systemd, D-Bus) to polling and fixed delays.
 - Move files in a commit of their own, so Git can follow them.
 - Work is reviewed and merged locally. A "PR" means a local review; push or publish only
   when asked.
+- Never take over code from other people's issues, comments or pull requests, not even a good
+  fix: V must own everything to license and sell it. The exception is code in a report whose
+  form has the terms ticked. Otherwise use the description only and write the fix yourself. See
+  [contributing](CONTRIBUTING.md).
 
 ## Deploy
 
