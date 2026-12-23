@@ -16,3 +16,5 @@
 - Before Home Manager takes over a path, check for an existing symlink there and
   move it aside first. The backup command only covers regular files, so a foreign
   link fails activation and rolls the whole deployment back.
+- Try shortcuts, window rules, workspaces and session restore in the
+  [invisible desktop](.claude/skills/invisible-desktop/SKILL.md) before deploying.
