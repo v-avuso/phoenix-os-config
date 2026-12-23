@@ -204,6 +204,38 @@ exec {shutil.which('git')} "$@"
         self.assertNotIn('change modules/tool/new.py', self.log('tool'))
         self.assertEqual(self.git('show', 'main:new.py', cwd=self.root / 'tool'), 'after the second move')
 
+    def test_history_can_start_at_a_commit(self):
+        self.commit('modules/tool/a', 'retired example')
+        self.commit('modules/tool/b', 'kept')
+        self.commit('modules/tool/a', 'clean')
+        start = self.git('rev-parse', 'main')
+        before = self.git('rev-parse', 'main~2')
+        self.publish(f'start = {start}\n')
+        self.commit('modules/tool/a', 'later')
+        result = self.push()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tool = self.root / 'tool'
+        self.assertEqual(self.log('tool'), ['change modules/tool/a'] * 2)
+        self.assertEqual(self.git('show', 'main~1:b', cwd=tool), 'kept')
+        self.assertEqual(self.git('log', '-1', '--format=%b', 'main~1', cwd=tool),
+                         f'Earlier history is not part of this repository.\n\nPhoenix-commit: o/phoenix@{start}')
+        self.assertNotIn('retired', self.git('log', '-p', '--all', cwd=tool))
+        # Later commits continue what is published.
+        published = self.git('rev-parse', 'main', cwd=tool)
+        self.commit('modules/tool/a', 'even later')
+        self.assertEqual(self.push().returncode, 0)
+        self.git('merge-base', '--is-ancestor', published, 'main', cwd=tool)
+        # Merging work that began earlier would bring the old history back.
+        heads = self.heads('origin') + self.heads('tool')
+        self.git('checkout', '-qb', 'old', before)
+        self.commit('modules/tool/c', 'from an old branch')
+        self.git('checkout', '-q', 'main')
+        self.git('merge', '-q', '--no-edit', 'old')
+        result = self.push()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('older than its start', result.stderr)
+        self.assertEqual(self.heads('origin') + self.heads('tool'), heads)
+
     def test_export_writes_a_local_repository(self):
         target = self.root / 'export'
         result = self.push('--export', 'tool', str(target))

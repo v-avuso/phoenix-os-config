@@ -50,8 +50,10 @@ commit.file_changes = [supply(name, alive) for name in names]
 body = commit.message.rstrip(b"\n")
 last = body.split(b"\n\n")[-1].split(b"\n")
 trailers = b"\n\n" in body and all(re.match(rb"[A-Z][a-z]+(-[A-Za-z]+)+: ", line) for line in last)
-if None in changed:
-    note = b"This commit also changed other parts of Phoenix, which are not shown here."
+start = commit.original_id == os.environb[b"PHOENIX_PUBLISH_START"]
+if start or None in changed:
+    note = (b"Earlier history is not part of this repository." if start else
+            b"This commit also changed other parts of Phoenix, which are not shown here.")
     head, tail = (body.rsplit(b"\n\n", 1) if trailers else (body, b""))
     body = head + b"\n\n" + note + (b"\n\n" + tail if trailers else b"")
 origin = b"Phoenix-commit: " + os.environb[b"PHOENIX_PUBLISH_SOURCE"] + b"@" + commit.original_id

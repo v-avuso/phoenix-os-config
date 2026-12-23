@@ -60,7 +60,8 @@ A module that is useful on its own can also have its own repository. It is a
 - **Full history.** Commits keep their message, author and date, also from before the
   module moved. Each one names its signed original here (`Phoenix-commit`), because a
   signature cannot survive the export. A commit that also changed other parts of Phoenix
-  says so.
+  says so. A module whose early versions should stay out sets `start`: its history then
+  begins with that commit.
 - **Stable hashes.** The same history always gives the same commits, so a mirror
   only moves forward. If something was committed there directly, or a private e-mail
   address appears anywhere in the history, the push stops.

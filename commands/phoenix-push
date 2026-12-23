@@ -51,15 +51,24 @@ trap 'rm -rf "$work"' EXIT
 
 # Write module $1 as a bare repository to $2.
 export_module() {
-  local path repository addresses
+  local path repository addresses start
   path=$(setting --get "module.$1.path") || fail "unknown module $1"
   path=${path%/}
   git clone --quiet --bare --shared "$root" "$2"
   git -C "$2" for-each-ref --format='delete %(refname)' | git -C "$2" update-ref --stdin
   git -C "$2" update-ref refs/heads/main "$source"
   git -C "$2" symbolic-ref HEAD refs/heads/main
+  start=$(setting --get "module.$1.start" || true)
+  if [ -n "$start" ]; then
+    git -C "$2" merge-base --is-ancestor "$start" main || fail "the start of $1 is not a commit of this history"
+    start=$(git -C "$2" rev-parse "$start^{commit}")
+    # Only in this copy: the start loses its parents. The replaced commit has no signature.
+    git -C "$2" replace --graft "$start" 2>/dev/null
+    [ "$(git -C "$2" rev-list --max-parents=0 main)" = "$start" ] ||
+      fail "a merge brings back history of $1 that is older than its start"
+  fi
   repository=$(setting --get phoenix.repository) || fail 'config/published-modules names no phoenix.repository'
-  PHOENIX_PUBLISH_SOURCE=$repository PHOENIX_PUBLISH_PATHS="$path
+  PHOENIX_PUBLISH_SOURCE=$repository PHOENIX_PUBLISH_START=$start PHOENIX_PUBLISH_PATHS="$path
 $(setting --get-all "module.$1.former" || true)" \
     git -C "$2" filter-repo --force --quiet --preserve-commit-hashes --preserve-commit-encoding \
     --replace-refs delete-no-add --commit-callback "$here/publish-paths.py" >/dev/null

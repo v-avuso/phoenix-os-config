@@ -5,6 +5,10 @@
 #     path = <current folder in Phoenix>
 #     url = <repository>
 #     former = <earlier folder/ or file>==><place inside the module>
+#     start = <commit>
+#
+# start publishes nothing older than that commit. Choose it before the first push;
+# a later change would replace the published history.
 #
 # former keeps the history from before a move. When a published module moves,
 # put its old folder first in the list ("former = old/folder/==>"). The order
