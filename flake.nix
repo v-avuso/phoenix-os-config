@@ -51,6 +51,8 @@
     # being selected from the unstable Nixpkgs package set.
     codex-desktop-linux.url = "github:ilysenko/codex-desktop-linux";
 
+    # Temporary: replace with the official Nix package once Anthropic provides one. Then the
+    # update and rollback code in desktop/claude-desktop can shrink or go too.
     claude-desktop = {
       url = "github:danielbodart/claude-desktop/59573270dd8f6e4bf83db7a80c875db8d432851f";
       # The vendor Electron loads Phoenix's Mesa driver from the host.
