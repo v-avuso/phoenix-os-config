@@ -10,8 +10,9 @@ feature works without the others. In the game it is called **Phoenix WoW Toolkit
   tracker.
 - **Repairs for other add-ons:** ElvUI, ToxiUI, OPie and WoW-Pro, used only if installed.
 
-**Status:** experimental and in active development. Many features still wait for a full
-test in the game; the [list](#features) says which. Developed inside
+**Status:** experimental. I made this for my own game and share it because it may help
+others. Expect rough edges and changes. Many features still wait for a full test in the
+game; the [list](#features) says which. Developed inside
 [Phoenix](https://github.com/v-avuso/phoenix-os-config); report issues and suggest
 changes there.
 
