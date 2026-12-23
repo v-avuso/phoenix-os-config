@@ -19,6 +19,10 @@ Everything else is deleted before the upstream `nix-gc` service collects
 unreachable store paths, every Sunday at 22:30 Europe/Berlin, after the nightly update. `phoenix-gc` starts
 the same service. Preview without deleting: `python3 generations.py prune --dry-run`.
 
+The timer is persistent: changing its time can start a cleanup during the switch itself,
+which probably removes build inputs the deployment still needs. Build the system as the user
+first, then deploy again.
+
 **Known-booted** means the desktop session of a boot lasted ten minutes.
 `phoenix-record-boot` then records `/run/booted-system` in
 `/var/lib/phoenix-generations/booted`. Switching without a reboot records nothing
