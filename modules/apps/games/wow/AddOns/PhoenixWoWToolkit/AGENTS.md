@@ -7,8 +7,12 @@
   registration/persistence/settings contract and shared test runner.
 - Use lowercase kebab-case for source directories and `phoenix-wow-qol-addon` for the
   repository. Preserve the installed `PhoenixWoWToolkit` folder/TOC.
+- `README.md` is for players: what gets better for them, in plain words, true today.
+  Technical detail goes to `docs/TECHNICAL.md` or the feature.
+- Add a game version to `## Interface` only after V played with it, and change the badge
+  in the README with it. A feature that is not ready sets `inDevelopment` and is not advertised.
 - Preserve feature IDs and SavedVariables keys across file moves. Use the public
-  versioned registration API described in README; avoid core feature-name switches.
+  versioned registration API described in `docs/TECHNICAL.md`; avoid core feature-name switches.
 - Forever uses its Camelot TOC; list features there only after checking their client
   compatibility, since Retail feature and Settings APIs may not be available.
 - Prefer native APIs and maintained upstream extension points. OPie is a separately

@@ -1,158 +1,140 @@
 # Phoenix quality-of-life add-on for World of Warcraft
 
-Small improvements that you switch on one by one. No setup, one settings page, and each
-feature works without the others. In the game it is called **Phoenix WoW Toolkit**.
+**Less clutter, fewer small annoyances. Your screen shows what you need, and your mouse does
+what you expect.**
 
-- **Items:** the bank finds the right tab by itself; tooltips compare compactly and show
-  a 3D preview.
-- **Combat:** aura bars and damage-over-time borders for the spells you choose.
-- **Interface:** turn the camera across unit frames, smoother fades, a quieter objective
-  tracker.
-- **Repairs for other add-ons:** ElvUI, ToxiUI, OPie and WoW-Pro, used only if installed.
+![Status: experimental](https://img.shields.io/badge/status-experimental-b7791f)
+![Last tested with WoW 12.1.7](https://img.shields.io/badge/last_tested-WoW_12.1.7-2f855a)
+![Combat tracking: on ice](https://img.shields.io/badge/combat_tracking-on_ice-4a7fa5)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-6b7280)](LICENSE)
 
-**Status:** experimental. I made this for my own game and share it because it may help
-others. Expect rough edges and changes. Many features still wait for a full test in the
-game; the [list](#features) says which. Developed inside
-[Phoenix](https://github.com/v-avuso/phoenix-os-config); report issues and suggest
-changes there.
+A collection of small fixes for things that bother you every day in the game. Most work right
+after installing. Every one has its own switch, and what you don't like you turn off. In the
+game it is called **Phoenix WoW Toolkit**.
 
-## Intentions
+---
 
-Small independently configurable features share initialization, account-wide
-preferences and one native Settings page. Keep implementation, research, tests and
-manual acceptance with their feature.
-Preserve other add-ons, user profiles, bindings and secure input authority.
+## ✨ What gets better for you
 
-Optional integrations should keep working through dependency updates whenever the
-capabilities they use still work. If an integration cannot initialize or render
-safely, preserve the native UI and unrelated features, restore any Toolkit-owned
-changes, and make the failure diagnosable. Document any exact version requirement
-with the compatibility or safety constraint that requires it.
+- 🎥 **The camera turns wherever your mouse is.** Hold right-click and drag, even when you
+  start on a unit frame or the damage meter. A normal right-click still opens the menu.
+- 🐎 **See it before you wear it.** Item tooltips show a 3D preview. Mounts and pets move right
+  inside the tooltip. *Needs Dialogue UI.*
+- 💍 **One button, two uses.** Click quickly and your action runs without a menu flashing up.
+  Hold the button and your OPie ring appears. You choose the timing. *Needs OPie.*
+- ❤️ **Your health stays visible while you are hurt.** The bar fades out when you are back at
+  full health, not before. All fades run smoother too. *Needs ElvUI.*
+- 🧹 **A calmer screen.** The quest tracker loses its big header and extra buttons. Hidden
+  cooldown icons no longer open tooltips. Item comparisons lose a repeated block of numbers.
+- 🙈 **Off stays off.** The damage meter and the WoW-Pro button bar stay hidden when you hid
+  them. *For ToxiUI and WoW-Pro.*
 
-## Install and use
-
-Download this repository into `World of Warcraft/_retail_/Interface/AddOns/` and name the
-folder exactly `PhoenixWoWToolkit`. Restart the game. `/pwt` opens
-**Options → AddOns → Phoenix WoW Toolkit**. **Tooltip** contains appearance, preview
-and comparison options; **Combat** contains configurable combat indicators and
-class/spec presets; **Add-on overrides** has one sub-tab per changed add-on (Blizzard
-UI, ElvUI, OPie, WoW-Pro) with a checkbox per feature, so each change's scope is visible. Preferences live in WoW-owned
-`PhoenixWoWToolkitDB.features.<id>`; removing the add-on does not delete them.
-
-Retail loads the Retail features listed below. Forever loads the objective tracker,
-tooltip features, experimental Combat Tracking and the opt-in ElvUI hold-to-cast
-feature. Combat Tracking and OPie Visual Delay default off in Forever. Combat probes
-for the native AuraSlot API; its Retail Druid presets and live behavior are not
-verified there.
-Empty pages say that no options are available.
-Forever behavior still requires in-game acceptance.
-
-## Features
-
-- [WoW-Pro button bar](features/wowpro-button-bar/README.md): respect WoW-Pro's hidden-bar preference after initialization.
-
-- [Smart bank deposit](features/bank-deposit/README.md): right-click sends a bag item to the bank tab that already holds it, else to the open tab; in-game acceptance remains.
-
-- [ElvUI hold-to-cast](features/elvui-hold-to-cast/README.md): opt-in Forever binding adapter for supported ElvUI bars; in-game acceptance remains.
-
-- [Objective Tracker](features/objective-tracker/README.md): hide the global header and independently make section buttons invisible but clickable.
-
-- [OPie Visual Delay](features/opie-visual-delay/README.md): a quick click runs its action without the ring flickering up, holding shows it after a short delay. Checks the parts of OPie it needs instead of its version; client/combat acceptance remains.
-- [OPie hidden quick actions](features/opie-center-release/README.md): opt-in slices with `hide-active`, using a private local OPie adapter.
-
-- [Hidden cooldown tooltips](features/hidden-cooldown-tooltips/README.md): no tooltips from faded-out Cooldown Manager icons; in-game acceptance remains.
-
-- [Unit frame camera drag](features/unit-frame-camera-drag/README.md): right-drag over a unit frame turns the camera, a plain right-click still opens the menu; in-game acceptance remains.
-
-- [Player frame health fade](features/player-frame-health-fade/README.md): keep ElvUI's player health bar visible until health is full despite secret health values; in-game acceptance remains.
-
-- [ElvUI smooth fades](features/elvui-smooth-fades/README.md): animate ElvUI fades every frame instead of about 20 fps; in-game acceptance remains.
-- [ToxiUI damage meter visibility](features/toxiui-damage-meter-visibility/README.md): keep Blizzard's damage meter off when the player disabled it, although ToxiUI's skin turns it back on at load; in-game acceptance remains.
-
-- [Item Tooltips](features/universal-item-tooltips/README.md): choose the current UI with compact replacement deltas or Dialogue UI's actual renderer and overlapping 3D preview; preserves item information and annotations.
-
-- [Comparison Cleanup](features/comparison-cleanup/README.md): independently hide the verified native equipped-item stat footer, with conservative fallbacks.
-
-- [Combat Tracking](features/combat-tracking/README.md): configurable priority aura bars and combined DoT borders for any class, with Druid presets and ElvUI movers; client/combat acceptance remains.
-
-## Architecture and extension
-
-- `Core.lua`: versioned feature registration, saved preferences, lifecycle, dependency
-  refresh and `/pwt`. A feature that fails is reported once, undone and stopped until the
-  next reload; the others and the settings page, which names the error, keep working.
-- `Options.lua`: a scrollable native Settings canvas with Tooltip, Combat and Add-on overrides
-  tabs. Features may set `optionsTab` (`Tooltip`, `Combat`, `Overrides`); omitted, unknown,
-  `General` and `Extensions` use Add-on overrides, where `overrides` (else the section)
-  names the sub-tab of the changed add-on. A page omits a heading equal to its sub-tab.
-  Each section has one heading; contributors on the same page share named sections. Checkbox descriptions use a
-  smaller indented font beneath their labels. Compatibility/implementation essays
-  belong in module docs, not in the player's settings flow.
-- `features/<name>/`: the complete feature, including `Feature.lua`, helpers, README
-  and `tests/`. List runtime Lua files in deterministic order in the TOC. Test files
-  are never loaded by WoW. Tests requiring upstream code receive an explicit source path.
-- `PhoenixWoWToolkit_Camelot.toc`: Forever's separate client manifest. Add only
-  features verified for Forever; shared features may appear in both manifests.
-- `tests/`: core tests and the standalone runner, independent of PhoenixOS tooling.
-
-The bundle remains one physical add-on: this preserves the working SavedVariables
-and install contract. Separate physical add-ons add TOCs, packaging and load-order
-contracts without improving current behavior. Extraction later needs a small bootstrap
-and a TOC dependency on the core, rather than a new settings framework.
-
-The public registration object is `PhoenixWoWToolkit`, `apiVersion = 1`. An external
-add-on declares `## Dependencies: PhoenixWoWToolkit`, checks the API version and calls
-`PhoenixWoWToolkit:RegisterFeature(feature)` even after core initialization. Feature
-IDs must be unique. A registration provides:
-
-```lua
-local Toolkit = PhoenixWoWToolkit
-Toolkit:RegisterFeature({
-    id = "uniqueFeature", section = "My feature",
-    defaults = { enabled = true },
-    requires = {{"OtherAddOn", "Its name"}}, -- Optional: off and greyed out while not loaded.
-    dependencies = {}, -- Optional add-ons it can use: reevaluates when one loads.
-    GetAvailability = function(self) return true end,
-    Enable = function(self) -- Start reversible behavior; self.settings is initialized.
-    end,
-    Disable = function(self) -- Restore only owned changes; gate permanent hooks.
-    end,
-    RegisterSettings = function(self, panel, y)
-        self.checkbox = Toolkit.Options.Checkbox(panel, "Enable my feature", y,
-            self.settings, "enabled", function() Toolkit:RefreshFeatures() end,
-            "A short player-facing description.")
-        return y - 64
-    end,
-    RefreshSettings = function(self) self.checkbox:SetChecked(self.settings.enabled) end,
-})
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "wrappingWidth": 320}}}%%
+flowchart LR
+    A("🎥 Drag over<br/>a unit frame") -- before --> A1("🧱 The camera<br/>is stuck")
+    A -- now --> A2("🌄 The camera<br/>turns")
+    B("❤️ Hurt after<br/>a fight") -- before --> B1("👻 Your health bar<br/>fades away")
+    B -- now --> B2("💚 It stays until<br/>you are healed")
+    classDef camera fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
+    classDef health fill:#ffebe8,stroke:#a1736c,color:#1f2937,stroke-width:1px
+    classDef stuck fill:#ffebe6,stroke:#a17468,color:#1f2937,stroke-width:1px
+    classDef gone fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
+    classDef turns fill:#faeede,stroke:#957c57,color:#1f2937,stroke-width:1px
+    classDef stays fill:#eaf4e3,stroke:#738862,color:#1f2937,stroke-width:1px
+    class A camera
+    class B health
+    class A1 stuck
+    class B1 gone
+    class A2 turns
+    class B2 stays
 ```
 
-A feature that cannot work without another add-on names it in `requires`. Its settings are
-then greyed out, a hover says which add-on is missing, and the saved choice applies again
-once the add-on is there. For a single choice use `Toolkit.Options.Block` or `Radio`.
+---
 
-Keep dependencies and capability detection within the feature; `dependencies` merely
-requests reevaluation when a named add-on loads. Preserve existing IDs/default keys
-when moving files. Late registrations rebuild the canvas on its next refresh.
-Independent distribution still requires choosing whether the core owns preferences
-or the extracted add-on migrates them; no speculative migration system is included.
+## 💍 One button, two uses
 
-## Licence
+With [OPie](https://www.townlong-yak.com/addons/opie) you open a ring of actions around your
+mouse. This add-on keeps the ring out of sight when you only want the quick action.
 
-[MIT](LICENSE): free to use, change and share, without any warranty. The hold-to-cast
-feature is adapted from ElvUI HoldToCastFix and keeps
-[its own MIT notice](features/elvui-hold-to-cast/LICENSE). The add-ons it works with are not
-included and keep their own licences; `stage-opie.py` quotes a few short lines of OPie only
-to find the places it changes in your local copy. Not affiliated with Blizzard
-Entertainment.
-
-## Validation
-
-```sh
-python3 tests/run.py --lua /path/to/lua
-# Optional local upstream sources, never downloaded by the tests:
-python3 tests/run.py --lua /path/to/lua --opie /path/to/AddOns/OPie
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "wrappingWidth": 320}}}%%
+flowchart LR
+    K("👆 Press your<br/>ring button") -- "quick click" --> Q("⚡ Your action runs<br/>no ring in the way")
+    K -- "hold" --> R("💍 The ring<br/>appears") --> C("🎯 Pick<br/>an action")
+    classDef press fill:#f8efde,stroke:#907e56,color:#1f2937,stroke-width:1px
+    classDef action fill:#f7f0de,stroke:#907e56,color:#1f2937,stroke-width:1px
+    classDef ring fill:#dff4fc,stroke:#56899a,color:#1f2937,stroke-width:1px
+    classDef pick fill:#ffebe8,stroke:#a1736c,color:#1f2937,stroke-width:1px
+    class K press
+    class Q action
+    class R ring
+    class C pick
 ```
 
-Mocks check contracts, not WoW's GPU rendering, protected execution or taint. Each
-feature's README owns its in-game acceptance checklist. Run those after approved
-installation; never treat a passing local test as combat or desktop acceptance.
+---
+
+## 🧩 Do I need other add-ons?
+
+No. If one is missing, its settings are greyed out and tell you which add-on they need.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "wrappingWidth": 320}}}%%
+flowchart LR
+    T("🎮 Phoenix<br/>WoW Toolkit") --> W("🌍 Just WoW<br/>camera, quest tracker,<br/>cooldown tooltips, comparisons")
+    T --> D("💬 Dialogue UI<br/>3D previews")
+    T --> O("💍 OPie<br/>quick click or ring")
+    T --> E("🎨 ElvUI, ToxiUI<br/>health bar, smooth fades,<br/>damage meter stays off")
+    T --> P("🧭 WoW-Pro<br/>button bar stays hidden")
+    classDef game fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
+    classDef world fill:#e7f1ff,stroke:#6982a4,color:#1f2937,stroke-width:1px
+    classDef dialogue fill:#f8efde,stroke:#917e56,color:#1f2937,stroke-width:1px
+    classDef ring fill:#dff4fc,stroke:#56899a,color:#1f2937,stroke-width:1px
+    classDef skin fill:#fdede0,stroke:#9b785c,color:#1f2937,stroke-width:1px
+    classDef guide fill:#f7f0de,stroke:#8f7e56,color:#1f2937,stroke-width:1px
+    class T game
+    class W world
+    class D dialogue
+    class O ring
+    class E skin
+    class P guide
+```
+
+---
+
+## 🚀 Install
+
+1. On this page choose **Code → Download ZIP** and unpack it.
+2. Rename the unpacked folder to exactly `PhoenixWoWToolkit`.
+3. Move it into `World of Warcraft/_retail_/Interface/AddOns/`.
+4. Restart the game and type `/pwt` to see all switches.
+
+To update, replace the folder. Your settings stay.
+
+---
+
+## 🔍 Honest status
+
+- 🧪 **Experimental.** I made this for my own game and share it because it may help others.
+  Expect rough edges and changes.
+- 🎮 **Last played with WoW 12.1.7, in December 2026.** The newest changes have only run in
+  automated tests so far, and some features still wait for a thorough check in the game.
+- 🆕 **Is your game newer?** Then WoW lists the add-on as out of date. That means it was not
+  checked with your version yet. You can still try it with **Load out of date AddOns**.
+- 🧊 **Combat tracking is in development and on ice.** It has known bugs, so you won't see it in
+  the game.
+- 🏦 **Smart bank deposit is in development.** It should send an item to the bank tab that already
+  holds it. In my last try it did nothing.
+
+---
+
+## 📚 More
+
+- 🛠️ [Technical guide](docs/TECHNICAL.md): every feature in detail, how it is built, and how to
+  add your own.
+- 💬 Developed inside [Phoenix](https://github.com/v-avuso/phoenix-os-config). Report problems and
+  suggest changes there.
+- ⚖️ [MIT licence](LICENSE): free to use, change and share, without any warranty.
+  [Notices for included work](docs/TECHNICAL.md#licence-notices).
+
+Not affiliated with Blizzard Entertainment.

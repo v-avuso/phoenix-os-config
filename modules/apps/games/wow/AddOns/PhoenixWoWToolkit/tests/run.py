@@ -15,7 +15,7 @@ args = parser.parse_args()
 if not args.lua:
     parser.error('Lua is required: use --lua /path/to/lua')
 root = Path(__file__).resolve().parents[1]
-for name in ("test_forever",):
+for name in ('test_forever', 'test_readme'):
     subprocess.run([sys.executable, str(root / f'tests/{name}.py')], check=True)
 for case in ('empty', 'extensions', 'failures', 'preferences', 'developer', 'developer on'):
     subprocess.run([args.lua, str(root / 'tests/core.lua'), str(root), *case.split()], check=True)
