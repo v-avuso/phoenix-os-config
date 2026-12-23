@@ -7,8 +7,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 t=$(nix build --impure --no-link --print-out-paths --file "$here/addon-trust.nix")
 id=$(cat "$t/fixture-id")
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-run() {  # profile -> probe lines
-  MOZ_HEADLESS=1 timeout 90 "$t/firefox/bin/firefox-devedition" --headless -no-remote \
+run() {  # profile [build] -> probe lines
+  MOZ_HEADLESS=1 timeout 90 "$t/${2:-firefox}/bin/firefox-devedition" --headless -no-remote \
     -profile "$1" 2>&1 | grep -a PHOENIX || true
 }
 profile() {
@@ -47,4 +47,14 @@ cp "$t/fixture.xpi" "$p/extensions/$id"; touch "$p/phoenix-addon-quarantine"
 out=$(run "$p"); echo "$out"
 expect "$out" "signatures stay required" "check failure reported"
 reject "$out" "PHOENIX-PROBE $id active=true" "unsigned add-on blocked after failure"
+
+# 4. An update replaces the store link. Store files share one timestamp, so
+# Firefox does not notice the new version by itself.
+p=$(profile updated)
+ln -s "$t/fixture.xpi" "$p/extensions/$id.xpi"
+out=$(run "$p"); echo "$out"
+expect "$out" "PHOENIX-PROBE $id active=true signed=0 version=1.0" "first version loads"
+ln -sf "$t/fixture-updated.xpi" "$p/extensions/$id.xpi"
+out=$(run "$p" firefox-updated); echo "$out"
+expect "$out" "PHOENIX-PROBE $id active=true signed=0 version=2.0" "updated version loads"
 exit $fail

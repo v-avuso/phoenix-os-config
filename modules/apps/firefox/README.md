@@ -48,7 +48,8 @@ root-owned layers replace it:
   add-on manager): each allowlisted add-on in a profile must resolve to its
   Nix store XPI. Other files under that ID and staged installs move to
   `<profile>/phoenix-addon-quarantine`, and the path cache is dropped so
-  Firefox rescans. Only after a clean check is
+  Firefox rescans. It also makes Firefox read every manifest again, because
+  store files share one timestamp and updates would otherwise go unnoticed. Only after a clean check is
   `xpinstall.signatures.required` locked off; on error signatures stay
   required. It also locks add-on updates (Nix pins versions), extension
   scopes, remote debugging and automation mode (which could replace the

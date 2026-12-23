@@ -90,6 +90,10 @@ try {
     if (startupCache.exists()) {
       startupCache.remove(false);
     }
+    // Every Nix store file has the same timestamp, so Firefox would keep running
+    // an updated add-on with its old manifest. An outdated schema number makes it
+    // read all manifests again; it then restores the number itself.
+    Services.prefs.setIntPref("extensions.databaseSchema", 0);
     phoenixAddonsChecked = true;
   })();
 } catch (error) {
