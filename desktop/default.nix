@@ -76,7 +76,8 @@ in
           ];
         };
 
-        # Both apps keep their place on a normal workspace; the shortcut borrows them.
+        # Claude keeps its place on a normal workspace and the shortcut borrows it.
+        # Obsidian lives in the view until the launcher brings it to a workspace.
         quickView = {
           hyprland = hyprlandPackages.hyprland;
           apps = {
@@ -93,6 +94,15 @@ in
               icon = "book_2";
               # The vault in "Note - Vault - Obsidian 1.2.3".
               instance = "^.* %- (.+) %- Obsidian [%d.]+$";
+              desktopEntry = {
+                id = "md.obsidian.Obsidian";
+                name = "Obsidian";
+                comment = "Knowledge base";
+                icon = "obsidian";
+                categories = [ "Office" ];
+                mimeType = [ "x-scheme-handler/obsidian" ];
+                settings.StartupWMClass = "md.obsidian.Obsidian";
+              };
             };
           };
         };
@@ -136,6 +146,10 @@ in
           launchCommands = {
             codex-desktop = "/run/current-system/sw/bin/codex-desktop";
             codex-desktop-sandboxed = "/run/current-system/sw/bin/codex-desktop-sandboxed";
+            # Their launcher entries open an overlay instead of starting the app.
+            discord = "Discord";
+            psysonic = "psysonic";
+            "md.obsidian.Obsidian" = "obsidian";
           };
         };
       };

@@ -197,6 +197,18 @@ let
     cursorTheme = "Sweet-cursors";
   };
 
+  # Launcher entries of apps that live on an overlay. Links go to the app itself.
+  overlayLauncher =
+    overlay: linkCommand:
+    pkgs.writeShellScript "phoenix-overlay-${overlay}" ''
+      hyprctl() { ${cfg.hyprland}/bin/hyprctl eval "$1"; }
+      if [ "$#" -gt 0 ]; then
+        hyprctl 'hl.dispatch(hl.dsp.focus({ workspace = "special:${overlay}" }))'
+        exec ${linkCommand} "$@"
+      fi
+      hyprctl 'phoenix_show_overlay("${overlay}")'
+    '';
+
   toLua =
     value:
     if builtins.isString value then
@@ -239,6 +251,13 @@ let
     -- would open the overlay. Super+D and Super+M open it before starting the app.
     hl.window_rule({ match = { class = "^discord$" }, workspace = "special:communication silent" })
     hl.window_rule({ match = { class = "^psysonic$" }, workspace = "special:music silent" })
+    -- Like their shortcuts, but never closes an overlay that is already open.
+    function phoenix_show_overlay(name)
+      local active = hl.get_active_special_workspace()
+      if not (active and active.name == "special:" .. name) then
+        require("utils.functions").toggle(name)()
+      end
+    end
     hl.layer_rule({
       name = "phoenix-blank",
       match = { namespace = "^phoenix-blank(-focus)?$" },
@@ -432,6 +451,33 @@ in
         "System"
       ];
       settings.Keywords = "PipeWire;Volume;Audio;Mixer;Control;Sound;";
+    };
+
+    # Discord and Psysonic never get a window on a workspace: their entries open the
+    # overlay as Super+D and Super+M do.
+    xdg.desktopEntries.discord = {
+      name = "Discord";
+      genericName = "Instant Messenger";
+      comment = "All-in-one cross-platform voice and text chat for gamers";
+      exec = "${overlayLauncher "communication" "Discord --url --"} %u";
+      icon = "discord";
+      categories = [
+        "Network"
+        "InstantMessaging"
+      ];
+      mimeType = [ "x-scheme-handler/discord" ];
+      settings.StartupWMClass = "discord";
+    };
+    xdg.desktopEntries.psysonic = {
+      name = "Psysonic";
+      comment = "Subsonic-compatible music player";
+      exec = "${overlayLauncher "music" "psysonic"}";
+      icon = "psysonic";
+      categories = [
+        "AudioVideo"
+        "Audio"
+        "Player"
+      ];
     };
 
     xdg.userDirs = {

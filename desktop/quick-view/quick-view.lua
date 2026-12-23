@@ -1,10 +1,14 @@
--- Shows an app's own window over the current workspace and returns it afterwards.
--- A window lives on one workspace only, so the view borrows it: it moves to a
--- special workspace and carries its home as a tag, which survives config reloads.
+-- Shows an app's own window over the current workspace. A window lives on one
+-- workspace only, so the view, a special workspace, borrows it: the window carries
+-- its home as a tag, which survives config reloads. A window without a home in the
+-- view of an app that `stays` lives there until the launcher or the app itself
+-- brings it to a workspace.
 local HOME_TAG = "^quick_view_home_(%d+)$"
+-- An app that starts in the view may restore several windows, one after another.
+local START_SECONDS = 5
 
 return function(options)
-  local by_name, choices = {}, nil
+  local by_name, by_class, choices = {}, {}, nil
 
   local function special(app) return "special:" .. app.name end
 
@@ -29,6 +33,11 @@ return function(options)
     return false
   end
 
+  local function current_workspace()
+    local monitor = hl.get_active_monitor()
+    return monitor and monitor.active_workspace
+  end
+
   -- However a view was closed: its shortcut, another special workspace, the bar.
   local function return_windows()
     for _, window in ipairs(hl.get_windows()) do
@@ -38,23 +47,22 @@ return function(options)
       if home and not is_shown(name) then
         set_home(window, nil)
         hl.dispatch(hl.dsp.window.move({ window = window, workspace = home, follow = false }))
+        local here = current_workspace()
+        if here and tostring(here.id) == home and not hl.get_active_window() then
+          hl.dispatch(hl.dsp.focus({ window = window }))
+        end
       end
     end
   end
 
   local function show(app, window)
-    local monitor = hl.get_active_monitor()
-    local here = monitor and monitor.active_workspace
+    local here = current_workspace()
     if not here then return end
     local from = window.workspace
-    if from and from.id == here.id then
-      hl.dispatch(hl.dsp.focus({ window = window }))
-      return
-    end
     local fetch = from and from.name ~= special(app)
     if fetch then
       set_home(window, from.special and here.id or from.id)
-    elseif not home_of(window) then
+    elseif not app.stays and not home_of(window) then
       -- Restored into the view by a login: it goes home to where it is closed.
       set_home(window, here.id)
     end
@@ -67,11 +75,65 @@ return function(options)
     hl.dispatch(hl.dsp.focus({ window = window }))
   end
 
+  local function close_view()
+    local active = hl.get_active_special_workspace()
+    if active then hl.dispatch(hl.dsp.workspace.toggle_special((active.name:gsub("^special:", "")))) end
+  end
+
+  -- From the view to the current workspace, for good.
+  local function settle(_, window)
+    local here = current_workspace()
+    if not here then return end
+    set_home(window, nil)
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = here.id, follow = false }))
+    close_view()
+    hl.dispatch(hl.dsp.focus({ window = window }))
+  end
+
+  -- Whether the app was in use when it opened or activated this window.
+  local function from_inside(app, window)
+    local last
+    for _, other in ipairs(hl.get_windows()) do
+      if other.address ~= window.address and other.mapped
+        and (not last or other.focus_history_id < last.focus_history_id) then
+        last = other
+      end
+    end
+    return last ~= nil and last.class == app.class
+  end
+
+  local function in_view(window)
+    local app = window and by_class[window.class]
+    if app and window.workspace and window.workspace.name == special(app) then return app end
+  end
+
+  local function opened(window)
+    local app = in_view(window)
+    if not app then return end
+    if not app.stays then
+      local here = current_workspace()
+      if here and is_shown(special(app)) then set_home(window, here.id) end
+      return
+    end
+    if app.starting then
+      app.started, app.starting = os.time(), false
+    elseif not (app.started and os.time() - app.started < START_SECONDS) and from_inside(app, window) then
+      settle(app, window)
+    end
+  end
+
+  -- An app asks for the focus of a window it already has, such as another vault.
+  local function activated(window)
+    local app = in_view(window)
+    if app and app.stays and from_inside(app, window) then settle(app, window) end
+  end
+
   -- The most recently used window of each instance; without a pattern there is one.
-  local function instances(app)
+  local function instances(app, workspace)
     local windows = {}
     for _, window in ipairs(hl.get_windows()) do
-      if window.mapped and window.class == app.class then windows[#windows + 1] = window end
+      if window.mapped and window.class == app.class
+        and (not workspace or window.workspace.name == workspace) then windows[#windows + 1] = window end
     end
     table.sort(windows, function(a, b) return a.focus_history_id < b.focus_history_id end)
     local seen, found = {}, {}
@@ -93,6 +155,19 @@ return function(options)
 
   local function quote(text) return "'" .. text:gsub("%c", " "):gsub("'", [['\'']]) .. "'" end
 
+  -- With several instances a menu asks which one.
+  local function pick(app, found, action)
+    if #found == 1 then
+      action(app, window_at(found[1].address))
+      return
+    end
+    table.sort(found, function(a, b) return a.label < b.label end)
+    choices = { app = app, found = found, action = action }
+    local labels = {}
+    for i, instance in ipairs(found) do labels[i] = quote(instance.label) end
+    hl.dispatch(hl.dsp.exec_cmd(options.chooser .. " " .. table.concat(labels, " ")))
+  end
+
   local function toggle(app)
     local active = hl.get_active_special_workspace()
     if active and active.name == special(app) then
@@ -101,30 +176,43 @@ return function(options)
     end
     local found = instances(app)
     if #found == 0 then
-      hl.dispatch(hl.dsp.exec_cmd(app.command))
-    elseif #found == 1 then
-      show(app, window_at(found[1].address))
+      app.starting = true
+      hl.dispatch(hl.dsp.focus({ workspace = special(app) }))
+      hl.dispatch(hl.dsp.exec_cmd(app.command, { workspace = special(app) }))
     else
-      table.sort(found, function(a, b) return a.label < b.label end)
-      choices = { app = app, found = found }
-      local labels = {}
-      for i, instance in ipairs(found) do labels[i] = quote(instance.label) end
-      hl.dispatch(hl.dsp.exec_cmd(options.chooser .. " " .. table.concat(labels, " ")))
+      pick(app, found, show)
     end
   end
 
   -- The chooser answers with the position in the list, never with a window title.
   function phoenix_quick_view_choose(position)
-    local instance = choices and choices.found[position]
-    local window = instance and window_at(instance.address)
-    local app = choices and choices.app
+    local choice = choices
     choices = nil
-    if window then show(app, window) end
+    local instance = choice and choice.found[position]
+    local window = instance and window_at(instance.address)
+    if window then choice.action(choice.app, window) end
+  end
+
+  -- The launcher brings an app that stays in its view to the current workspace.
+  function phoenix_quick_view_launch(name)
+    local app = assert(by_name["special:" .. name])
+    local found = instances(app, special(app))
+    if #found > 0 then
+      pick(app, found, settle)
+    else
+      app.starting = false
+      close_view()
+      hl.dispatch(hl.dsp.exec_cmd(app.command))
+    end
   end
 
   for _, app in ipairs(options.apps) do
-    by_name[special(app)] = app
+    by_name[special(app)], by_class[app.class] = app, app
+    -- Every window fills the screen; several vaults lie behind each other.
+    hl.workspace_rule({ workspace = special(app), layout = "monocle" })
     hl.bind(app.key, function() toggle(app) end)
   end
   hl.on("workspace.special_active", return_windows)
+  hl.on("window.open", opened)
+  hl.on("window.urgent", activated)
 end

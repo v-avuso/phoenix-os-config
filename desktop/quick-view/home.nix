@@ -14,6 +14,13 @@ let
     [[ $index =~ ^[0-9]+$ ]] || exit 0
     exec ${cfg.hyprland}/bin/hyprctl eval "phoenix_quick_view_choose($((index + 1)))"
   '';
+  # A link such as obsidian://open goes to the app itself.
+  launcher =
+    name: value:
+    pkgs.writeShellScript "phoenix-quick-view-launch-${name}" ''
+      [ "$#" -eq 0 ] || exec ${value.command} "$@"
+      exec ${cfg.hyprland}/bin/hyprctl eval 'phoenix_quick_view_launch(${string name})'
+    '';
   app =
     name: value:
     "{ "
@@ -25,6 +32,7 @@ let
         "command = ${string value.command}"
       ]
       ++ lib.optional (value.instance != null) "instance = ${string value.instance}"
+      ++ lib.optional (value.desktopEntry != null) "stays = true"
     )
     + " },";
 in
@@ -56,6 +64,14 @@ in
               default = null;
               description = "Lua pattern for the part of the title that tells several windows apart.";
             };
+            desktopEntry = lib.mkOption {
+              type = lib.types.nullOr (lib.types.attrsOf lib.types.anything);
+              default = null;
+              description = ''
+                For an app that lives in the view until the launcher brings it to a workspace:
+                the `id` of its desktop entry and the fields that replace it, without `exec`.
+              '';
+            };
           };
         }
       );
@@ -74,6 +90,13 @@ in
       description = "Hyprland configuration of this module.";
     };
   };
+
+  config.xdg.desktopEntries = lib.mapAttrs' (
+    name: value:
+    lib.nameValuePair value.desktopEntry.id (
+      removeAttrs value.desktopEntry [ "id" ] // { exec = "${launcher name value} %u"; }
+    )
+  ) (lib.filterAttrs (_: value: value.desktopEntry != null) cfg.apps);
 
   config.phoenix.quickView.lua = ''
     dofile("${./quick-view.lua}")({

@@ -1,6 +1,8 @@
 -- A small compositor: windows, monitors and the special workspace each one shows.
-local windows, monitors, focused, executed, binds, on_special
+local windows, monitors, focused, executed, binds, handlers, now, rules
+os.time = function() return now end
 local function workspace(name)
+  name = tostring(name)
   return { name = name, id = tonumber(name) or -1, special = name:find("^special:") ~= nil }
 end
 local function add(name, class, title, address)
@@ -11,7 +13,7 @@ local function add(name, class, title, address)
 end
 local function show_special(name)
   focused.active_special_workspace = name and workspace(name) or nil
-  on_special()
+  handlers["workspace.special_active"]()
 end
 local function act(run) return run end
 hl = {
@@ -20,15 +22,20 @@ hl = {
   get_active_monitor = function() return focused end,
   get_active_special_workspace = function() return focused.active_special_workspace end,
   bind = function(key, action) binds[key] = action end,
-  on = function(event, action)
-    assert(event == "workspace.special_active")
-    on_special = action
-  end,
+  get_active_window = function() return focused.window end,
+  workspace_rule = function(rule) rules[rule.workspace] = rule.layout end,
+  on = function(event, action) handlers[event] = action end,
   dispatch = function(run) run() end,
   dsp = {
-    exec_cmd = function(command) return act(function() executed[#executed + 1] = command end) end,
+    exec_cmd = function(command, rule) return act(function()
+      executed[#executed + 1] = command
+      executed.workspace = rule and rule.workspace
+    end) end,
     focus = function(to) return act(function()
-      if to.window then focused.window = to.window
+      if to.window then
+        focused.window = to.window
+        for _, window in ipairs(windows) do window.focus_history_id = window.focus_history_id + 1 end
+        to.window.focus_history_id = 0
       elseif to.workspace:find("^special:") then
         for _, monitor in ipairs(monitors) do
           local active = monitor.active_special_workspace
@@ -39,6 +46,7 @@ hl = {
     end) end,
     workspace = { toggle_special = function(name) return act(function()
       assert(focused.active_special_workspace.name == "special:" .. name)
+      focused.window = nil
       show_special(nil)
     end) end },
     window = {
@@ -58,15 +66,15 @@ hl = {
 }
 
 local function load()
-  binds = {}
+  binds, handlers, rules = {}, {}, {}
   dofile(arg[1])({ chooser = "choose", apps = {
     { name = "claude", key = "C", class = "Claude", command = "start-claude" },
     { name = "obsidian", key = "O", class = "Obsidian", command = "start-obsidian",
-      instance = "^.* %- (.+) %- Obsidian [%d.]+$" },
+      instance = "^.* %- (.+) %- Obsidian [%d.]+$", stays = true },
   } })
 end
 local function reset()
-  windows, executed = {}, {}
+  windows, executed, now = {}, {}, 1000
   monitors = { { name = "left", active_workspace = workspace("1") },
     { name = "right", active_workspace = workspace("11") } }
   focused = monitors[1]
@@ -79,6 +87,13 @@ end
 reset()
 binds.C()
 assert(executed[1] == "start-claude", "a missing app starts")
+assert(executed.workspace == "special:claude" and focused.active_special_workspace.name == "special:claude",
+  "and starts in the view")
+assert(rules["special:claude"] == "monocle", "a window in the view fills the screen")
+local started = add("special:claude", "Claude", "chat", "0x1")
+handlers["window.open"](started)
+binds.C()
+at(started, "1")
 
 reset()
 local claude = add("6", "Claude", "chat", "0x1")
@@ -108,11 +123,13 @@ assert(not monitors[1].active_special_workspace)
 binds.O()
 at(note, "11")
 
--- In front already: focus only.
+-- Tiled on the current workspace beside another window: still an overlay.
 focused.window = nil
 binds.O()
+at(note, "special:obsidian")
+binds.O()
 at(note, "11")
-assert(focused.window == note)
+assert(focused.window == note, "alone in front again, it keeps the keyboard")
 
 -- Restored into the hidden view: it stays where it is closed.
 reset()
@@ -137,4 +154,61 @@ at(hostile, "11")
 phoenix_quick_view_choose(1)
 at(hostile, "11")
 
-print("Quick view: borrowing, returning, reload, screens and vault choice passed")
+-- Obsidian started by its shortcut lives in the view, with every vault it reopens.
+reset()
+local other = add("1", "Terminal", "shell", "0x9")
+binds.O()
+assert(executed[1] == "start-obsidian" and executed.workspace == "special:obsidian")
+now = now + 60
+local mind = add("special:obsidian", "Obsidian", "n - mind - Obsidian 1.15.1", "0xa")
+handlers["window.open"](mind)
+hl.dsp.focus({ window = mind })()
+local lore = add("special:obsidian", "Obsidian", "n - lore - Obsidian 1.15.1", "0xb")
+handlers["window.open"](lore)
+binds.O()
+at(mind, "special:obsidian")
+at(lore, "special:obsidian")
+
+-- The launcher asks which one and brings it to the workspace, for good.
+phoenix_quick_view_launch("obsidian")
+assert(executed[2] == "choose 'lore' 'mind'", executed[2])
+phoenix_quick_view_choose(2)
+at(mind, "1")
+assert(#mind.tags == 0 and focused.window == mind and not focused.active_special_workspace)
+
+-- From inside that window: a vault that waits in the view comes to the workspace.
+handlers["window.urgent"](lore)
+at(lore, "1")
+
+-- Now it lives there: the shortcut only borrows it.
+binds.O()
+phoenix_quick_view_choose(1)
+at(lore, "special:obsidian")
+binds.O()
+at(lore, "1")
+
+-- A new vault opened while the view is in front goes to the workspace.
+reset()
+mind = add("special:obsidian", "Obsidian", "n - mind - Obsidian 1.15.1", "0xa")
+binds.O()
+lore = add("special:obsidian", "Obsidian", "n - lore - Obsidian 1.15.1", "0xb")
+handlers["window.open"](lore)
+at(lore, "1")
+at(mind, "special:obsidian")
+assert(not focused.active_special_workspace)
+
+-- Links and a login restore come from outside and leave the view alone.
+reset()
+add("1", "Terminal", "shell", "0x9")
+mind = add("special:obsidian", "Obsidian", "n - mind - Obsidian 1.15.1", "0xa")
+handlers["window.open"](mind)
+handlers["window.urgent"](mind)
+at(mind, "special:obsidian")
+
+-- Not running: the launcher starts it on the workspace, in front of any overlay.
+reset()
+show_special("special:communication")
+phoenix_quick_view_launch("obsidian")
+assert(executed[1] == "start-obsidian" and not executed.workspace and not focused.active_special_workspace)
+
+print("Quick view: borrowing, returning, reload, screens, vault choice and living in the view passed")

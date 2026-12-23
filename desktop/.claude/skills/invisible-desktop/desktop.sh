@@ -46,13 +46,14 @@ case "${1:-}" in
       "$dir/home/.config/hypr/hyprland.lua"
     # shellcheck disable=SC2016 # expanded by the inner shell
     echo 'Hyprland > /box/hyprland.log 2>&1; kill $PPID' > "$dir/inner.sh"
-    sandbox --unshare-pid labwc -S 'sh /box/inner.sh' > "$dir/labwc.log" 2>&1 &
+    sandbox --unshare-pid --json-status-fd 3 labwc -S 'sh /box/inner.sh' > "$dir/labwc.log" 2>&1 3> "$dir/status" &
     disown
     for _ in {1..50}; do
       inside hyprctl -j monitors 2> /dev/null | grep -q name && break
       sleep 0.2
     done
-    ps -o ppid= -p "$(pgrep -n -x labwc)" | tr -d " " > "$dir/pid" # the sandbox's init: ends everything in it
+    # The sandbox's own init, which ends everything in it. Other sandboxes may run beside it.
+    jq -r '."child-pid" // empty' "$dir/status" > "$dir/pid"
     nix eval --json --no-write-lock-file "$flake.phoenix.host.monitors" | jq -r '.[].output' |
       while read -r output; do inside hyprctl output create headless "$output" < /dev/null > /dev/null; done
     inside hyprctl output remove WAYLAND-1 > /dev/null
