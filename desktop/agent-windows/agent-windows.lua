@@ -65,7 +65,8 @@ return function(options)
   end
 
   local function finished(window)
-    if window then opening[window.address] = nil end
+    -- A closed window arrives as an object without fields; update() drops it.
+    if window and window.address then opening[window.address] = nil end
     if next(opening) or rule:is_enabled() then update() end
   end
 

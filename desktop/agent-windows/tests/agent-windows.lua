@@ -67,5 +67,6 @@ local hidden = window(11, "hidden", 6)
 events["window.class"](hidden)
 assert(rule.enabled)
 hidden.address = nil
-events["window.destroy"](nil)
+-- Hyprland hands over a closed window as an object whose fields are all nil.
+events["window.destroy"]({})
 assert(not rule.enabled, "a window that never opened is forgotten")
