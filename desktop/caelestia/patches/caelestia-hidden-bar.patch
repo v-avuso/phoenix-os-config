@@ -1,14 +1,6 @@
 --- a/modules/bar/BarWrapper.qml
 +++ b/modules/bar/BarWrapper.qml
-@@ -4,6 +4,7 @@
- import Quickshell
- import Caelestia.Config
- import qs.components
-+import qs.services
- import qs.utils
- import qs.modules.bar.popouts as BarPopouts
- 
-@@ -17,11 +18,14 @@
+@@ -17,11 +17,13 @@
  
      readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
  
@@ -20,8 +12,7 @@
      readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
      readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
 -    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
-+    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered || isHeld)
-+    readonly property bool isHeld: ShellState.barHeld && Hypr.focusedMonitor === Hypr.monitorFor(screen)
++    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || screenState.launcher || isHovered)
      property bool isHovered
  
      function closeTray(): void {
@@ -38,41 +29,14 @@
              if (dragX > Config.bar.dragThreshold)
                  screenState.bar = true;
              else if (dragX < -Config.bar.dragThreshold)
---- a/modules/Shortcuts.qml
-+++ b/modules/Shortcuts.qml
-@@ -85,6 +85,25 @@
-     // qmllint disable unresolved-type
-     CustomShortcut {
-         // qmllint enable unresolved-type
-+        name: "bar"
-+        description: "Show bar on the focused monitor while held"
-+        onPressed: {
-+            root.launcherInterrupted = false;
-+            ShellState.barHeld = true;
-+        }
-+        onReleased: ShellState.barHeld = false
-+    }
+@@ -251,6 +251,10 @@
+             popouts.hasCurrent = false;
+             bar.closeTray();
+         }
 +
-+    // Holding the key looks at the bar; only a tap opens the launcher
-+    Timer {
-+        interval: 500
-+        running: ShellState.barHeld
-+        onTriggered: root.launcherInterrupted = true
-+    }
-+
-+    // qmllint disable unresolved-type
-+    CustomShortcut {
-+        // qmllint enable unresolved-type
-         name: "sidebar"
-         description: "Toggle sidebar"
-         onPressed: {
---- a/services/ShellState.qml
-+++ b/services/ShellState.qml
-@@ -8,6 +8,7 @@
++        // An open launcher grabs the pointer, so leaving the bar is not leaving this area
++        if (x >= bar.clampedWidth && !popouts.hasCurrent)
++            bar.isHovered = false;
+     }
  
- Singleton {
-     property ShellRoot shellRoot
-+    property bool barHeld // The bar key is down
- 
-     function anySidebarOpen(): bool {
-         return states.instances.some(s => s.sidebar);
+     // Monitor individual visibility changes

@@ -18,3 +18,5 @@
   link fails activation and rolls the whole deployment back.
 - Try shortcuts, window rules, workspaces and session restore in the
   [invisible desktop](.claude/skills/invisible-desktop/SKILL.md) before deploying.
+- V uses Super mostly for shortcuts: nothing may appear while it is merely held. Marks such
+  as the active window's glow are drawn inside windows and never cost them space.

@@ -87,7 +87,7 @@ let
   caelestiaSettings = {
     # Three percentage points per scroll step; keep equal to volumeStep below.
     services.audioIncrement = 0.03;
-    # The bar takes no space: it shows while Super is held and, with showOnHover,
+    # The bar takes no space: it shows with the launcher and, with showOnHover,
     # while the pointer is at its edge. That stripe blocks clicks on the window below.
     bar.persistent = false;
     bar.showOnHover = true;
@@ -237,17 +237,18 @@ let
     } })
     -- Audio left the Kando Global menu for Focus blank (2026-12-19).
     hl.bind("SUPER + A", hl.dsp.exec_cmd("${pkgs.pwvucontrol}/bin/pwvucontrol"))
-    -- Show the bar while Super is down. Every flag keeps the release from getting lost
-    -- in shortcuts, submaps or on the lock screen, which would leave the bar open.
-    hl.bind("SUPER_L", hl.dsp.global("caelestia:bar"), {
-      non_consuming = true, transparent = true, ignore_mods = true,
-      locked = true, submap_universal = true, dont_inhibit = true,
-    })
-    -- Round corners of a window that fills the screen would show the wallpaper.
+    -- A border takes space, so an inactive lone window would show the wallpaper around it.
+    -- The glow marks the active window inside its own edge instead.
+    hl.config({ decoration = { glow = {
+      enabled = true, range = 3, render_power = 1,
+      color = require("variables").activeWindowBorderColour,
+      color_inactive = "rgba(00000000)",
+    } } })
+    -- Round corners of a window that fills the screen would show the wallpaper too.
     -- Upstream removes the gap only on normal workspaces; an overlay fills the screen too.
     hl.workspace_rule({ workspace = "w[tv1]s[true]", gaps_out = 0 })
     for _, alone in ipairs({ "w[tv1]s[false]", "f[1]s[false]", "w[tv1]s[true]" }) do
-      hl.window_rule({ match = { float = false, workspace = alone }, rounding = 0 })
+      hl.window_rule({ match = { float = false, workspace = alone }, rounding = 0, border_size = 0 })
     end
     -- Silent: Discord replaces its window while starting and updating, and each one
     -- would open the overlay. Super+D and Super+M open it before starting the app.

@@ -22,15 +22,14 @@
   scrolling on the icon, the popout's empty area and its slider (one step
   each), on workspaces (still switches), and by pressing the button.
 - [caelestia-hidden-bar.patch](caelestia-hidden-bar.patch)
-  shows the hidden bar while the global shortcut `caelestia:bar` is held, on the focused
-  monitor and without reserving space, keeps the launcher closed after holding the key
-  for half a second, and widens the hover area from 2 pixels to three
+  shows the hidden bar together with the launcher, without reserving space, hides it when
+  the pointer leaves it while the launcher is open, and widens the hover area from 2 pixels to three
   quarters of the bar. Dragging no longer pins the bar while hover is on: with the wide
   area, selecting text from the edge would. [The shell override](../home.nix) applies it.
   Provenance is this patch's introducing commit. Remove when upstream offers a
-  hold shortcut and a hover width. Check with `shell` and `key` of the
-  [invisible desktop](../../.claude/skills/invisible-desktop/SKILL.md): hold and release
-  Super, also with a shortcut in between, and tap it for the launcher.
+  bar tied to the launcher and a hover width. Check with `shell` and `key` of the
+  [invisible desktop](../../.claude/skills/invisible-desktop/SKILL.md): tap
+  Super twice, and move the pointer over the bar and away while the launcher is open.
 - [caelestia-u2f-lock.patch](caelestia-u2f-lock.patch) adds an
   optional user-verified security-key PAM context alongside password unlock.
   [The shell override](../home.nix) binds the PAM module.
