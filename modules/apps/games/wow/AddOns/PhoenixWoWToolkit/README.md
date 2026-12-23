@@ -132,8 +132,8 @@ To update, replace the folder. Your settings stay.
 
 - 🛠️ [Technical guide](docs/TECHNICAL.md): every feature in detail, how it is built, and how to
   add your own.
-- 💬 Developed inside [Phoenix](https://github.com/v-avuso/phoenix-os-config). Report problems and
-  suggest changes there.
+- 💬 Developed inside [Phoenix](https://github.com/v-avuso/phoenix-os-config). Found a bug? [Describe it here](https://github.com/v-avuso/phoenix-wow-qol-addon/issues),
+  [no code needed](CONTRIBUTING.md).
 - ⚖️ [MIT licence](LICENSE): free to use, change and share, without any warranty.
   [Notices for included work](docs/TECHNICAL.md#licence-notices).
 
