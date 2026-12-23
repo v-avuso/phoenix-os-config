@@ -15,11 +15,13 @@ args = parser.parse_args()
 if not args.lua:
     parser.error('Lua is required: use --lua /path/to/lua')
 root = Path(__file__).resolve().parents[1]
-subprocess.run([sys.executable, str(root / 'tests/test_forever.py')], check=True)
-for case in ('empty', 'extensions', 'failures', 'preferences'):
-    subprocess.run([args.lua, str(root / 'tests/core.lua'), str(root), case], check=True)
+for name in ("test_forever",):
+    subprocess.run([sys.executable, str(root / f'tests/{name}.py')], check=True)
+for case in ('empty', 'extensions', 'failures', 'preferences', 'developer', 'developer on'):
+    subprocess.run([args.lua, str(root / 'tests/core.lua'), str(root), *case.split()], check=True)
 for manifest in ('PhoenixWoWToolkit.toc', 'PhoenixWoWToolkit_Camelot.toc'):
-    subprocess.run([args.lua, str(root / 'tests/client-load.lua'), str(root), manifest], check=True)
+    for mode in ('player', 'developer'):
+        subprocess.run([args.lua, str(root / 'tests/client-load.lua'), str(root), manifest, mode], check=True)
 for fixture in sorted(root.glob('features/*/tests/test.lua')):
     extra = []
     if fixture.parents[1].name == 'opie-visual-delay':

@@ -67,6 +67,32 @@ if arg[2] == 'extensions' then
     print('Core: override-only settings select the populated add-on page')
     return
 end
+if arg[2] == 'developer' then
+    -- The same start for a player and, after /pwt dev and a reload, for a developer.
+    local unfinished = feature('unfinished', 'Unfinished'); unfinished.optionsTab = 'Combat'
+    unfinished.inDevelopment = true
+    local ready = feature('ready', 'Ready'); ready.optionsTab = 'Tooltip'
+    local developer = arg[3] == 'on'
+    PhoenixWoWToolkitDB = {developer = developer or nil, features = {unfinished = {enabled = true, value = 7}}}
+    frames[1].scripts.OnEvent(frames[1], 'ADDON_LOADED', 'PhoenixWoWToolkit')
+    assert(ready.active and (unfinished.active or false) == developer, 'only a developer gets it')
+    assert(toolkit.tabButtons.Combat.hidden == not developer, 'no empty page for players')
+    assert(#toolkit.contents.Combat.labels == 1)
+    assert(PhoenixWoWToolkitDB.features.unfinished.value == 7, 'saved choices stay')
+    local late = {id = 'late', defaults = {enabled = true}, inDevelopment = true,
+        GetAvailability = function() return true end, Enable = function() end,
+        RegisterSettings = function(_, _, y) return y end, RefreshSettings = function() end}
+    toolkit:RegisterFeature(late)
+    assert((late.active or false) == developer, 'also when registered later')
+    local said
+    print = function(text) said = text end
+    SlashCmdList.PHOENIXWOWTOOLKIT(' DEV ')
+    assert((PhoenixWoWToolkitDB.developer or false) == not developer and said:find('/reload', 1, true))
+    SlashCmdList.PHOENIXWOWTOOLKIT('dev')
+    assert((PhoenixWoWToolkitDB.developer or false) == developer, 'the same command switches back')
+    io.write('Core: features in development are ', developer and 'offered' or 'hidden', '\n')
+    return
+end
 if arg[2] == 'failures' then
     local errors = {}
     geterrorhandler = function() return function(message) errors[#errors + 1] = message end end

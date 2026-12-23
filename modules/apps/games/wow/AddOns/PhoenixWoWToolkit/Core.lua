@@ -12,9 +12,28 @@ function Toolkit:InitializeFeature(feature)
     end
 end
 
+-- A feature marked `inDevelopment` exists only after `/pwt dev`: no page, no saved
+-- settings, no start. The game reads saved choices after the files, so this applies
+-- on loading, not while registering.
+local function offered(feature)
+    return not feature.inDevelopment or PhoenixWoWToolkitDB.developer == true
+end
+
+local function command(message)
+    if (message or ""):lower():match("^%s*(.-)%s*$") ~= "dev" then
+        Settings.OpenToCategory(Toolkit.category:GetID())
+        return
+    end
+    PhoenixWoWToolkitDB.developer = not PhoenixWoWToolkitDB.developer or nil
+    print(("Phoenix WoW Toolkit: unfinished features are %s after /reload."):format(
+        PhoenixWoWToolkitDB.developer and "offered" or "hidden"))
+end
+
 function Toolkit:RegisterFeature(feature)
     assert(type(feature.id) == "string" and not self.byID[feature.id], "Unique feature id required")
-    self.features[#self.features + 1], self.byID[feature.id] = feature, feature
+    self.byID[feature.id] = feature
+    if self.initialized and not offered(feature) then return feature end
+    self.features[#self.features + 1] = feature
     if self.initialized then
         self:InitializeFeature(feature)
         self:RefreshFeatures()
@@ -85,11 +104,18 @@ events:SetScript("OnEvent", function(_, event, loadedName)
     if event == "ADDON_LOADED" and loadedName == addonName then
         if type(PhoenixWoWToolkitDB) ~= "table" then PhoenixWoWToolkitDB = {} end
         if type(PhoenixWoWToolkitDB.features) ~= "table" then PhoenixWoWToolkitDB.features = {} end
-        for _, feature in ipairs(Toolkit.features) do Toolkit:InitializeFeature(feature) end
+        local features = {}
+        for _, feature in ipairs(Toolkit.features) do
+            if offered(feature) then
+                features[#features + 1] = feature
+                Toolkit:InitializeFeature(feature)
+            end
+        end
+        Toolkit.features = features
         Toolkit.initialized = true
         Toolkit:RefreshFeatures()
         Toolkit:CreateOptions()
-        SlashCmdList.PHOENIXWOWTOOLKIT = function() Settings.OpenToCategory(Toolkit.category:GetID()) end
+        SlashCmdList.PHOENIXWOWTOOLKIT = command
         SLASH_PHOENIXWOWTOOLKIT1 = "/pwt"
     elseif Toolkit.initialized then
         local refresh = event == "PLAYER_LOGIN"

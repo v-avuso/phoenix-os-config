@@ -1,4 +1,7 @@
-# Combat Tracking — experimental client trial
+# Combat Tracking: in development, on ice
+
+Unfinished, with known bugs, and not being worked on. Players don't see it. `/pwt dev`
+followed by `/reload` offers it, still switched off; the same command hides it again.
 
 ## Intentions
 
@@ -7,7 +10,7 @@ threat, healing-frame indicators, secure combat boundaries and other add-ons' pr
 This is a prepared first client trial, **not verified combat functionality**. Do not
 expand integrations until the two-buff fallback and two-debuff combination pass below.
 Forever exposes the relevant native API but requires its own in-game trial; the
-feature defaults off there and Retail Druid presets are not verified for Forever.
+Retail Druid presets are not verified for Forever.
 
 ## Use
 

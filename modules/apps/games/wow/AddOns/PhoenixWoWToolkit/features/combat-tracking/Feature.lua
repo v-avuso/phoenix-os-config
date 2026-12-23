@@ -1,7 +1,6 @@
 local _, Toolkit = ...
 local M,D = Toolkit.CombatTracking,Toolkit.CombatTracking.Display
-local forever = WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
-local feature = {id='combatTracking',section='Combat Tracking',optionsTab='Combat',defaults={enabled=not forever},
+local feature = {id='combatTracking',section='Combat Tracking',optionsTab='Combat',defaults={enabled=false},inDevelopment=true,
     dependencies={'Blizzard_AuraContainer','Plater','ElvUI','ElvUI_ToxiUI'}}
 M.feature=feature
 Toolkit:RegisterFeature(feature)

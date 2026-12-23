@@ -195,6 +195,19 @@ function Toolkit:BuildOptions()
             content:SetHeight(math.max(1, -y))
         end
     end
+    -- Only pages with something on them get a tab.
+    local shown = 0
+    for _, tab in ipairs(tabs) do
+        local button = self.tabButtons and self.tabButtons[tab]
+        local used = pages[tab] and #pages[tab].order > 0 or tab == OVERRIDES and #self.overrideTabs > 0
+        if button then
+            button:SetShown(used)
+            if used then
+                button:SetPoint("TOPLEFT", 16 + shown*120, -44)
+                shown = shown + 1
+            end
+        end
+    end
     if self.panel then self:BuildSubTabs() end
     self:SelectOptionsTab(self.selectedOptionsTab or tabs[1])
     self.optionsDirty = false
@@ -205,9 +218,8 @@ function Toolkit:CreateOptions()
     self.panel = panel
     self.Options.Text(panel, "Phoenix WoW Toolkit", -16, "GameFontNormalLarge")
     self.tabButtons = {}
-    for index, name in ipairs(tabs) do
+    for _, name in ipairs(tabs) do
         local button = CreateFrame("Button", nil, panel, "PanelTabButtonTemplate")
-        button:SetPoint("TOPLEFT", 16 + (index-1)*120, -44)
         button:SetText(labels[name] or name)
         PanelTemplates_TabResize(button,16)
         button:SetScript("OnEnter",nil)

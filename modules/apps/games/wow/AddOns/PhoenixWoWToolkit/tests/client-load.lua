@@ -1,5 +1,6 @@
 -- Load an actual client manifest and initialize Settings with absent optional APIs.
 local root, manifest = assert(arg[1]), assert(arg[2])
+local developer = arg[3] == 'developer'
 local frames = {}
 local object
 local function noop() end
@@ -63,7 +64,7 @@ for line in io.lines(root .. '/' .. manifest) do
     end
 end
 -- Every feature was switched on before its add-on went missing.
-PhoenixWoWToolkitDB = {features = {}}
+PhoenixWoWToolkitDB = {developer = developer or nil, features = {}}
 for _, feature in ipairs(toolkit.features) do
     if feature.requires then
         PhoenixWoWToolkitDB.features[feature.id] = {enabled = true}
@@ -106,10 +107,12 @@ end
 assert(toolkit.byID.objectiveTracker.active, 'needs no other add-on')
 assert(not toolkit.byID.wowProButtonBar.active, 'waits for WoW-Pro')
 assert(toolkit.selectedOptionsTab == 'Tooltip')
+local combat = toolkit.byID.combatTracking
+assert(toolkit.tabButtons.Combat.shown == developer and (combat.settings ~= nil) == developer, 'combat tracking is in development')
+assert(not combat.active and combat.defaults.enabled == false, 'off until switched on')
 assert(SLASH_PHOENIXWOWTOOLKIT1 == '/pwt')
 if forever then
     assert(toolkit.byID.elvuiHoldToCast)
-    assert(toolkit.byID.combatTracking.settings.enabled == false)
     assert(toolkit.byID.opieVisualDelay.defaults.enabled == false)
 end
-print(manifest .. ': all files load, start without optional add-ons and grey out what needs them')
+print(manifest .. (developer and ' (developer)' or '') .. ': all files load, start without optional add-ons and grey out what needs them')
