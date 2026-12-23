@@ -17,7 +17,16 @@ REVISION = re.compile(r"[0-9a-f]{40,64}\Z")
 # Packaged into the existing authority digest, including during handover from
 # an installed controller that predates toolchain projection.
 TOOLCHAIN_PROJECTION_HASH = "@toolchainProjectionHash@"
-ROOT_INPUTS = {"nixpkgs", "nixpkgs-unstable", "codex-desktop-linux", "codex-desktop-sandbox"}
+# Inputs that a routine update may change, with their publisher and branch. None is
+# the default branch, which the flake must then not override.
+ROOT_SOURCES = {
+    "nixpkgs": ("github", "NixOS", "nixpkgs", None),  # Its release branch is checked below.
+    "nixpkgs-unstable": ("github", "NixOS", "nixpkgs", "nixos-unstable"),
+    "codex-desktop-linux": ("github", "ilysenko", "codex-desktop-linux", "main"),
+    "codex-desktop-sandbox": ("github", "ilysenko", "codex-desktop-linux", "main"),
+    "firefox-addons": ("gitlab", "rycee", "nur-expressions", None),
+    "nix-vscode-extensions": ("github", "nix-community", "nix-vscode-extensions", None),
+}
 COMMUNITY_CHECKS = {"source-and-node", "rust", "nix", "official-linux-gate"}
 
 
@@ -118,7 +127,8 @@ def validate_lock(before_files, after_files, verify_current=None):
     old_nodes, new_nodes = before["nodes"], after["nodes"]
     prior_origins = {json.dumps(node.get("original"), sort_keys=True) for node in old_nodes.values()
                      if isinstance(node, dict) and isinstance(node.get("original"), dict)}
-    changed_aliases = {alias for alias in ROOT_INPUTS if _node(before, alias) != _node(after, alias)}
+    root_inputs = ROOT_SOURCES.keys() & before["nodes"][before["root"]]["inputs"].keys()
+    changed_aliases = {alias for alias in root_inputs if _node(before, alias) != _node(after, alias)}
     desktop_aliases = {"codex-desktop-linux", "codex-desktop-sandbox"}
     if changed_aliases & desktop_aliases:
         if not desktop_aliases <= changed_aliases:
@@ -131,22 +141,18 @@ def validate_lock(before_files, after_files, verify_current=None):
     changed = {name for name in old_nodes.keys() | new_nodes.keys() if old_nodes.get(name) != new_nodes.get(name)}
     if changed - (old_selected | new_selected | {before["root"]}):
         raise PolicyError("unselected dependency changed")
-    root_sources = {
-        "nixpkgs": ("NixOS", "nixpkgs"),
-        "nixpkgs-unstable": ("NixOS", "nixpkgs"),
-        "codex-desktop-linux": ("ilysenko", "codex-desktop-linux"),
-        "codex-desktop-sandbox": ("ilysenko", "codex-desktop-linux"),
-    }
-    for alias in ROOT_INPUTS:
+    for alias in root_inputs:
         original = _node(before, alias).get("original", {})
-        owner, repo = root_sources[alias]
-        if (original.get("type") != "github" or original.get("owner") != owner or
-                original.get("repo") != repo):
+        kind, owner, repo, _ = ROOT_SOURCES[alias]
+        if (original.get("type") != kind or original.get("owner") != owner or
+                original.get("repo") != repo or "host" in original):
             raise PolicyError("root update publisher declaration is unsupported")
         if alias == "nixpkgs" and not re.fullmatch(r"nixos-[0-9]{2}\.[0-9]{2}", str(original.get("ref", ""))):
             raise PolicyError("stable NixOS release branch is unsupported")
         if alias == "nixpkgs-unstable" and original.get("ref") != "nixos-unstable":
             raise PolicyError("unstable channel declaration changed")
+        if alias in {"firefox-addons", "nix-vscode-extensions"} and original.keys() & {"ref", "rev"}:
+            raise PolicyError("extension input must follow the default branch")
     allowed_locked = {"type", "owner", "repo", "dir", "rev", "narHash", "lastModified", "revCount", "dirtyRev"}
     for name, node in new_nodes.items():
         if name == after["root"] or node == old_nodes.get(name):
@@ -347,31 +353,50 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def github_api(url):
+def forge_api(url):
+    """Read public JSON from GitHub or GitLab, without redirects or credentials."""
+    host = next((host for host in ("https://api.github.com/", "https://gitlab.com/api/v4/")
+                 if url.startswith(host)), None)
+    if host is None:
+        raise PolicyError("unexpected API address")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     request = urllib.request.Request(url, headers={
         "User-Agent": "phoenix-update-controller",
-        "Accept": "application/vnd.github+json"})
+        "Accept": "application/json"})
     with opener.open(request, timeout=30) as response:
-        if not response.geturl().startswith("https://api.github.com/"):
-            raise PolicyError("unexpected GitHub API redirect")
+        if not response.geturl().startswith(host):
+            raise PolicyError("unexpected API redirect")
         data = response.read(2 * 1024 * 1024 + 1)
     if len(data) > 2 * 1024 * 1024:
-        raise PolicyError("GitHub API response too large")
+        raise PolicyError("API response too large")
     return json.loads(data)
 
 
 LOCKED_KEYS = {
     "github": {"type", "owner", "repo", "dir", "rev", "narHash", "lastModified"},
+    "gitlab": {"type", "owner", "repo", "dir", "rev", "narHash", "lastModified"},
     "git": {"type", "url", "ref", "rev", "revCount", "narHash", "lastModified", "submodules", "shallow"},
     "tarball": {"type", "url", "rev", "revCount", "narHash", "lastModified"},
 }
 
 
-def verify_origins(files, approved, open_url=github_api):
-    """Require that new GitHub inputs belong to the declared branch of their repository.
+def on_declared_branch(locked, ref, open_url):
+    """Ask the publisher whether the revision is on the branch; without a ref on the default one."""
+    if locked["type"] == "github":
+        result = open_url("https://api.github.com/repos/%s/%s/compare/%s...%s?per_page=1&page=2" % (
+            locked["owner"], locked["repo"], locked["rev"], urllib.parse.quote(ref or "HEAD", safe="")))
+        return isinstance(result, dict) and result.get("status") in {"ahead", "identical"}
+    project = "https://gitlab.com/api/v4/projects/%s%%2F%s" % (locked["owner"], locked["repo"])
+    if ref is None:
+        ref = open_url(project)["default_branch"]
+    branches = open_url("%s/repository/commits/%s/refs?type=branch&per_page=100" % (project, locked["rev"]))
+    return isinstance(ref, str) and isinstance(branches, list) and {"type": "branch", "name": ref} in branches
 
-    GitHub also serves commits of forks under the name of the original repository.
+
+def verify_origins(files, approved, open_url=forge_api):
+    """Require that new GitHub and GitLab inputs belong to the declared branch of their repository.
+
+    Both also serve commits of forks under the name of the original repository.
     Other locations of git and tarball inputs are visible to the reviewer; that every
     input has the locked content is proven by the evaluation in an empty store.
     """
@@ -390,29 +415,29 @@ def verify_origins(files, approved, open_url=github_api):
         kind = locked.get("type")
         if kind not in LOCKED_KEYS or not {"narHash", "rev"} <= set(locked) <= LOCKED_KEYS[kind]:
             raise PolicyError("input type or field needs operator approval", name)
-        if kind != "github":
-            # GitHub addresses are verified only in their own input type.
-            if re.search(r"github(usercontent)?\.com", str(locked.get("url")), re.I):
-                raise PolicyError("GitHub input needs the github type or operator approval", name)
+        if kind not in {"github", "gitlab"}:
+            # Their addresses are verified only in their own input type.
+            if re.search(r"(github(usercontent)?|gitlab)\.com", str(locked.get("url")), re.I):
+                raise PolicyError("input needs the github or gitlab type or operator approval", name)
             continue
         _identity(node)
-        ref = original.get("ref", "HEAD")
-        if (original.get("type") != "github" or not re.fullmatch(r"[0-9a-f]{40}", str(locked["rev"]))
+        ref = original.get("ref")
+        if (original.get("type") != kind or not re.fullmatch(r"[0-9a-f]{40}", str(locked["rev"]))
                 or any(not isinstance(value, str) or not re.fullmatch(r"(?!\.+$)[A-Za-z0-9_.-]+", value)
                        for value in (locked["owner"], locked["repo"]))
-                or not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", ref)
-                or ".." in ref or re.match(r"(refs|pull)/", ref) or re.fullmatch(r"[0-9a-f]{7,64}", ref)):
+                or "ref" in original and (
+                    not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", ref)
+                    or ".." in ref or re.match(r"(refs|pull)/", ref) or re.fullmatch(r"[0-9a-f]{7,64}", ref))):
             raise PolicyError("input origin cannot be verified", name)
         try:
-            result = open_url("https://api.github.com/repos/%s/%s/compare/%s...%s?per_page=1&page=2" % (
-                locked["owner"], locked["repo"], locked["rev"], urllib.parse.quote(ref, safe="")))
-        except (OSError, ValueError):
+            found = on_declared_branch(locked, ref, open_url)
+        except (OSError, ValueError, KeyError, TypeError):
             raise PolicyError("input origin lookup failed", name) from None
-        if not isinstance(result, dict) or result.get("status") not in {"ahead", "identical"}:
+        if not found:
             raise PolicyError("input revision is not on its declared branch", name)
 
 
-def validate_community_checks(revision, open_url=github_api):
+def validate_community_checks(revision, open_url=forge_api):
     """Require the updater's fixed upstream checks on the exact locked head."""
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise PolicyError("invalid Community revision")

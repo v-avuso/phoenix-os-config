@@ -1039,9 +1039,9 @@ class DeploymentTests(unittest.TestCase):
         self.non_model_deployment(action='switch', operator=True)
 
     def test_default_github_branch_uses_canonical_flake_reference(self):
-        self.assertEqual(deploy.frozen_github_reference('numtide', 'flake-utils'),
+        self.assertEqual(deploy.frozen_reference('github', 'numtide', 'flake-utils'),
                          'github:numtide/flake-utils')
-        self.assertEqual(deploy.frozen_github_reference('NixOS', 'nixpkgs', 'nixos-26.05', 'nixos'),
+        self.assertEqual(deploy.frozen_reference('github', 'NixOS', 'nixpkgs', 'nixos-26.05', 'nixos'),
                          'github:NixOS/nixpkgs/nixos-26.05?dir=nixos')
 
     def test_publisher_lookup_realizes_source_and_keeps_nar_hash(self):

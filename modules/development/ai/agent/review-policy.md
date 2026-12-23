@@ -25,7 +25,7 @@ newly added packages, services or flake inputs, and any source outside
 official Nixpkgs that the repository has not already used and that the rule
 above does not accept (new URLs, Git repos, overlays, fetchers, binary
 caches). The controller has verified the contents of `flake.lock` and that
-its new `github` revisions belong to their declared branch, but not the origin of a new or
+its new `github` and `gitlab` revisions belong to their declared branch, but not the origin of a new or
 changed revision in `builtins.getFlake`, `fetchTree`, `fetchGit` or a hold `pin`
 in `config/updates.json`: those need operator approval too. Name each one and list up to three exact names in `lookups`
 (otherwise empty) for an advisory web lookup. The operator approves these

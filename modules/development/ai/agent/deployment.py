@@ -206,7 +206,7 @@ def verify_distribution_toolchain(config, files, successor, run_builder):
     recipe = store_file(Path(config['toolchainProjection']))
     if hashlib.sha256(recipe.read_bytes()).hexdigest() != update.TOOLCHAIN_PROJECTION_HASH:
         raise ValueError('toolchain recipe differs from the installed controller binding')
-    reference = frozen_github_reference('NixOS', 'nixpkgs', stable_ref)
+    reference = frozen_reference('github', 'NixOS', 'nixpkgs', stable_ref)
     metadata = publisher_source(run_builder([*PUBLISHER_FETCH, reference]))
     if any(metadata['locked'].get(key) != locked[key] for key in ('type', 'owner', 'repo', 'rev', 'narHash')):
         raise ValueError('stable toolchain lock differs from publisher head')
@@ -289,10 +289,10 @@ def activation_executable(closure):
     return str(executable)
 
 
-def frozen_github_reference(owner, repo, branch=None, directory=None):
-    """Address the declared GitHub branch, including GitHub's default branch."""
+def frozen_reference(kind, owner, repo, branch=None, directory=None):
+    """Address the declared branch at GitHub or GitLab, including the default branch."""
     from urllib.parse import quote
-    reference = 'github:%s/%s' % (owner, repo)
+    reference = '%s:%s/%s' % (kind, owner, repo)
     if branch is not None:
         reference += '/' + quote(branch, safe='')
     if directory:
@@ -730,26 +730,23 @@ def process_inner(config, request, uid, pid, state):
 
             def verify_current_source(alias, node):
                 original, locked = node.get('original', {}), node.get('locked', {})
+                kind = 'github'
                 if alias is not None:
-                    branches = {
-                        'nixpkgs': original.get('ref'),
-                        'nixpkgs-unstable': 'nixos-unstable',
-                        'codex-desktop-linux': 'main',
-                        'codex-desktop-sandbox': 'main',
-                    }
-                    branch = branches[alias]
+                    kind, _, _, branch = update.ROOT_SOURCES[alias]
+                    if alias == 'nixpkgs':
+                        branch = original.get('ref')
                 else:
                     if original.get('type') != 'github':
                         raise update.PolicyError('changed dependency source type requires manual review')
                     branch = original.get('rev') or original.get('ref')
                 owner, repo = original.get('owner'), original.get('repo')
-                if (original.get('type') != 'github' or not isinstance(owner, str) or
+                if (original.get('type') != kind or not isinstance(owner, str) or
                         not isinstance(repo, str) or (branch is not None and not isinstance(branch, str)) or
                         not re.fullmatch(r'[A-Za-z0-9_.-]+', owner) or
                         not re.fullmatch(r'[A-Za-z0-9_.-]+', repo) or
                         (branch is not None and not re.fullmatch(r'[A-Za-z0-9_./-]+', branch))):
-                    raise update.PolicyError('changed input has no supported frozen GitHub source')
-                reference = frozen_github_reference(owner, repo, branch, original.get('dir'))
+                    raise update.PolicyError('changed input has no supported frozen source')
+                reference = frozen_reference(kind, owner, repo, branch, original.get('dir'))
                 metadata = policy_check(update, 'publisher-head ' + str(alias) + ' revision=' + locked['rev'], lambda: publisher_source(as_user(config, config['builderUser'],
                     [config['nix'], *PUBLISHER_FETCH, reference],
                     policy_run, env=env, timeout=600)))

@@ -26,10 +26,17 @@ def files(**nodes):
         nodes, root={'inputs': {name: name for name in nodes}})))}
 
 
-def github(rev='b', original=(), **locked):
+def github(revision='b', original=(), **locked):
     return {'original': dict({'type': 'github', 'owner': 'owner', 'repo': 'repo', 'ref': 'main'}, **dict(original)),
-            'locked': dict({'type': 'github', 'owner': 'owner', 'repo': 'repo', 'rev': rev * 40,
-                            'narHash': 'sha256-' + rev * 43 + '=', 'lastModified': 1}, **locked)}
+            'locked': dict({'type': 'github', 'owner': 'owner', 'repo': 'repo', 'rev': revision * 40,
+                            'narHash': 'sha256-' + revision * 43 + '=', 'lastModified': 1}, **locked)}
+
+
+def gitlab(original=(), **locked):
+    node = github(original={'type': 'gitlab', **dict(original)}, type='gitlab', **locked)
+    if 'ref' not in dict(original):
+        del node['original']['ref']
+    return node
 
 
 class OriginTests(unittest.TestCase):
@@ -60,8 +67,8 @@ class OriginTests(unittest.TestCase):
                 self.check(github(original={'ref': ref}))
 
     def test_other_locations_need_operator_approval(self):
-        for node in (github(host='example.org'), github(rev='z'),
-                     {'locked': {'type': 'gitlab', 'owner': 'owner', 'repo': 'repo', 'rev': 'b' * 40, 'narHash': 'x'}},
+        for node in (github(host='example.org'), github('z'),
+                     gitlab(host='example.org'), {'locked': gitlab()['locked']},
                      {'locked': {'type': 'path', 'path': '/tmp/x', 'narHash': 'x'}}, {}):
             with self.subTest(node=node), self.assertRaises(routine.PolicyError):
                 self.check(node)
@@ -73,9 +80,44 @@ class OriginTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(routine.PolicyError):
                 self.check({'locked': dict(locked, url=url)})
 
+    def test_gitlab_revision_must_be_on_its_declared_branch(self):
+        project = 'https://gitlab.com/api/v4/projects/owner%2Frepo'
+        refs = project + '/repository/commits/' + 'b' * 40 + '/refs?type=branch&per_page=100'
+        for node, branches, accepted in (
+                (gitlab(), ['other', 'master'], True), (gitlab(), ['other'], False),
+                (gitlab(), [], False),  # A commit that GitLab knows only from a fork.
+                (gitlab(original={'ref': 'other'}), ['other'], True), (gitlab(original={'ref': 'other'}), ['master'], False)):
+            answers = {project: {'default_branch': 'master'}, refs: [{'type': 'branch', 'name': name} for name in branches]}
+            with self.subTest(node=node, branches=branches), (contextlib.nullcontext() if accepted else
+                    self.assertRaisesRegex(routine.PolicyError, 'not on its declared branch')):
+                routine.verify_origins(files(dependency=node), [], answers.__getitem__)
+
     def test_failed_lookup_is_not_an_approval(self):
         with self.assertRaisesRegex(routine.PolicyError, 'lookup failed'):
             routine.verify_origins(files(dependency=github()), [], mock.Mock(side_effect=OSError))
+
+
+class RoutineSourceTests(unittest.TestCase):
+    """The extension inputs may move along their default branch, and nothing else about them."""
+    alias = 'firefox-addons'
+
+    def lock(self, rev, original=(), **locked):
+        node = gitlab(original={'owner': 'rycee', 'repo': 'nur-expressions', **dict(original)},
+                      rev=rev, **{'owner': 'rycee', 'repo': 'nur-expressions', **locked})
+        return files(**{self.alias: node})
+
+    def test_new_revision_is_checked_with_the_publisher(self):
+        verify = mock.Mock()
+        routine.validate_lock(self.lock('a' * 40), self.lock('c' * 40), verify)
+        self.assertEqual(verify.call_args.args[0], self.alias)
+
+    def test_other_publisher_host_or_branch_is_refused(self):
+        for before, after in ((dict(original={'owner': 'other'}, owner='other'),) * 2,
+                              (dict(original={'host': 'example.org'}),) * 2,
+                              (dict(original={'ref': 'fix-ci'}),) * 2, ({}, dict(host='example.org')),
+                              ({}, dict(owner='other'))):
+            with self.subTest(after=after), self.assertRaises(routine.PolicyError):
+                routine.validate_lock(self.lock('a' * 40, **before), self.lock('c' * 40, **after), mock.Mock())
 
 
 def derivation(name, output, inputs=(), fixed=False):

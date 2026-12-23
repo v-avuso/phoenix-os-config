@@ -196,9 +196,10 @@ The shared Nix store is not consulted for this.
   own downloads and compares them with `flake.lock`. The build stops if `flake.nix` has an
   input that the lock does not contain, if Nix used another lock than the frozen file, or
   if two different inputs have the same hash.
-- **GitHub inputs:** a revision that no approved lock contains must be on the declared
-  branch of its repository, according to GitHub's compare API. References to commits or
-  pull requests, other hosts, GitHub addresses in `git` or `tarball` inputs, other types and unknown fields need the operator.
+- **GitHub and GitLab inputs:** a revision that no approved lock contains must be on the
+  declared branch of its repository, or on the default branch, according to the public API
+  of github.com or gitlab.com. References to commits or pull requests, other hosts, their
+  addresses in `git` or `tarball` inputs, other types and unknown fields need the operator.
   So does a repository that has moved, until its address in the flake is updated.
 - **Downloads:** a fixed-output source that the newest approved system does not use is
   downloaded again (`nix build --rebuild`) and compared with its hash. This includes
