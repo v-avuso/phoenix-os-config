@@ -53,6 +53,11 @@ SOURCES = {'nixpkgs': ('NixOS', 'nixpkgs', 'nixos-26.05'),
            'nixpkgs-unstable': ('NixOS', 'nixpkgs', 'nixos-unstable'),
            'codex-desktop-linux': ('ilysenko', 'codex-desktop-linux', 'main'),
            'codex-desktop-sandbox': ('ilysenko', 'codex-desktop-linux', 'main')}
+# Optional: each is built on its own first and left out when that fails.
+ADDON_SOURCES = {'firefox-addons': ('rycee', 'nur-expressions', 'master'),
+                 'nix-vscode-extensions': ('nix-community', 'nix-vscode-extensions', 'HEAD')}
+ADDON_NAMES = {'firefox-addons': 'Firefox add-ons', 'nix-vscode-extensions': 'editor extensions'}
+GITLAB = {'firefox-addons'}
 
 
 def fetch(url):
@@ -60,7 +65,7 @@ def fetch(url):
     request = urllib.request.Request(url, headers={'User-Agent': 'phoenix-updates',
                                       'Accept': 'application/vnd.github+json'})
     with urllib.request.urlopen(request, timeout=30) as response:
-        if not response.geturl().startswith(('https://api.github.com/', 'https://raw.githubusercontent.com/')):
+        if not response.geturl().startswith(('https://api.github.com/', 'https://raw.githubusercontent.com/', 'https://gitlab.com/api/')):
             raise ValueError('unexpected update-source redirect')
         data = response.read(2 * 1024 * 1024 + 1)
     if len(data) > 2 * 1024 * 1024:
@@ -150,11 +155,13 @@ def nix_env(config):
 
 
 def revision(alias, branch=None):
-    owner, repo, ref = SOURCES[alias]
+    owner, repo, ref = (SOURCES | ADDON_SOURCES)[alias]
     if branch is not None:
         ref = branch
-    result = fetch('https://api.github.com/repos/%s/%s/commits/%s' % (owner, repo, ref))
-    value = result.get('sha')
+    if alias in GITLAB:
+        value = fetch('https://gitlab.com/api/v4/projects/%s%%2F%s/repository/commits/%s' % (owner, repo, ref)).get('id')
+    else:
+        value = fetch('https://api.github.com/repos/%s/%s/commits/%s' % (owner, repo, ref)).get('sha')
     if not isinstance(value, str) or not REV.fullmatch(value):
         raise ValueError('published channel revision unavailable')
     return value
@@ -177,6 +184,65 @@ def community(c, rev):
     return c.validate_community_payload(fetch('https://raw.githubusercontent.com/%s/%s/%s/nix/upstream-linux-packages.json' % (owner, repo, rev)))['version']
 
 
+def lock_input(config, c, tree, before, alias, rev):
+    """Point one input of the candidate at an exact revision."""
+    owner, repo, _ = (SOURCES | ADDON_SOURCES)[alias]
+    original = lock_node(before, alias)['original']
+    directory = '?dir=' + original['dir'] if 'dir' in original else ''
+    c._run([config['nix'], 'flake', 'lock', '--override-input', alias,
+            '%s:%s/%s/%s%s' % (original['type'], owner, repo, rev, directory), '--output-lock-file', 'flake.lock'],
+           cwd=tree, env=nix_env(config), timeout=1800, progress=emit_progress)
+
+
+def select_addons(config, before, held):
+    """Newer add-on revisions; an unavailable publisher only holds its own add-ons."""
+    selected = {}
+    for alias in config.get('addonSources', []):
+        owner, repo, _ = ADDON_SOURCES[alias]
+        original = lock_node(before, alias)['original']
+        if (original.get('type'), original.get('owner'), original.get('repo')) != (
+                'gitlab' if alias in GITLAB else 'github', owner, repo):
+            raise ValueError('update source differs from the supported publisher adapter')
+        try:
+            rev = revision(alias)
+        except Exception:
+            held[alias] = 'their source is not available'
+            continue
+        if lock_node(before, alias)['locked']['rev'] != rev:
+            selected[alias] = rev
+    return selected
+
+
+def prepare_addons(config, c, tree, before, addons, held):
+    """Lock and build each add-on source; return those that work."""
+    lock, working = tree / 'flake.lock', {}
+    for alias, rev in addons.items():
+        previous = lock.read_bytes()
+        try:
+            progress('Building the new ' + ADDON_NAMES[alias])
+            lock_input(config, c, tree, before, alias, rev)
+            c._run([config['nix'], 'build', '--no-link', '--no-write-lock-file', '.#' + config['addonPackages'] + '.' + alias],
+                   cwd=tree, env=nix_env(config), timeout=1800, progress=emit_progress)
+            working[alias] = rev
+        except Exception as error:
+            progress('Holding back the %s: %s' % (ADDON_NAMES[alias], error))
+            lock.write_bytes(previous)
+            held[alias] = 'the new versions could not be built'
+    return working
+
+
+def report_held(config, held):
+    """Tell the user; the rest of the update continues."""
+    notes = ['The %s stay at their old version: %s.' % (ADDON_NAMES[alias], reason) for alias, reason in held.items()]
+    if notes and config.get('notifySend'):
+        try:
+            subprocess.run([config['notifySend'], '--app-name=Phoenix', 'Phoenix: some add-ons were not updated',
+                            '\n'.join(notes) + '\nDetails: journalctl -u phoenix-updates'], timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass  # The result still contains the notes.
+    return notes
+
+
 def lock_node(lock, alias):
     return lock['nodes'][lock['nodes'][lock['root']]['inputs'][alias]]
 
@@ -191,7 +257,7 @@ def validate_lock(c, before, after, selected):
     if changed - allowed:
         raise ValueError('unselected dependency changed')
     for alias, rev in selected.items():
-        owner, repo, _ = SOURCES[alias]
+        owner, repo, _ = (SOURCES | ADDON_SOURCES)[alias]
         node = lock_node(after, alias)
         if node['locked'].get('rev') != rev or node['locked'].get('owner') != owner or node['locked'].get('repo') != repo:
             raise ValueError('selected dependency identity changed')
@@ -470,14 +536,16 @@ def run(config, c):
                     releasing.remove('codex-desktop')
                 break
     selected = {alias: rev for alias, rev in selected.items() if lock_node(before, alias)['locked']['rev'] != rev}
+    held = {}
+    addons = select_addons(config, before, held)
     removing_patches = [app for app, fix in policy.get('patches', {}).items()
                         if (app not in holds or app in releasing) and versions.get(app) and fix.get('removeAtVersion') and
                         compare_version(config, c, versions[app], fix['removeAtVersion'])]
-    fingerprint = hashlib.sha256(json.dumps(dict(head=head, selected=selected, releasing=releasing,
+    fingerprint = hashlib.sha256(json.dumps(dict(head=head, selected=selected | addons, releasing=releasing,
         removingPatches=removing_patches, base=base, profile=profile), sort_keys=True).encode()).hexdigest()
-    if not selected and not releasing and not removing_patches:
+    if not selected and not addons and not releasing and not removing_patches:
         cleanup_branches(config, c, home)
-        return dict(status='unchanged', notes=notes)
+        return dict(status='unchanged', notes=notes + report_held(config, held))
     attempt = state / 'attempt.json'
     if attempt.exists():
         previous = json.loads(attempt.read_text())
@@ -498,10 +566,12 @@ def run(config, c):
     try:
         progress('Preparing isolated dependency update')
         for alias, rev in selected.items():
-            owner, source_repo, _ = SOURCES[alias]
-            c._run([config['nix'], 'flake', 'lock', '--override-input', alias,
-                    'github:%s/%s/%s' % (owner, source_repo, rev), '--output-lock-file', 'flake.lock'],
-                   cwd=tree, env=nix_env(config), timeout=1800, progress=emit_progress)
+            lock_input(config, c, tree, before, alias, rev)
+        selected |= prepare_addons(config, c, tree, before, addons, held)
+        notes += report_held(config, held)
+        if not selected and not releasing and not removing_patches:
+            attempt.unlink()
+            return dict(status='unchanged', notes=notes)
         validate_lock(c, before, c._read_lock(tree / 'flake.lock'), selected)
         for app in releasing:
             del policy['holds'][app]

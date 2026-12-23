@@ -275,6 +275,12 @@ class RunnerTests(unittest.TestCase):
         for alias,(owner,repo,ref) in runner.SOURCES.items():
             lock['nodes'][alias] = {'original': {'type':'github','owner':owner,'repo':repo,'ref':ref},
                 'locked': {'owner':owner,'repo':repo,'rev':'1'*40}, 'inputs': {}}
+        for alias,(owner,repo,_) in runner.ADDON_SOURCES.items():
+            kind = 'gitlab' if alias in runner.GITLAB else 'github'
+            lock['nodes']['root']['inputs'][alias] = alias
+            lock['nodes'][alias] = {'original': {'type':kind,'owner':owner,'repo':repo} | ({'dir':'pkgs/x'} if kind == 'gitlab' else {}),
+                'locked': {'owner':owner,'repo':repo,'rev':'1'*40}, 'inputs': {}}
+        (self.root/'broken').write_text('')
         (self.repo/'flake.lock').write_text(json.dumps(lock))
         policy = json.loads((self.repo/runner.POLICY).read_text())
         if hold:
@@ -292,10 +298,12 @@ import json,pathlib,sys
 if sys.argv[1] == 'eval':
  if '--expr' in sys.argv: print(1)
  else: print('0.160.0')
+elif sys.argv[1] == 'build':
+ sys.exit(sys.argv[-1].rsplit('.',1)[-1] in pathlib.Path(__file__).with_name('broken').read_text().split())
 else:
  path=pathlib.Path('flake.lock'); data=json.loads(path.read_text())
  alias=sys.argv[sys.argv.index('--override-input')+1]
- data['nodes'][alias]['locked']['rev']=sys.argv[sys.argv.index('--override-input')+2].rsplit('/',1)[-1]
+ data['nodes'][alias]['locked']['rev']=sys.argv[sys.argv.index('--override-input')+2].split('?')[0].rsplit('/',1)[-1]
  path.write_text(json.dumps(data))
 """ % sys.executable); nix.chmod(0o755)
         self.config.update(state=str(state),nixHome=str(state/'nix-home'),nix=str(nix),
@@ -592,6 +600,64 @@ else:
         runner.cleanup_branches(self.config, candidate, self.home)
         self.assertTrue(self.git('branch', '--list', retained['branch']).strip())
         self.assertFalse(list((Path(self.config['state'])/'worktrees').iterdir()))
+
+    def run_with_addons(self, revisions, broken=''):
+        self.config.update(addonSources=list(runner.ADDON_SOURCES), addonPackages='fixture')
+        (self.root/'broken').write_text(broken)
+        self.submitted = None
+        def approved(config,c,home,tree,commit,base,profile,source_base):
+            lock=json.loads((tree/'flake.lock').read_text())
+            self.submitted={alias:runner.lock_node(lock,alias)['locked']['rev'][0] for alias in ('nixpkgs', *runner.ADDON_SOURCES)}
+            return dict(ok=True,action='boot',source='/reviewed/source')
+        with patch.object(runner,'revision',side_effect=revisions), patch.object(runner,'community',return_value='26.930.31730'), \
+             patch.object(runner,'fetch',side_effect=self.public_fetch), patch.object(runner,'controller',side_effect=approved):
+            return runner.run(self.config,candidate)
+
+    def test_addons_stay_untouched_until_enabled(self):
+        self.setup_pipeline()
+        with patch.object(runner,'revision',return_value='1'*40) as revision, patch.object(runner,'community',return_value='26.930.31730'), \
+             patch.object(runner,'fetch',side_effect=self.public_fetch):
+            self.assertEqual(runner.run(self.config,candidate)['status'],'unchanged')
+        self.assertFalse({call.args[0] for call in revision.call_args_list} & set(runner.ADDON_SOURCES))
+
+    def test_working_addons_are_updated(self):
+        self.setup_pipeline()
+        result = self.run_with_addons(lambda alias, branch=None: '2'*40)
+        self.assertEqual(result['status'], 'staged')
+        self.assertEqual(set(self.submitted.values()), {'2'})
+        self.assertEqual(result['notes'], [])
+
+    def test_broken_addon_is_held_back_and_reported_while_the_rest_updates(self):
+        self.setup_pipeline()
+        log = self.root/'notice'
+        notify = self.root/'notify'; notify.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > ' + str(log) + '\n'); notify.chmod(0o755)
+        self.config['notifySend'] = str(notify)
+        result = self.run_with_addons(lambda alias, branch=None: '2'*40, broken='firefox-addons')
+        self.assertEqual(result['status'], 'staged')
+        self.assertEqual(self.submitted.pop('firefox-addons'), '1')
+        self.assertEqual(set(self.submitted.values()), {'2'})
+        self.assertIn('Firefox add-ons stay at their old version', log.read_text())
+        self.assertIn('Firefox add-ons stay', result['notes'][0])
+
+    def test_unreachable_addon_publisher_holds_only_its_addons(self):
+        self.setup_pipeline()
+        def revisions(alias, branch=None):
+            if alias == 'firefox-addons':
+                raise OSError('offline')
+            return '2'*40
+        result = self.run_with_addons(revisions)
+        self.assertEqual(self.submitted.pop('firefox-addons'), '1')
+        self.assertEqual(set(self.submitted.values()), {'2'})
+        self.assertEqual(len(result['notes']), 1)
+
+    def test_only_broken_addons_leave_no_candidate_and_can_be_retried(self):
+        self.setup_pipeline()
+        revisions = lambda alias, branch=None: ('2' if alias in runner.ADDON_SOURCES else '1')*40
+        for _ in range(2):
+            result = self.run_with_addons(revisions, broken=' '.join(runner.ADDON_SOURCES))
+            self.assertEqual((result['status'], len(result['notes'])), ('unchanged', 2))
+        self.assertIsNone(self.submitted)
+        self.assertFalse(self.git('branch','--list','codex/updates/*').strip())
 
     def test_unapproved_main_and_affected_local_edits_defer_before_network(self):
         self.setup_pipeline()

@@ -33,7 +33,17 @@ An unchanged day creates no commit. A failure changes nothing and shows a notifi
 | `baselineHour`, `intervalHours` | `21`, `24` | Local time; the interval must divide 24. A missed run is made up once |
 | `sourceBranch` | `main` | Branch that receives the updates |
 | `signCommits` | `true` | Sign with the user's key; the author stays `phoenix-updates@localhost`, which cleanup relies on |
+| `addons` | `false` | Also update Firefox add-ons and editor extensions |
 | `cleanupBranches` | `true` | Remove finished `codex/updates/…` branches; other branches are never deleted |
+
+## Add-ons
+
+With `addons`, the sources of the Firefox add-ons and VSCodium extensions are updated too.
+Each is built on its own first. If that fails, or its publisher cannot be reached, it stays
+at its old version, everything else is updated, and a notification says so. The
+[deployment policy](../../development/ai/agent/routine-update.py) must accept both sources
+before you turn it on; until then it would reject the whole update. Aloud is pinned by hand
+in the [Firefox module](../../apps/firefox/home.nix) and is not covered.
 
 ## Your work comes first
 

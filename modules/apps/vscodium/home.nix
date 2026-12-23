@@ -10,7 +10,8 @@ let
   extensions = inputs.nix-vscode-extensions.extensions.${pkgs.stdenv.hostPlatform.system};
 
   # Spyglass is currently outdated on Open VSX, so use Marketplace release.
-  marketplace = extensions.vscode-marketplace-release;
+  # Only versions that this VSCodium can load.
+  marketplace = (extensions.forVSCodeVersion pkgs.vscodium.version).vscode-marketplace-release;
   settingsPath = "${config.xdg.configHome}/VSCodium/User/settings.json";
   keybindingsPath = "${config.xdg.configHome}/VSCodium/User/keybindings.json";
   settingsBaseline = config.home.file.${settingsPath}.source;

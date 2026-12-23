@@ -30,6 +30,13 @@ let
     if policy.packageSources.firefox == "nixpkgs" then pkgs.${firefoxAttr}
     else inputs.nixpkgs-unstable.legacyPackages.${system}.${firefoxAttr};
 
+  # What each add-on source supplies, so the runner can build it on its own.
+  home = config.home-manager.users.${user.name}.programs;
+  addonPackages = {
+    firefox-addons = lib.concatMap (profile: profile.extensions.packages) (lib.attrValues home.firefox.profiles);
+    nix-vscode-extensions = lib.concatMap (profile: profile.extensions) (lib.attrValues home.vscodium.profiles);
+  };
+
   runnerConfig = pkgs.writeText "phoenix-updates-runner.json" (builtins.toJSON {
     authorizationLibrary = toString config.system.build.phoenixAuthorizationLibrary;
     authorizationPolicy = toString config.system.build.phoenixAuthorizationPolicy;
@@ -38,6 +45,9 @@ let
     reviewCommittedChanges = config.services.phoenixDeployment.securityReview.enable;
     state = "/var/lib/phoenix-updates";
     policyFile = "config/updates.json";
+    addonSources = lib.optionals cfg.addons (lib.attrNames addonPackages);
+    addonPackages = "nixosConfigurations.${config.networking.hostName}.config.system.build.phoenixAddons";
+    notifySend = "${pkgs.libnotify}/bin/notify-send";
     candidateScript = toString (pkgs.replaceVars ./candidate.py {
       deploymentTransportPolicy = toString config.system.build.phoenixDeploymentTransportPolicy;
       sourceManifestLibrary = toString config.system.build.phoenixSourceManifestLibrary;
@@ -74,12 +84,16 @@ in
       description = "Update every N hours from the baseline; must divide 24."; };
     cleanupBranches = lib.mkOption { type = lib.types.bool; default = true;
       description = "Delete completed/discarded updater branches; disable for debugging."; };
+    addons = lib.mkOption { type = lib.types.bool; default = false;
+      description = "Also update Firefox add-ons and editor extensions. The deployment policy must accept their sources."; };
     signCommits = lib.mkOption { type = lib.types.bool; default = true;
       description = "Sign update commits with the operator SSH signing key (user.git) so GitHub verifies them; the service author stays the commit author."; };
   };
 
   config = {
     system.build.phoenixUpdateRunnerConfig = runnerConfig;
+    system.build.phoenixAddons = lib.mapAttrs (name: packages:
+      pkgs.writeText name (lib.concatLines (lib.unique (map toString packages)))) addonPackages;
     assertions = [
       {
         assertion = !cfg.enable || config.systemd.services.phoenix-updates.serviceConfig.User == config.phoenix.authorization.updaterUser;
