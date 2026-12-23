@@ -30,28 +30,35 @@ for _, rule in ipairs(rules) do
         routes_communication = true
     end
 end
-assert(not communication.discord, "Discord must not receive the communication tag")
+assert(not communication.discord, "Upstream's rule would open the overlay for every Discord window")
 assert(communication.equibop and communication.vesktop and communication.whatsapp)
 assert(routes_communication, "Other communication clients retain their route")
 
-local toggle = require("utils.functions").toggle
--- Neither launch missing Discord nor move an existing one. WhatsApp still moves.
-for _, discord_running in ipairs({ false, true }) do
-    windows = { { class = "whatsapp", workspace = { name = "2" } } }
-    if discord_running then
-        windows[#windows + 1] = { class = "discord", workspace = { name = "4" } }
-    end
-    actions = {}
-    toggle("communication")()
-    local whatsapp_moved = false
-    for _, entry in ipairs(actions) do
-        assert(entry.kind ~= "exec", "Communication must not launch Discord")
-        if entry.kind == "move" then
-            assert(entry.value.window.class == "whatsapp", "Communication must not move Discord")
-            assert(entry.value.workspace == "special:communication")
-            whatsapp_moved = true
-        end
-    end
-    assert(whatsapp_moved, "WhatsApp keeps move-on-toggle behavior")
+-- The user file holds the two silent rules; the rest of it needs a compositor.
+local user = assert(io.open(assert(arg[2]))):read("a")
+for class, workspace in pairs({ discord = "communication", psysonic = "music" }) do
+    local rule = 'class = "^' .. class .. '$" }, workspace = "special:' .. workspace .. ' silent"'
+    assert(user:find(rule, 1, true), class .. " must open silently on its overlay")
 end
-print("Discord workspace routing and communication toggle checks passed")
+
+local toggle = require("utils.functions").toggle
+for class, overlay in pairs({ discord = "communication", psysonic = "music" }) do
+    local target = "special:" .. overlay
+    windows, actions = {}, {}
+    toggle(overlay)()
+    local started = {}
+    for _, entry in ipairs(actions) do
+        if entry.kind == "exec" then started[#started + 1] = entry.value end
+    end
+    assert(#started == 1 and started[1] == "'" .. class .. "'", "A missing app starts, and only that one")
+
+    windows, actions = { { class = class, workspace = { name = "4" } } }, {}
+    toggle(overlay)()
+    local moved = false
+    for _, entry in ipairs(actions) do
+        assert(entry.kind ~= "exec", "A running app must not start again")
+        if entry.kind == "move" then moved = entry.value.workspace == target end
+    end
+    assert(moved, "The shortcut fetches " .. class .. " from a normal workspace")
+end
+print("Overlay app routing and shortcuts passed")

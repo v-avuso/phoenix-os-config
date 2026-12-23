@@ -158,7 +158,7 @@ let
     dontBuild = true;
 
     postPatch = ''
-      # Discord belongs to ordinary workspaces; retain routing for other clients.
+      # Upstream's rule opens the overlay for every Discord window; ours is silent.
       substituteInPlace hypr/hyprland/rules.lua \
         --replace-fail '"discord|equibop|vesktop"' '"equibop|vesktop"'
       substituteInPlace hypr/hyprland/execs.lua \
@@ -213,6 +213,10 @@ let
     } })
     -- Audio left the Kando Global menu for Focus blank (2026-12-19).
     hl.bind("SUPER + A", hl.dsp.exec_cmd("${pkgs.pwvucontrol}/bin/pwvucontrol"))
+    -- Silent: Discord replaces its window while starting and updating, and each one
+    -- would open the overlay. Super+D and Super+M open it before starting the app.
+    hl.window_rule({ match = { class = "^discord$" }, workspace = "special:communication silent" })
+    hl.window_rule({ match = { class = "^psysonic$" }, workspace = "special:music silent" })
     hl.layer_rule({
       name = "phoenix-blank",
       match = { namespace = "^phoenix-blank(-focus)?$" },
@@ -351,10 +355,17 @@ in
     # recursive linking leaves the directories themselves writable, including
     # hypr/scheme for the runtime-generated current.lua.
     xdg.configFile = {
-      # Disabling the entry prevents both launch-on-special and move-on-toggle.
-      # move=false alone would still launch a missing Discord into the overlay.
+      # Super+M starts or fetches Psysonic; upstream's Spotify is not installed.
       "caelestia/cli.json".text = builtins.toJSON {
-        toggles.communication.discord.enable = false;
+        toggles.music = {
+          spotify.enable = false;
+          psysonic = {
+            enable = true;
+            match = [ { class = "psysonic"; } ];
+            command = [ "psysonic" ];
+            move = true;
+          };
+        };
       };
 
       "hypr" = {

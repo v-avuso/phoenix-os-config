@@ -9,8 +9,9 @@ launcher, lock screen, notifications, volume and theme.
   their signal, so windows stay where they are. See [display blanking](idle/README.md).
   Super+Shift+L and the down gesture suspend the computer.
 - **Unlock:** YubiKey fingerprint or password.
-- **Discord:** stays on ordinary workspaces. Its class is left out of the
-  communication overlay, and Super+D neither starts nor moves it.
+- **Overlays:** Discord lives on Super+D and Psysonic on Super+M, not on a normal
+  workspace. The shortcut starts a missing app and fetches one that was moved away. New
+  windows of both stay hidden until then.
 - **Service:** Caelestia's own user service owns the shell process. A package
   change restarts it, so commands always reach the running version.
 - **Local changes:** [patches](patches/README.md), each with its removal condition.
