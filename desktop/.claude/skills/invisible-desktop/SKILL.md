@@ -29,3 +29,5 @@ $D stop
   one alive: `strace -e trace=exit_group -e inject=exit_group:delay_enter=9000000 wlrctl …`.
 - Hyprland needs a parent with `xdg_wm_base` 6 (labwc, not sway) and a Mesa GPU; the script
   uses the AMD one.
+- **Errors in Lua callbacks** appear only as a message on screen for five seconds, not in
+  `configerrors` or the log. Open and close windows, then look at a `grim` screenshot.
