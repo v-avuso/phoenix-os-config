@@ -7,8 +7,8 @@ justified text, automatic hyphenation, window addresses and discreet pagination.
 Keep styling reusable independently of Obsidian and private identity defaults.
 
 [DOCU.md](DOCU.md) records the design history, measured rhythm, font comparisons,
-accessibility choices, provenance and dependency audit. The [integration README](../README.md)
-owns installation, Markdown metadata and Obsidian export.
+accessibility choices, provenance and dependency audit. Installation is in the [main README](../README.md),
+Obsidian export in [its own guide](../docs/OBSIDIAN.md).
 
 ## Dependencies and parameters
 
@@ -23,7 +23,7 @@ Standalone use has no Obsidian, Omd2Typst, Node or Python requirement.
 | `recipient` | Required nonempty content or text. |
 | `subject` | Optional subject and PDF title; nonempty title required for strict PDF/UA-1. |
 | `date` | Optional date; German written/numeric and ISO dates normalize to DD.MM.YYYY; custom text remains unchanged. No date is invented. |
-| `reference` | Optional case/reference value in the right information block. |
+| `reference` | Optional reference value in the right information block. |
 | `language` | Defaults to `"de"`; drives language/hyphenation. Footer/reference labels stay German. |
 | `signature` | Closing-name override; see below. |
 | `link-underline` | Native stroke dash style, defaults to `"dotted"`; `"solid"` is available. |
@@ -49,12 +49,11 @@ Or create a source independent of Obsidian:
 #show: phoenix-letter.with(
   sender: (name: "Erika Beispiel", address: "Musterstraße 12, 12345 Musterstadt"),
   recipient: [Stadtverwaltung Musterstadt\ Rathausstraße 1\ 12345 Musterstadt],
-  subject: "Stellungnahme", date: "19.10.2026", language: "de",
+  subject: "Danke für den neuen Stadtpark", date: "19.10.2026", language: "de",
 )
 Sehr geehrte Damen und Herren,
 
-= Ausgangslage
-Hier steht der Brieftext.
+der neue Park ist wunderschön geworden.
 
 Mit freundlichen Grüßen
 ```
@@ -89,13 +88,7 @@ requirement or screen-reader usability. Inspect output visually too. The surroun
 [integration tests](../tests/run.py) additionally validate real Markdown conversion,
 metadata privacy and independent veraPDF compliance.
 
-## Attribution and licenses
+## Licence
 
-Imports four unchanged helpers from [Letter Pro 3.0.0](https://github.com/Sematre/typst-letter-pro)
-(MIT), uses [Typst](https://github.com/typst/typst) (Apache-2.0), and embeds Liberation
-Sans (OFL-1.1). [Letterhead](https://github.com/johannes-kaindl/obsidian-letterhead)
-inspired the typography; its plugin implementation is not bundled. Read
-[the provenance audit](DOCU.md#provenance-licensing-and-credit) before redistributing
-upstream code/fonts or extracting a public package. This documentation assigns no
-new Phoenix software license. The package remains dependent on Letter Pro; its
-helpers have not been rewritten or vendored here.
+[PolyForm Noncommercial 1.0.0](../LICENSE.md). [Third-party parts](../THIRD-PARTY.md) keep
+their own licences; [DOCU.md](DOCU.md#provenance-licensing-and-credit) records what came from where.

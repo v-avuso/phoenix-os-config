@@ -8,30 +8,23 @@ private identity/content outside public sources, and minimize maintenance.
 [README.md](README.md) owns installation and everyday use; this document owns
 rationale, trade-offs and provenance. No future implementation is authorized here.
 
-Implementation was audited at commit `2e1d70a`, with Letter Pro 3.0.0, Typst 0.14.2,
-Letterhead 1.10.0 and Omd2Typst 0.9.0. Source/tests establish current behavior;
-Git establishes committed changes. The operator's supplied design account records
-personal preferences and earlier experiences that Git cannot independently prove.
-Visual acceptance was reported on 2026-10-21. No private letter or conversation
-link is reproduced here.
+The measurements below were made with Letter Pro 3.0.0, Typst 0.14.2, Letterhead 1.10.0
+and Omd2Typst 0.9.0. Judgments about appearance are the author's personal preferences.
 
 ## Evolution and alternatives
 
-| Decision or correction | Reason and trade-off | Evidence |
-| --- | --- | --- |
-| Start with Letter Pro rather than create a letter engine | The operator preferred its example's alignment, sender/recipient arrangement and proportions when considering Letter Pro and Briefs. That was an initial visual judgment, not a comparative quality study. | Operator account; existing pinned adapters |
-| Use Typst/Omd2Typst for production | The operator found Letterhead's desktop printing workflow inconvenient, and its tested vector export did not deliver the desired German hyphenation and justification. Typst provides those capabilities plus scriptable standalone output. This records the evaluated workflow/version, not a universal claim about future Letterhead releases. | Operator account; installed exporters; `3c2420c` |
-| Refine the initial Letter Pro-based appearance | Early Phoenix output did not match the desired paragraph, heading and address rhythm. Letterhead supplied a concrete visual reference. Those criticisms concerned Phoenix's result, not proof that Letter Pro itself is poorly designed. | `bcb772b`, `5eff558` |
-| Replace polling copies with a directory symlink | The initial recurring copy mechanism was unnecessary, had not established symlink incompatibility, and introduced redirected-path risks. One directory link exposes source edits/new adapters immediately without a synchronization process. Migration preserves previous copies. | `a187a8a`, deployment fixture; operator-confirmed live exports |
-| Measure the intended viewer/exporter | An early approximate font/spacing match was insufficient. Inspecting Letterhead's exporter and the actual Obsidian PDF viewer distinguished glyph substitution from PDF geometry. | `5eff558` |
-| Use composable Letter Pro helpers instead of `letter-simple` | Phoenix needed direct ownership of the return rule, metadata validation and typography. The simple preset disables hyphenation and assumes a sender author; composition avoids modifying upstream. | `17aee9f`, current wrapper |
-| Reject incomplete sender/recipient data | Temporarily accepting absent sender fields silently produced an incomplete letter. Missing identity should be actionable failure, not a successful-looking PDF. | `17aee9f` followed by correction `ead47c3` |
-| Generate the closing name | Reuse sender metadata, retain signing space and avoid repetitive Markdown. Explicit override/suppression remains possible; an existing plain sender-name paragraph is removed to avoid duplication. | `ead47c3` |
-| Reduce secondary text weight, then strengthen the tiny return row | A calculated contrast threshold suited pagination; small address text benefited from a larger size and darker gray after review. | `9556850`, `2e1d70a` |
-| Add targeted layout and accessibility regressions | Compilation alone missed appearance and missing-block problems. Check both sender locations, window bounds, actual converter output and semantic structure. | `833905f`, `2e1d70a` |
-
-Font experiments were deliberately uncommitted. Their absence from commit history
-is expected; the accepted source again explicitly selects Liberation Sans.
+| Decision or correction | Reason and trade-off |
+| --- | --- |
+| Start with Letter Pro rather than create a letter engine | The author preferred its example's alignment, sender/recipient arrangement and proportions when considering Letter Pro and Briefs. That was an initial visual judgment, not a comparative quality study. |
+| Use Typst/Omd2Typst for production | The author found Letterhead's desktop printing workflow inconvenient, and its tested vector export did not deliver the desired German hyphenation and justification. Typst provides those capabilities plus scriptable standalone output. This records the evaluated workflow/version, not a universal claim about future Letterhead releases. |
+| Refine the initial Letter Pro-based appearance | Early Phoenix output did not match the desired paragraph, heading and address rhythm. Letterhead supplied a concrete visual reference. Those criticisms concerned Phoenix's result, not proof that Letter Pro itself is poorly designed. |
+| Replace polling copies with a directory symlink | The initial recurring copy mechanism was unnecessary, had not established symlink incompatibility, and introduced redirected-path risks. One directory link exposes source edits/new adapters immediately without a synchronization process. Migration preserves previous copies. |
+| Measure the intended viewer/exporter | An early approximate font/spacing match was insufficient. Inspecting Letterhead's exporter and the actual Obsidian PDF viewer distinguished glyph substitution from PDF geometry. |
+| Use composable Letter Pro helpers instead of `letter-simple` | Phoenix needed direct ownership of the return rule, metadata validation and typography. The simple preset disables hyphenation and assumes a sender author; composition avoids modifying upstream. |
+| Reject incomplete sender/recipient data | Temporarily accepting absent sender fields silently produced an incomplete letter. Missing identity should be actionable failure, not a successful-looking PDF. |
+| Generate the closing name | Reuse sender metadata, retain signing space and avoid repetitive Markdown. Explicit override/suppression remains possible; an existing plain sender-name paragraph is removed to avoid duplication. |
+| Reduce secondary text weight, then strengthen the tiny return row | A calculated contrast threshold suited pagination; small address text benefited from a larger size and darker gray after review. |
+| Add targeted layout and accessibility regressions | Compilation alone missed appearance and missing-block problems. Check both sender locations, window bounds, actual converter output and semantic structure. |
 
 ## Why Letterhead's spacing appealed
 
@@ -39,7 +32,7 @@ The strongest technical explanation is a coordinated visual rhythm: regular line
 steps, distinct paragraph boundaries, deliberate space around headings and the
 closing, and restrained administrative details. Alignment repeats across the
 page, while gray secondary text gives the recipient and body stronger emphasis.
-These are plausible design explanations for the operator's preference, not a
+These are plausible design explanations for the author's preference, not a
 scientific demonstration that one template is universally more readable.
 
 The installed Letterhead vector exporter uses a line-height factor of 1.45.
@@ -81,15 +74,15 @@ The body explicitly sets `lang: "de"` by default; hyphenation costs are unchange
 
 | Candidate | Recorded evaluation |
 | --- | --- |
-| Liberation Sans | Operator preferred its clarity, balance and suitability for formal correspondence; final choice. Regular/bold are explicitly embedded as subsets. |
-| Source Sans 3 | Installed temporarily and compared in exported PDFs, then rejected. No more specific separate reason was recorded in this chat. |
-| Open Sans | The supplied operator account describes a smaller/compressed impression. This session's executable experiment used Source Sans 3, IBM Plex Sans and Geist; an Open Sans installation/export was not independently verified. |
-| IBM Plex Sans | Operator account describes distinctive letterforms, numerals and capital-I shapes as too decorative or dated for this use. |
-| Geist | Operator account describes a modern appearance but comparatively cramped dates/numerals and some word spacing. A separate personal system-font installation remains outside the letter design. |
+| Liberation Sans | Preferred for its clarity, balance and suitability for formal correspondence; final choice. Regular/bold are explicitly embedded as subsets. |
+| Source Sans 3 | Installed temporarily and compared in exported PDFs, then rejected. |
+| Open Sans | Smaller and more compressed impression; judged without a test export. |
+| IBM Plex Sans | Distinctive letterforms, numerals and capital-I shapes that felt too decorative or dated for this use. |
+| Geist | Modern appearance, but comparatively cramped dates/numerals and some word spacing. |
 
 These are personal judgments about real comparisons, not measured readability
 rankings. The initial wrapper used Source Sans Pro, an intermediate revision used
-TeX Gyre Heros, and `5eff558` selected Liberation Sans. Source Sans Pro and Source
+TeX Gyre Heros, and the current one Liberation Sans. Source Sans Pro and Source
 Sans 3 should not be treated as identical releases/family names.
 
 The Letterhead reference PDF used unembedded Helvetica. Obsidian PDF.js's Helvetica
@@ -107,7 +100,7 @@ Different releases/substitutes need not be pixel-identical. Nix explicitly provi
 | Nominal address field x=20–105mm, y=45–90mm | Separate the top 5mm return row, 12.7mm reserved postal area and 27.3mm recipient zone. Recipient is top-aligned at about 62.7mm and grows downward. Letterhead's reference starts its recipient around 54mm, leaving a smaller gap below the return rule. Both sample blocks fit the nominal field, but their internal allocation differs. |
 | Retain the reserved postal area | Prefer upstream DIN B allocation over matching Letterhead's earlier recipient position. Tests show six fixture lines fit and a seventh overflows; this is not a guarantee for arbitrary line lengths, fonts or envelopes. |
 | Middle dots, 80mm rule, 1.2mm clearance | Distinguish sender components and make the return row less crowded. The 8pt `#666666` text is measured before rendering; excessive width fails instead of clipping/shrinking silently. |
-| Right-hand reference/date block | Cluster lookup information near the recipient without adding rows above the subject. Values align with the body's right edge. This is a house-style/workflow judgment, not a demonstrated case-worker productivity result. Numeric dates are normalized when recognized; no date is invented. |
+| Right-hand reference/date block | Cluster lookup information near the recipient without adding rows above the subject. Values align with the body's right edge. This is a house-style/workflow judgment, not a demonstrated productivity gain. Numeric dates are normalized when recognized; no date is invented. |
 | First-page fold marks at 105/210mm, punch mark at 148.5mm | Edge-starting 5/8/5mm marks help folding/alignment. Retain the thin 0.25pt stroke. First-page-only and mark lengths are design preferences; printers can clip edge content. |
 | Primary text `#1a1a1a`; administrative labels/return row `#666666` | Restrained neutral palette. `#666666` gives about 5.74:1 on white, exceeding the 4.5:1 normal-text contrast criterion and providing more margin for the small return row. |
 | 9pt pagination `#767676` | About 4.542:1 on white, the lightest whole-byte neutral gray meeting 4.5:1. Adjacent `#777777` gives only 4.478:1. A fixed calculated value avoids a runtime solver; no physical print-contrast guarantee follows. |
@@ -133,12 +126,10 @@ helpers. `lib.typ` owns presentation, sender validation, document metadata/date
 handling, typography, return row, reference block, marks, closing name and links.
 It contains no Obsidian integration.
 
-The [repository around it](../README.md#how-it-is-organized) owns
-Omd2Typst metadata normalization and its implementation history. The surrounding
+The [repository around it](../docs/TECHNICAL.md#how-it-is-organized) owns
+Omd2Typst metadata normalization. The surrounding
 [Typst module of Phoenix](https://github.com/v-avuso/phoenix-os-config) owns Nix/Home Manager, pinned upstream installation,
-live local packages and adapter aggregation. Source directories were separated
-after `b1c434d`; those commits retain their historical paths. An extraction would
-still need dependency provisioning and licensing decisions, not a layout rewrite.
+live local packages and adapter aggregation.
 
 ## Validation and its limits
 
@@ -165,7 +156,7 @@ runtime are test tools, not requirements for ordinary standalone compilation.
 - Thirty-nine naturally paginated variants exercise short/long paragraphs and varied
   preceding text. Eight split cases included two two-line starts without stranded
   headings or single-line fragments. No product hard-coded breaks were introduced.
-- Representative PDFs were inspected visually, followed by operator acceptance.
+- Representative PDFs were inspected visually, followed by acceptance by the author.
   This is manual visual QA plus automated geometry checks, not a pixel-diff suite.
 
 The complete cached suite took about 5.2 seconds on the development machine;
@@ -199,7 +190,7 @@ largely Phoenix policy. We no longer use `letter-simple`, `sender-box`,
 `annotations-box`, `address-duobox`, upstream mark drawing or reference-sign rows.
 The entire imported package remains a compilation dependency.
 
-**A bounded percentage proxy:** at `2e1d70a`, ignoring blank/comment-only lines,
+**A bounded percentage proxy:** when it was measured in October 2026, ignoring blank/comment-only lines,
 the four imported function declarations contain 149 source lines (111 + 14 + 19 + 5),
 and the Phoenix wrapper contains 120. That is approximately **55% upstream / 45%
 Phoenix** of those combined declarations. Counting the upstream format dictionary
@@ -254,10 +245,12 @@ combined distribution rather than assuming separation resolves every license iss
 
 OFL permits font embedding; retain font notices/licenses when redistributing font
 software and respect reserved-name conditions for modifications. Do not assume
-font embedding makes the letter text OFL-licensed. No Phoenix-specific public
-license file was found in this repository audit; choosing a license for a future
-standalone release is an explicit owner decision, not part of this documentation
-change. Credit to Letterhead is intentional even without bundled plugin code.
+font embedding makes the letter text OFL-licensed.
+
+**Commercial licences are possible** with these parts: MIT, Apache-2.0 and OFL-1.1 allow it, as long as
+their notices are passed on, and OFL fonts are not sold on their own. The two AGPL projects
+are not part of Phoenix Letter. Bundling either one, for example in an application, would
+change that. Phoenix Letter itself is under [PolyForm Noncommercial](../LICENSE.md).
 
 ## Exploratory future scope
 

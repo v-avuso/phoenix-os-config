@@ -1,0 +1,27 @@
+name: Report a problem or an idea
+description: Describe it in your own words. No code needed.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+      description: What did you do, what did you expect, and what happened instead? Please use invented names and addresses, everything here is public.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Typst, and of Omd2Typst if you use Obsidian
+      placeholder: Typst 0.14.2, Omd2Typst 0.9.0
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: If I include code
+      options:
+        - label: >-
+            If this report contains code or other material, I created it or have the right to
+            pass it on. I keep my rights in it, and I permanently and irrevocably allow the
+            owner of this repository, free of charge and worldwide, to use, change, publish,
+            license under any terms and sell it, also as part of other products, without
+            naming me.
+          required: true

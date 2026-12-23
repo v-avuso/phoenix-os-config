@@ -27,6 +27,6 @@ Markdown and save a professional letter with fully local processing.
 
 Separate template/integration repositories, possibly nested via a future submodule,
 and companion authoring-agent guidance are other possible consumers. No submodules,
-GUI framework, compiler migration or public-license choice is committed by this
+GUI framework or compiler migration is committed by this
 structure. Each direction needs its own usability, packaging, licensing and
 maintenance assessment before implementation.
