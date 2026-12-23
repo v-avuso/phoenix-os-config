@@ -97,7 +97,7 @@ repositories follow automatically.
 | Module | What it does | Repository |
 | --- | --- | --- |
 | [phoenix-letter](modules/apps/documents/typst/templates/phoenix-letter) | German formal letters in DIN 5008-B layout, from Markdown or Typst | not yet |
-| [phoenix-wow-toolkit](modules/apps/games/wow/AddOns/PhoenixWoWToolkit) | Small quality-of-life features for World of Warcraft | [phoenix-wow-toolkit](https://github.com/v-avuso/phoenix-wow-qol-addon) |
+| [phoenix-wow-toolkit](modules/apps/games/wow/AddOns/PhoenixWoWToolkit) | Small quality-of-life features for World of Warcraft | not yet |
 
 ---
 
