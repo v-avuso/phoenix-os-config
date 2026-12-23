@@ -42,9 +42,15 @@ pkgs.runCommand "phoenix-hypr-persist-check" { nativeBuildInputs = [ pkgs.python
   assert settings['overrides'] == {
       'codex-desktop': '/run/current-system/sw/bin/codex-desktop',
       'codex-desktop-sandboxed': '/run/current-system/sw/bin/codex-desktop-sandboxed',
+      # The launcher entries of these open an overlay instead of the app.
+      'discord': 'Discord',
+      'psysonic': 'psysonic',
+      'md.obsidian.Obsidian': 'obsidian',
   }
   assert settings['rules']['splash_supersede'] == ['discord']
-  assert set(settings['rules']['identity']) == {'firefox', 'firefox-devedition'}
+  assert set(settings['rules']['identity']) == {'firefox', 'firefox-devedition', 'md.obsidian.Obsidian'}
+  vault = re.compile(settings['rules']['identity']['md.obsidian.Obsidian'])
+  assert vault.match('a - b - my-vault - Obsidian 1.15.1')[1] == 'my-vault'
   assert settings['rules']['identity']['firefox-devedition'] == settings['rules']['identity']['firefox']
   # The Rust regex must match what window-identity.js writes: U+2063, the ID
   # in binary as U+200B/U+200C, U+2063. Python spells \x{HHHH} as \uHHHH.

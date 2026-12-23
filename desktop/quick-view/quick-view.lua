@@ -4,8 +4,9 @@
 -- view of an app that `stays` lives there until the launcher or the app itself
 -- brings it to a workspace.
 local HOME_TAG = "^quick_view_home_(%d+)$"
--- An app that starts in the view may restore several windows, one after another.
-local START_SECONDS = 5
+-- An app that starts in the view may restore several windows. Obsidian activates each
+-- one again when its vault has loaded, which looks like choosing it by hand.
+local START_SECONDS = 20
 
 return function(options)
   local by_name, by_class, choices = {}, {}, nil
@@ -92,6 +93,7 @@ return function(options)
 
   -- Whether the app was in use when it opened or activated this window.
   local function from_inside(app, window)
+    if app.started and os.time() - app.started < START_SECONDS then return false end
     local last
     for _, other in ipairs(hl.get_windows()) do
       if other.address ~= window.address and other.mapped
@@ -117,7 +119,7 @@ return function(options)
     end
     if app.starting then
       app.started, app.starting = os.time(), false
-    elseif not (app.started and os.time() - app.started < START_SECONDS) and from_inside(app, window) then
+    elseif from_inside(app, window) then
       settle(app, window)
     end
   end
@@ -209,7 +211,9 @@ return function(options)
   for _, app in ipairs(options.apps) do
     by_name[special(app)], by_class[app.class] = app, app
     -- Every window fills the screen; several vaults lie behind each other.
-    hl.workspace_rule({ workspace = special(app), layout = "monocle" })
+    -- Without its own gaps, a rule for lone windows would miss some of them.
+    hl.workspace_rule({ workspace = special(app), layout = "monocle", gaps_out = 0 })
+    hl.window_rule({ match = { float = false, workspace = special(app) }, rounding = 0 })
     hl.bind(app.key, function() toggle(app) end)
   end
   hl.on("workspace.special_active", return_windows)

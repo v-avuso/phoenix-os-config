@@ -244,7 +244,9 @@ let
       locked = true, submap_universal = true, dont_inhibit = true,
     })
     -- Round corners of a window that fills the screen would show the wallpaper.
-    for _, alone in ipairs({ "w[tv1]s[false]", "f[1]s[false]" }) do
+    -- Upstream removes the gap only on normal workspaces; an overlay fills the screen too.
+    hl.workspace_rule({ workspace = "w[tv1]s[true]", gaps_out = 0 })
+    for _, alone in ipairs({ "w[tv1]s[false]", "f[1]s[false]", "w[tv1]s[true]" }) do
       hl.window_rule({ match = { float = false, workspace = alone }, rounding = 0 })
     end
     -- Silent: Discord replaces its window while starting and updating, and each one

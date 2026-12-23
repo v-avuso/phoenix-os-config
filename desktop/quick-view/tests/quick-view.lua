@@ -23,6 +23,7 @@ hl = {
   get_active_special_workspace = function() return focused.active_special_workspace end,
   bind = function(key, action) binds[key] = action end,
   get_active_window = function() return focused.window end,
+  window_rule = function() end,
   workspace_rule = function(rule) rules[rule.workspace] = rule.layout end,
   on = function(event, action) handlers[event] = action end,
   dispatch = function(run) run() end,
@@ -165,6 +166,9 @@ handlers["window.open"](mind)
 hl.dsp.focus({ window = mind })()
 local lore = add("special:obsidian", "Obsidian", "n - lore - Obsidian 1.15.1", "0xb")
 handlers["window.open"](lore)
+now = now + 15 -- a large vault loads, then Obsidian activates its window
+handlers["window.urgent"](lore)
+now = now + 60
 binds.O()
 at(mind, "special:obsidian")
 at(lore, "special:obsidian")

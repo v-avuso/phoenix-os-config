@@ -140,6 +140,8 @@ in
 
         hyprPersist = {
           source = inputs.hypr-persist;
+          # Each vault returns to its own place, on a workspace or in the view.
+          identity."md.obsidian.Obsidian" = "^.* - (.+) - Obsidian [\\d.]+$";
           # Both main apps remain restorable. Exact supported overrides prevent the
           # /proc fallback from launching a sandbox's bare Electron executable.
           # Current-system paths keep remembered commands valid across deployments.
