@@ -38,6 +38,10 @@ reviewer's login, only the operator can vouch: give them one native command,
 Desktop have `no_new_privs`, so `sudo` and `pkexec` fail there. Once a dialog is open, wait for
 it; no extra questions.
 
+For a handover ask the coordinator to pause merges to `main` first. Rebase, submit, ask for the
+approval and merge in one `&&` chain: the approval binds the exact source, and until the merge
+every other deployment from `main` is refused.
+
 ## Deploying from a checkout
 
 - The client freezes the chosen checkout with its uncommitted and new files. A clean commit is
@@ -47,6 +51,8 @@ it; no extra questions.
   Neither creates a checkout. Put them before other rebuild options. Plain builds see only
   files known to Git; never use `path:.` instead.
 - Use `test` during development and `switch` after the merge.
+- The controller handles one deployment at a time. A second client ends with `timed out` and
+  changes nothing: wait for the first, then repeat.
 - Sandboxed clients can deploy only from mounted workspaces. With the review off they get
   directions for the host; keep authentication outside the containment.
 - New commits, also of documentation, make `main` differ from the approved source, and the
