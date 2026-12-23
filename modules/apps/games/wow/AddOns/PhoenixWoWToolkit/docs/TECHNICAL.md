@@ -25,8 +25,7 @@ visible. A page without features gets no tab. Preferences live in WoW-owned
 `PhoenixWoWToolkitDB.features.<id>`; removing the add-on does not delete them.
 
 - **Retail** loads the features of `PhoenixWoWToolkit.toc`. **Forever** loads the shorter list
-  of `PhoenixWoWToolkit_Camelot.toc`, where OPie Visual Delay and ElvUI hold-to-cast are off
-  at first. Forever has not been checked in the game.
+  of `PhoenixWoWToolkit_Camelot.toc`, where ElvUI hold-to-cast is off at first. Forever has not been checked in the game.
 - **Last tested version:** `## Interface` in the TOC lists only versions the add-on was played
   with. After a game update WoW itself marks it as out of date, so no code compares versions.
   The badge in the README must name the newest one; `tests/test_readme.py` checks it.

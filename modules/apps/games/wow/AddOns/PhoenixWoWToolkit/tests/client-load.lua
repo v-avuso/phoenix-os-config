@@ -110,9 +110,9 @@ assert(toolkit.selectedOptionsTab == 'Tooltip')
 local combat = toolkit.byID.combatTracking
 assert(toolkit.tabButtons.Combat.shown == developer and (combat.settings ~= nil) == developer, 'combat tracking is in development')
 assert(not combat.active and combat.defaults.enabled == false, 'off until switched on')
+assert(toolkit.byID.opieVisualDelay.defaults.enabled, 'works without a setup step')
 assert(SLASH_PHOENIXWOWTOOLKIT1 == '/pwt')
 if forever then
     assert(toolkit.byID.elvuiHoldToCast)
-    assert(toolkit.byID.opieVisualDelay.defaults.enabled == false)
 end
 print(manifest .. (developer and ' (developer)' or '') .. ': all files load, start without optional add-ons and grey out what needs them')

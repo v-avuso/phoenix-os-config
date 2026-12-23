@@ -1,10 +1,9 @@
 local _, Toolkit = ...
-local forever = WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 local feature = {
     id = "opieVisualDelay",
     overrides = 'OPie', section = "OPie Visual Delay",
     requires = {{"OPie", "OPie"}},
-    defaults = { enabled = not forever, delayMs = 50, fadeMs = 100 },
+    defaults = { enabled = true, delayMs = 50, fadeMs = 100 },
 }
 
 local function milliseconds(value, fallback)
