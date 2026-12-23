@@ -24,15 +24,4 @@
 
 [module "phoenix-letter"]
 	path = modules/apps/documents/typst/templates/phoenix-letter
-	former = modules/apps/documents/typst/template-adapters/omd2typst/phoenix-letter.typ==>adapters/omd2typst/phoenix-letter.typ
-	former = modules/apps/documents/typst/DOCU.md==>template/DOCU.md
-	former = modules/apps/documents/typst/tests/dates.typ==>template/tests/dates.typ
-	former = modules/apps/documents/typst/tests/pagination.py==>template/tests/pagination.py
-	former = modules/apps/documents/typst/tests/standalone.typ==>template/tests/standalone.typ
-	former = modules/apps/documents/typst/tests/optional-sender.typ==>template/tests/optional-sender.typ
-	former = modules/apps/documents/typst/tests/window.py==>template/tests/window.py
-	former = modules/apps/documents/typst/tests/accessibility.py==>tests/accessibility.py
-	former = modules/apps/documents/typst/tests/german-letter.md==>tests/german-letter.md
-	former = modules/apps/documents/typst/tests/layout.py==>tests/layout.py
-	former = modules/apps/documents/typst/tests/omd2typst.cjs==>tests/omd2typst.cjs
-	former = modules/apps/documents/typst/tests/run.py==>tests/run.py
+	start = 8440f3f93f4444708b5a058b2a550566816949e3

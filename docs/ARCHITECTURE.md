@@ -67,6 +67,8 @@ A module that is useful on its own can also have its own repository. It is a
   address appears anywhere in the history, the push stops.
 - **To prepare one,** add it to [`config/published-modules`](../config/published-modules)
   and look at the result with `commands/phoenix-push --export NAME DIRECTORY`.
+  Read every old version there, not only the current files: examples, names, addresses.
+  List what others made, with its licence, and check that it fits the licence of the module.
   Without a `url` nothing is published. Its README must make sense without Phoenix,
   name its status, and say that development happens here.
 
