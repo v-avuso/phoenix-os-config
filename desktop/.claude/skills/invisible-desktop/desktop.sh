@@ -69,6 +69,23 @@ case "${1:-}" in
     inside hyprctl monitors -j | jq -r '.[] | "\(.name) workspace=\(.activeWorkspace.name) overlay=\(.specialWorkspace.name) focused=\(.focused)"'
     inside hyprctl activewindow | head -1
     ;;
+  shell)
+    config="$flake.home-manager.users.$USER"
+    package="$(nix build --no-link --print-out-paths --no-write-lock-file "$config.programs.caelestia.package" | head -1)"
+    settings="$(nix build --no-link --print-out-paths --no-write-lock-file "$config.phoenix.mutableSettings.files.\"caelestia/shell.json\".source")"
+    cp --no-preserve=mode "$settings" "$dir/home/.config/caelestia/shell.json"
+    export -f inside sandbox
+    export dir
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    setsid -f bash -c 'inside env QT_QPA_PLATFORM=wayland "$0"' "$package/bin/caelestia-shell" > "$dir/shell.log" 2>&1 < /dev/null
+    ;;
+  key)
+    # wtype numbers its keys in order of use, and Hyprland knows Super by its number, 133.
+    shift
+    lua "hl.config({ input = { resolve_binds_by_sym = true } })"
+    filler="$(for i in {1024..1147}; do printf '%b' "\\u$(printf %04x "$i")"; done)"
+    inside env LC_ALL=C.UTF-8 wtype "$filler" -s 100 "$@"
+    ;;
   run) shift; inside "$@" ;;
   dir) echo "$dir" ;;
   stop)

@@ -15,18 +15,20 @@ $D start                                  # build the configuration, start, add 
 $D window 6 com.anthropic.Claude Title    # stand-in window on a workspace
 $D at 1                                   # pointer and focus to a workspace
 $D press "SUPER + C"                      # run what the shortcut is bound to
+$D shell                                  # add the Caelestia shell with the declared settings
+$D key -P Super_L -M logo -s 900 -p Super_L -m logo   # hold Super for 0.9 s, as wtype arguments
 $D state                                  # windows, workspaces, overlays, focus
 $D run grim -o DP-1 /box/shot.png         # any command inside; /box is $D dir
 $D stop
 ```
 
-- `start` leaves out the autostart, Caelestia and Kando. Shortcuts run through `press`,
-  because typed key events do not reach Hyprland's shortcuts here.
+- `start` leaves out the autostart, Caelestia and Kando. Most shortcuts are easiest through
+  `press`. Only `key` tests press and release; it types filler into the focused window first.
 - **Session restore:** run `hypr-persist` inside with a copy of its configuration whose
   `session_dir` is below `/box` and whose `overrides` start stand-ins, such as
   `foot -a discord`. Its own rules do not work with a Lua configuration.
 - **Mouse:** `wlrctl pointer` removes its pointer when it exits, and clicks get lost. Keep
-  one alive: `strace -e trace=exit_group -e inject=exit_group:delay_enter=9000000 wlrctl …`.
+  one alive (panels that open on hover need it too, then move it with `hl.dsp.cursor.move`): `strace -e trace=exit_group -e inject=exit_group:delay_enter=9000000 wlrctl …`.
 - Hyprland needs a parent with `xdg_wm_base` 6 (labwc, not sway) and a Mesa GPU; the script
   uses the AMD one.
 - **Errors in Lua callbacks** appear only as a message on screen for five seconds, not in
