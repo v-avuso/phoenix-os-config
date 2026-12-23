@@ -42,6 +42,7 @@ in
 
     systemd.services.nix-gc = {
       preStart = "${generations} prune";
+      postStart = "${generations} clean-entries ${config.boot.loader.efi.efiSysMountPoint}";
       unitConfig = {
         OnSuccess = [ "phoenix-storage-check.service" ];
         OnFailure = [ "phoenix-storage-check.service" ];

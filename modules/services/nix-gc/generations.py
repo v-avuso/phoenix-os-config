@@ -70,18 +70,47 @@ def select_menu(generations, pins, limit):
     return pins | set(others[-room:])
 
 
+def orphaned_entries(esp):
+    """NixOS text entries of the former boot loader whose kernel file is gone."""
+    found = []
+    for entry in sorted(esp.glob("loader/entries/nixos-*.conf")):
+        if not entry.is_file():
+            continue
+        kernel = re.search(r"^linux\s+/*(\S+)", entry.read_text(), re.MULTILINE)
+        if not kernel:
+            continue
+        try:
+            # Unlike Path.exists(), any other error stops the cleanup.
+            os.stat(esp / kernel[1])
+        except FileNotFoundError:
+            found.append(entry)
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record-boot", help="remember the booted system as working")
     prune = commands.add_parser("prune", help="delete generations outside the rule")
     prune.add_argument("--dry-run", action="store_true")
+    clean = commands.add_parser("clean-entries", help="delete boot entries without a kernel")
+    clean.add_argument("--dry-run", action="store_true")
+    clean.add_argument("esp", type=Path)
     menu = commands.add_parser("menu", help="print the generation links for the boot menu")
     menu.add_argument("--limit", type=int, required=True)
     arguments = parser.parse_args()
 
     if arguments.command == "record-boot":
         record_boot(RECORD, os.path.realpath(BOOTED))
+        return
+
+    if arguments.command == "clean-entries":
+        orphans = orphaned_entries(arguments.esp)
+        names = " ".join(entry.stem for entry in orphans) or "none"
+        print(f"Deleting {len(orphans)} boot entries without a kernel: {names}", flush=True)
+        for entry in orphans:
+            if not arguments.dry_run:
+                entry.unlink()
         return
 
     generations = read_generations(PROFILE)

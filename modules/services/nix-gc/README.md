@@ -39,6 +39,10 @@ stay selectable with `nix-env -p /nix/var/nix/profiles/system --switch-generatio
 followed by `/run/current-system/bin/switch-to-configuration boot`, which adds it to the
 menu as the current profile. systemd-boot targets without Lanzaboote do not get this limit.
 
+The weekly run also deletes `loader/entries/nixos-*.conf` files whose kernel file no longer
+exists. They were left by the plain systemd-boot used before Lanzaboote, which never cleans
+that folder. Entries with a kernel, and entries of other systems, stay.
+
 ## Storage notification
 
 After each cleanup, `phoenix-storage-check` notifies the desktop when the store is

@@ -36,7 +36,14 @@ pkgs.testers.runNixOSTest {
         "readlink -f system-2-link >> /var/lib/phoenix-generations/booted;"
         "for n in $(seq 1 20); do touch -h -d '-30 days' system-$n-link; done"
     )
+    machine.succeed(
+        "mkdir -p /boot/loader/entries /boot/EFI/nixos; touch /boot/EFI/nixos/kept.efi;"
+        "echo 'linux /EFI/nixos/gone.efi' > /boot/loader/entries/nixos-generation-1.conf;"
+        "echo 'linux /EFI/nixos/kept.efi' > /boot/loader/entries/nixos-generation-2.conf"
+    )
     print(machine.succeed("phoenix-gc"))
+    entries = machine.succeed("ls /boot/loader/entries").split()
+    assert entries == ["nixos-generation-2.conf"], entries
     left = machine.succeed("ls /nix/var/nix/profiles | sed -n 's/^system-\\([0-9]*\\)-link$/\\1/p' | sort -n | xargs").split()
     assert left == [str(n) for n in [1, 2, *range(21, 46)]], left
 

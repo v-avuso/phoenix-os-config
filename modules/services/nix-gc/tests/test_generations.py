@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from generations import (Generation, pinned, read_generations, read_record,
+from generations import (Generation, orphaned_entries, pinned, read_generations, read_record,
                          record_boot, select_keep, select_menu)
 
 DAY = 86400
@@ -64,6 +64,36 @@ class Files(unittest.TestCase):
             for system in ("/a", "/b", "/a", "/c", "/d", "/e", "/f"):
                 record_boot(record, system)
             self.assertEqual(read_record(record), ["/a", "/c", "/d", "/e", "/f"])
+
+    def test_only_nixos_entries_with_a_missing_kernel_are_orphaned(self):
+        with tempfile.TemporaryDirectory() as directory:
+            esp = Path(directory)
+            entries = esp / "loader/entries"
+            self.assertEqual(orphaned_entries(esp), [])
+            entries.mkdir(parents=True)
+            (esp / "EFI/nixos").mkdir(parents=True)
+            (esp / "EFI/nixos/kept.efi").touch()
+            gone, kept = "linux /EFI/nixos/gone.efi\n", "linux /EFI/nixos/kept.efi\n"
+            for name, text in {
+                "nixos-generation-1.conf": "title NixOS\n" + gone + "initrd /EFI/nixos/i.efi\n",
+                "nixos-generation-2.conf": "title NixOS\n" + kept,
+                "nixos-generation-3.conf": "title NixOS\n",
+                "nixos-generation-4.conf.bak": gone,
+                "arch.conf": gone,
+            }.items():
+                (entries / name).write_text(text)
+            (entries / "nixos-directory.conf").mkdir()
+            self.assertEqual([path.name for path in orphaned_entries(esp)],
+                             ["nixos-generation-1.conf"])
+
+    def test_an_unreadable_kernel_path_is_an_error_not_a_missing_kernel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            esp = Path(directory)
+            (esp / "loader/entries").mkdir(parents=True)
+            (esp / "loop").symlink_to("loop")
+            (esp / "loader/entries/nixos-generation-1.conf").write_text("linux /loop\n")
+            with self.assertRaises(OSError):
+                orphaned_entries(esp)
 
 
 if __name__ == "__main__":
