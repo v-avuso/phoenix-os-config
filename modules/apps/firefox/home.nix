@@ -18,10 +18,10 @@ let
   # Aloud is absent from the locked Firefox add-on set.
   aloud = inputs.firefox-addons.lib.${pkgs.stdenv.hostPlatform.system}.buildFirefoxXpiAddon {
     pname = "aloud";
-    version = "1.0.4";
+    version = "1.0.5";
     addonId = "aloud@souj.dev";
-    url = "https://addons.mozilla.org/firefox/downloads/file/5243082/aloud_natural_text_to_speech-1.0.4.xpi";
-    sha256 = "e75672a2f1b1a7729af801ac2723b2f743fcf97a85248d16def9e4dd2dc9b0da";
+    url = "https://addons.mozilla.org/firefox/downloads/file/5307738/aloud_natural_text_to_speech-1.0.5.xpi";
+    sha256 = "e1ecadae600c6f739565a87d438b1d5b05b31d3495021e659698f8cd24ebf7b3";
     meta = {
       description = "Local neural text-to-speech for Firefox";
       homepage = "https://github.com/smailoujaoura/aloud";
