@@ -194,6 +194,36 @@ class LockTests(unittest.TestCase):
                 review.run_build(command, env=env, timeout=60)
             self.assertEqual(failure.exception.code, 'lock-file-outdated')
 
+    def test_content_added_by_the_evaluation_cannot_stand_in_for_an_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for name, value in (('real', 'real'), ('top/fixture', 'planted')):
+                (root / name).mkdir(parents=True)
+                (root / name / 'flake.nix').write_text('{ outputs = _: { value = "%s"; }; }' % value)
+            (root / 'top/flake.nix').write_text("""{ inputs.x.url = "path:%s"; outputs = { x, ... }: {
+                value = builtins.seq "${builtins.path { path = ./fixture; name = "source"; }}" x.value; }; }""" % (root / 'real'))
+            nix = ['nix', '--extra-experimental-features', 'nix-command flakes']
+            env, store = dict(os.environ, HOME=directory), 'local?root=%s/store&require-sigs=false' % root
+            def run_nix(arguments, **kwargs):
+                return review.run_build([*nix, *arguments], env=env, timeout=60)
+            top = str(root / 'top')
+            subprocess.run([*nix, 'flake', 'lock', 'path:' + top], check=True, capture_output=True, env=env)
+            lock = json.loads((root / 'top/flake.lock').read_text())
+            planted = run_nix(['hash', 'path', '--sri', top + '/fixture']).decode().strip()
+            lock['nodes']['x']['locked']['narHash'] = planted
+            (root / 'top/flake.lock').write_text(json.dumps(lock))
+            with self.assertRaises(review.BuildError) as failure:
+                deploy.fetch_inputs(top, store, review, run_nix)
+            self.assertEqual(failure.exception.code, 'input-hash-mismatch')
+
+    def test_two_inputs_cannot_share_a_hash(self):
+        for other, accepted in ((github(), True), (github('c', narHash=github()['locked']['narHash']), False)):
+            lock = files(dependency=github(), other=other)['flake.lock']
+            run_nix = mock.Mock(return_value=json.dumps(dict(locks=json.loads(lock))).encode())
+            with self.subTest(accepted=accepted), (contextlib.nullcontext() if accepted else
+                                                   self.assertRaisesRegex(deploy.DeploymentFailure, 'input-hash-mismatch')):
+                deploy.verify_lock({'flake.lock': lock}, STORE + 'source', 'local', review, run_nix)
+
     def test_the_lock_used_by_nix_must_be_the_frozen_one(self):
         frozen = files(dependency=github())
         for used, accepted in ((frozen, True), (files(dependency=github('a')), False),
@@ -202,6 +232,47 @@ class LockTests(unittest.TestCase):
             with self.subTest(accepted=accepted), (contextlib.nullcontext() if accepted else
                                                    self.assertRaisesRegex(deploy.DeploymentFailure, 'lock-file-outdated')):
                 deploy.verify_lock(frozen, STORE + 'source', 'local', review, run_nix)
+
+
+class FetchCacheTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(); self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.config = {'work': str(self.root / 'requests')}
+        self.kept = deploy.fetch_cache(self.config)
+        self.home = self.root / 'requests/build'
+        self.downloads = self.home / '.cache/nix'
+        (self.downloads / 'tarball-cache-v2/objects').mkdir(parents=True)
+        (self.downloads / 'tarball-cache-v2/objects/pack').write_text('new')
+        (self.downloads / 'fetcher-cache-v4.sqlite').write_text('index')
+        (self.downloads / 'eval-cache-v6').mkdir()
+
+    def test_only_downloads_are_kept_and_lent_as_a_copy(self):
+        deploy.keep_fetches(self.config, self.home, self.root / 'requests/fetches', 'lock')
+        self.assertEqual({path.name for path in self.kept.iterdir()}, {'tarball-cache-v2', 'fetcher-cache-v4.sqlite', 'flake.lock'})
+        self.assertEqual(self.kept.stat().st_mode & 0o777, 0o700)
+        other = self.root / 'other'; other.mkdir()
+        self.assertTrue(deploy.lend_fetches(self.config, other, 'lock'))
+        self.assertFalse((other / '.cache/nix/flake.lock').exists())
+        self.assertFalse(deploy.lend_fetches(self.config, self.root / 'third', 'another lock'))
+        (other / '.cache/nix/tarball-cache-v2/objects/pack').write_text('changed by a build')
+        self.assertEqual((self.kept / 'tarball-cache-v2/objects/pack').read_text(), 'new')
+
+    def test_unusual_or_oversized_downloads_are_refused(self):
+        with mock.patch.object(deploy, 'FETCH_LIMIT', 4), self.assertRaisesRegex(ValueError, 'large'):
+            deploy.copy_fetches(self.downloads, self.root / 'large')
+        (self.downloads / 'gitv3').symlink_to(self.root)
+        with self.assertRaisesRegex(ValueError, 'special'):
+            deploy.copy_fetches(self.downloads, self.root / 'special')
+        self.kept.mkdir()
+        deploy.keep_fetches(self.config, self.home, self.root / 'requests/fetches', 'lock')
+        self.assertEqual([path.name for path in self.root.iterdir()], ['requests'])
+
+    def test_unreadable_cache_means_an_empty_start(self):
+        self.kept.mkdir(); (self.kept / 'gitv3').symlink_to(self.root)
+        other = self.root / 'other'; other.mkdir()
+        self.assertFalse(deploy.lend_fetches(self.config, other, 'lock'))
+        self.assertFalse((other / '.cache/nix').exists())
 
 
 class StageTests(unittest.TestCase):

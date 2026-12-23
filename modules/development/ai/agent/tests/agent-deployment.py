@@ -393,6 +393,8 @@ class DeploymentTests(unittest.TestCase):
                         return str(frozen).encode()
                     if argv[:3] == ['nix', 'flake', 'metadata']:
                         return b'{"locks": {}}'
+                    if argv[:3] == ['nix', 'flake', 'archive']:
+                        return b''
                     if argv[:2] == ['nix', 'build']:
                         return str(closure).encode()
                     if mode in {'compacted', 'oversized'}:
@@ -795,6 +797,8 @@ class DeploymentTests(unittest.TestCase):
                 if argv[:3] == ['nix', 'flake', 'metadata']:
                     lock = Path(argv[-1].removeprefix('path:'), 'flake.lock').read_text()
                     return json.dumps(dict(locks=json.loads(lock))).encode()
+                if argv[:3] == ['nix', 'flake', 'archive']:
+                    return b''
                 if argv[:3] == ['nix', 'flake', 'prefetch']:
                     locked = dict(json.loads(candidate['flake.lock'])['nodes']['stable']['locked'])
                     return json.dumps(dict(hash=locked.pop('narHash'), locked=locked,
@@ -944,7 +948,7 @@ class DeploymentTests(unittest.TestCase):
                 return
             self.assertTrue(result['ok'], result)
             self.assertEqual(result['action'], action)
-            self.assertEqual([user for user, _argv in as_user_calls], ['builder'] * 3)
+            self.assertEqual([user for user, _argv in as_user_calls], ['builder'] * (3 if action == 'update' else 4))
             self.assertEqual(Review.run.call_count, 8 if toolchain_update else 4)
             if toolchain_update and missing_approval:
                 self.assertEqual({path.name: path.read_bytes() for path in state.glob('*.approved.json')}, prior_approvals)
@@ -1160,6 +1164,7 @@ class DeploymentTests(unittest.TestCase):
                     if argv[:3]==['nix','store','add-path']:
                         shutil.copytree(argv[3],frozen);return str(frozen).encode()
                     if argv[:3]==['nix','flake','metadata']:return b'{"locks":{}}'
+                    if argv[:3]==['nix','flake','archive']:return b''
                     if argv[:2]==['nix','build']:return str(closure).encode()
                     payload=json.loads(kwargs['data'])
                     self.assertEqual(payload['baseline'],{'flake.nix':'{}','flake.lock':'{}'})
@@ -1179,7 +1184,7 @@ class DeploymentTests(unittest.TestCase):
                     if cached:
                         self.assertTrue(deploy.process(config,self.request(),1000,22)['ok'])
                         activation.assert_called_once();security.approve.assert_called_once();security.pending.assert_not_called()
-                        self.assertEqual([user for user,_ in commands],['builder']*3)
+                        self.assertEqual([user for user,_ in commands],['builder']*4)
                     else:
                         with self.assertRaises(deploy.DeploymentDenied) as denied:deploy.process(config,self.request(),1000,22)
                         self.assertEqual(denied.exception.pending_nonce,'a'*64)
@@ -1269,7 +1274,7 @@ class DeploymentTests(unittest.TestCase):
             frozen_sources, closures, prompts = {}, {}, []
             profile_changed = False
             publisher_path = '/nix/store/' + 'f' * 32 + '-source'
-            projection_calls = []
+            projection_calls, lent = [], []
             if mixed_toolchain:
                 projection = root / 'installed-toolchain-projection.nix'
                 projection.write_text('fixture projection recipe')
@@ -1341,6 +1346,7 @@ class DeploymentTests(unittest.TestCase):
                 return claude_result(verdict)
 
             def user_command(config, user, argv, run, **kwargs):
+                downloads = Path(kwargs['env']['HOME'], '.cache/nix/gitv3')
                 if argv[:3] == ['nix', 'store', 'add-path']:
                     files = review.baseline_files(Path(argv[3]))
                     key = json.dumps(files, sort_keys=True)
@@ -1352,6 +1358,10 @@ class DeploymentTests(unittest.TestCase):
                 if argv[:3] == ['nix', 'flake', 'metadata']:
                     lock = Path(argv[-1].removeprefix('path:'), 'flake.lock').read_text()
                     return json.dumps(dict(locks=json.loads(lock))).encode()
+                if argv[:3] == ['nix', 'flake', 'archive']:
+                    downloads.mkdir(parents=True, exist_ok=True)
+                    (downloads / 'inputs').touch()
+                    return b''
                 if mixed_toolchain and argv[:3] == ['nix', 'flake', 'prefetch']:
                     self.assertEqual(user, 'builder')
                     self.assertEqual(argv[3:], ['--json', '--no-write-lock-file', 'github:NixOS/nixpkgs/nixos-26.11'])
@@ -1373,6 +1383,8 @@ class DeploymentTests(unittest.TestCase):
                 if argv[:2] == ['nix', 'build']:
                     self.assertRegex(argv[argv.index('--eval-store') + 1], r'^local\?root=.*/evaluation&require-sigs=false$')
                     self.assertEqual(kwargs['env']['PATH'], '/system/bin', 'git inputs need git')
+                    lent.append(sorted(path.name for path in downloads.iterdir()))
+                    (downloads / 'evaluated').touch()
                     frozen = Path(argv[-1].split('#')[0][5:])
                     if frozen not in closures:
                         closure = root / ('closure-' + str(len(closures)))
@@ -1471,10 +1483,13 @@ class DeploymentTests(unittest.TestCase):
                         self.assertEqual(receipt['source'], activation.call_args.args[1]['source'])
                         self.assertTrue(deploy.process(config, request, 1000, 22)['ok'])
                         self.assertEqual(activation.call_count, 2)
+                        self.assertEqual(lent, [['inputs'], ['evaluated', 'inputs']],
+                                         'an approved deployment lends its downloads to the next')
                     else:
                         with self.assertRaises((deploy.DeploymentFailure, deploy.DeploymentDenied)) as failure:
                             deploy.process(config, request, 1000, 22)
                         activation.assert_not_called()
+                        self.assertFalse(deploy.fetch_cache(config).exists(), 'only an approval keeps downloads')
                         self.assertEqual(set(state.glob('*.approved.json')), before_reviews)
                         if mixed_toolchain == 'denied':
                             self.assertIsInstance(failure.exception, deploy.DeploymentDenied)

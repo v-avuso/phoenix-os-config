@@ -176,7 +176,7 @@ def run_build(argv, *, env=None, timeout=3600, progress=None):
             except subprocess.TimeoutExpired:
                 raise BuildError('build-timeout', tail) from None
             if status:
-                raise BuildError('input-hash-mismatch' if 'NAR hash mismatch in input' in tail else
+                raise BuildError('input-hash-mismatch' if re.search("NAR hash mismatch in input|mismatch in field 'narHash'", tail) else
                                  'lock-file-outdated' if 'requires lock file changes' in tail else 'build-failed', tail)
             if os.fstat(output.fileno()).st_size > 65536:
                 raise BuildError('build-output-limit', tail)

@@ -191,10 +191,11 @@ Before the review, and before a policy transition is offered to the operator, th
 controller proves the origin of what the reviewer sees only as an address and a hash.
 The shared Nix store is not consulted for this.
 
-- **Locked inputs:** every reviewed build evaluates in an empty private store
-  (`--eval-store`), so Nix fetches the inputs and compares them with `flake.lock`. An
-  input of `flake.nix` that the lock does not contain stops the build, and the lock that
-  Nix used must equal the frozen file.
+- **Locked inputs:** every reviewed build evaluates in a private store (`--eval-store`).
+  Before the evaluation, which can add content to it, Nix puts all inputs there from its
+  own downloads and compares them with `flake.lock`. The build stops if `flake.nix` has an
+  input that the lock does not contain, if Nix used another lock than the frozen file, or
+  if two different inputs have the same hash.
 - **GitHub inputs:** a revision that no approved lock contains must be on the declared
   branch of its repository, according to GitHub's compare API. References to commits or
   pull requests, other hosts, GitHub addresses in `git` or `tarball` inputs, other types and unknown fields need the operator.
@@ -203,14 +204,25 @@ The shared Nix store is not consulted for this.
   downloaded again (`nix build --rebuild`) and compared with its hash. This includes
   sources needed during the evaluation.
 
-Limits: the first approved system is taken as given. A result of the binary cache is
-accepted under the cache's signature, and Nixpkgs can fall back to its own mirrors.
+Nix's downloads for the evaluation, not its results, are kept in
+`/var/lib/phoenix-deploy/fetch-cache`, so only new sources are fetched. While `flake.lock`
+is the one the inputs were verified for, that comparison is not repeated: the same hash
+means the same content. The directory belongs to root. A build gets a copy, and its
+downloads replace the kept ones only when the security reviewer approves that deployment,
+not after an operator override or vouch. A failed build deletes them in case they are
+damaged, as does exceeding 1 GiB; the next build then fetches everything again. Deleting
+the directory is always safe.
+
+Limits: the first approved system is taken as given. So is a source fetched by an approved
+deployment: Nix finds a kept GitHub or GitLab download by its revision, not by its host.
+A result of the binary cache is accepted under the cache's signature, and Nixpkgs can fall
+back to its own mirrors.
 The proof is "this address delivers this content",
 not that the address deserves trust; that is the reviewer's part. Revisions in
 `builtins.getFlake`, `fetchTree`, `fetchGit` or a hold in `config/updates.json` are
-compared with their hash, but not with a branch, so the review policy sends them to the
-operator. Reviewed builds take a few minutes longer and need the hosts of all inputs to be
-reachable; the native `phoenix-switch` does not. Routine updates verify their publishers
+compared with a hash only if one is given, and never with a branch, so the review policy sends them to the
+operator. Without kept downloads a reviewed build takes about a minute longer and needs the
+hosts of all inputs to be reachable. Routine updates verify their publishers
 themselves and skip this stage.
 
 | Code | Meaning | Next step |

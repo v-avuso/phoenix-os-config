@@ -15,6 +15,7 @@ from pathlib import Path
 import pwd
 import re
 import secrets
+import shutil
 import signal
 import socket
 import stat
@@ -392,6 +393,61 @@ def as_user(config, user, argv, run, **kwargs):
                 '--clear-groups', '--no-new-privs', *argv], **kwargs)
 
 
+# What Nix downloaded for the evaluation, without results of evaluation or build.
+FETCHES = re.compile(r'fetcher-cache-v\d+\.sqlite|(git|tarball-cache-)v\d+')
+FETCH_LIMIT = 1 << 30
+
+
+def fetch_cache(config):
+    """Downloads of approved deployments: root's own, used and replaced only as a copy."""
+    return Path(config['work']).parent / 'fetch-cache'
+
+
+def copy_fetches(source, target):
+    target.mkdir(mode=0o700, parents=True)
+    size = 0
+    try:
+        for entry in source.iterdir():
+            if not FETCHES.fullmatch(entry.name):
+                continue
+            for path in (entry, *entry.rglob('*')):
+                status, copy = path.lstat(), target / path.relative_to(source)
+                if stat.S_ISDIR(status.st_mode):
+                    copy.mkdir(mode=0o700)
+                elif stat.S_ISREG(status.st_mode):
+                    size += status.st_size
+                    if size > FETCH_LIMIT:
+                        raise ValueError('fetch cache is too large')
+                    shutil.copyfile(path, copy)
+                else:
+                    raise ValueError('fetch cache contains a special file')
+    except (OSError, ValueError):
+        shutil.rmtree(target, ignore_errors=True)  # Never use a part of it.
+        raise
+
+
+def lend_fetches(config, home, lock):
+    """Give the build its own copy, before the builder may write to its home.
+
+    Return whether the kept inputs were already verified for exactly this lock.
+    """
+    kept = fetch_cache(config)
+    try:
+        copy_fetches(kept, home / '.cache/nix')
+        return (kept / 'flake.lock').read_text() == lock
+    except (OSError, ValueError):
+        return False  # Download everything.
+
+
+def keep_fetches(config, home, fresh, lock):
+    """Keep the downloads of a deployment that the security reviewer has just approved."""
+    shutil.rmtree(fetch_cache(config), ignore_errors=True)
+    with contextlib.suppress(OSError, ValueError):  # Without them the next build starts empty.
+        copy_fetches(home / '.cache/nix', fresh)
+        (fresh / 'flake.lock').write_text(lock)
+        fresh.rename(fetch_cache(config))
+
+
 DERIVATION = re.compile(r'Derive\(\[(.*?)\],\[(.*?)\],\[', re.S)
 DERIVATION_OUTPUT = re.compile(r'\("([^"]*)","([^"]*)","([^"]*)","([^"]*)"\)')
 DERIVATION_INPUT = re.compile(r'\("([^"]+)",\[')
@@ -463,6 +519,23 @@ def verify_lock(files, source, store_url, review, run_nix):
                                *review.LOCKED, 'path:' + source]))
     if used['locks'] != json.loads(files['flake.lock']):
         raise DeploymentFailure('build', 'lock-file-outdated')
+    # Nix takes the content of one input for another with the same hash.
+    revisions = {}
+    for node in used['locks'].get('nodes', {}).values():
+        locked = node.get('locked', {})
+        identity = locked.get('type'), locked.get('rev', locked.get('url'))
+        if revisions.setdefault(locked.get('narHash'), identity) != identity:
+            raise DeploymentFailure('build', 'input-hash-mismatch')
+
+
+def fetch_inputs(source, store_url, review, run_nix):
+    """Fetch every input and compare it with the lock, before the evaluation.
+
+    Nix takes any store path with the locked hash for the input, and the evaluation can
+    add one. Until then only Nix itself writes to the evaluation store.
+    """
+    run_nix(['flake', 'archive', '--store', store_url, *review.LOCKED,
+             '--option', 'accept-flake-config', 'false', 'path:' + source])
 
 
 def verify_sources(config, security, request, source, closure, evaluation, store_url, review, run_nix):
@@ -601,7 +674,13 @@ def process_inner(config, request, uid, pid, state):
     reason_hash = hashlib.sha256(request['reason'].strip().encode()).hexdigest()
     print(json.dumps(dict(event='requested', uid=uid, pid=pid, action=request['action'],
                           target=request['target'], reason_sha256=reason_hash)), flush=True)
-    with tempfile.TemporaryDirectory(prefix='request-', dir=config['work']) as directory:
+    if os.geteuid() == 0:  # The caller holds the deployment lock, so none of these is in use.
+        for abandoned in Path('/dev/shm').glob('phoenix-evaluation-*'):
+            if abandoned.lstat().st_uid == 0:
+                shutil.rmtree(abandoned, ignore_errors=True)
+    # The evaluation store is 400,000 small files for one use; in memory they cost no disk time.
+    with tempfile.TemporaryDirectory(prefix='request-', dir=config['work']) as directory, \
+         tempfile.TemporaryDirectory(prefix='phoenix-evaluation-', dir='/dev/shm') as memory:
         temporary = Path(directory)
         temporary.chmod(0o755)
         source = temporary / 'source'
@@ -610,7 +689,9 @@ def process_inner(config, request, uid, pid, state):
         build_home = temporary / 'build'
         build_home.mkdir(mode=0o700)
         account = pwd.getpwnam(config['builderUser'])
-        os.chown(build_home, account.pw_uid, account.pw_gid)
+        verified = not routine_update and lend_fetches(config, build_home, request['files']['flake.lock'])
+        for path in (build_home, *build_home.rglob('*')):
+            os.chown(path, account.pw_uid, account.pw_gid)
         env = {'HOME': str(build_home), 'PATH': '/nonexistent',
                'NIX_CONFIG': 'accept-flake-config = false\n'}
         source_store = as_user(config, config['builderUser'], [config['nix'], 'store', 'add-path', str(source)],
@@ -750,22 +831,26 @@ def process_inner(config, request, uid, pid, state):
             return as_user(config, config['builderUser'], [config['nix'], *arguments],
                            review.run_build, env=build_env, timeout=3600, **kwargs)
 
-        # An empty store for the evaluation makes Nix fetch every input and compare it
-        # with the lock. The routine update has already asked its publishers.
-        evaluation = temporary / 'evaluation'
+        # The evaluation gets a store of its own, because everyone can add content to the
+        # shared one. The routine update has already asked its publishers.
+        evaluation = Path(memory) / 'evaluation'
         store_url = 'local?root=' + str(evaluation) + '&require-sigs=false'
         if not routine_update:
+            Path(memory).chmod(0o755)
             evaluation.mkdir(mode=0o700)
             os.chown(evaluation, account.pw_uid, account.pw_gid)
         try:
             if not routine_update:
                 verify_lock(request['files'], source_store, store_url, review, run_nix)
+                if not verified:
+                    fetch_inputs(source_store, store_url, review, run_nix)
             closure = run_nix(['build', '--no-link', '--print-out-paths',
                                *([] if routine_update else ['--eval-store', store_url]),
                                *review.LOCKED, '--option', 'accept-flake-config', 'false',
                                'path:' + source_store + '#nixosConfigurations.' + request['target'] + '.config.system.build.toplevel'],
                               progress=progress).decode().strip()
         except review.BuildError as error:
+            shutil.rmtree(fetch_cache(config), ignore_errors=True)  # In case it is damaged.
             failure = DeploymentFailure('build', error.code)
             if request['action'] == 'update':
                 failure.diagnostics = error.diagnostics
@@ -887,6 +972,8 @@ def process_inner(config, request, uid, pid, state):
                 if toolchain_predecessor is not None:
                     security.approved_predecessor(config, toolchain_predecessor, store_path)
             security.approve(config, binding, branch, review.run, before_publish=recheck_approval)
+            if not checkpoint:
+                keep_fetches(config, build_home, temporary / 'fetches', request['files']['flake.lock'])
         if update_predecessor is not None:
             update_security.approve_update(config, binding, update_predecessor, branch, review.run, store_path,
                                           before_publish=lambda: recheck_bound(config, binding))
