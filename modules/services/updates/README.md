@@ -41,8 +41,8 @@ An unchanged day creates no commit. A failure changes nothing and shows a notifi
 With `addons`, the sources of the Firefox add-ons and VSCodium extensions are updated too.
 Each is built on its own first. If that fails, or its publisher cannot be reached, it stays
 at its old version, everything else is updated, and a notification says so. The
-[deployment policy](../../development/ai/agent/routine-update.py) must accept both sources
-before you turn it on; until then it would reject the whole update. Aloud is pinned by hand
+[deployment policy](../../development/ai/agent/routine-update.py) accepts exactly these
+two sources. Aloud is pinned by hand
 in the [Firefox module](../../apps/firefox/home.nix) and is not covered.
 
 ## Your work comes first

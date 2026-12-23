@@ -29,7 +29,10 @@
   phoenix.agent.wakeupDevices = [ "0000:10:00.4" ];
   hardware.bluetooth.enable = true;
   # Stages reviewed generations and never reboots. The deployment policy knows only this computer.
-  services.phoenixUpdates.enable = true;
+  services.phoenixUpdates = {
+    enable = true;
+    addons = true;
+  };
 
   phoenix.wow = {
     enable = true;
