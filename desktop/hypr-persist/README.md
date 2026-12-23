@@ -24,3 +24,5 @@ fixes the start command of apps that must not be guessed.
   workspace saved for its token. The
   [Firefox window identity](../firefox-window-identity/README.md)
   integration uses it for Firefox.
+- Windows on special workspaces, such as Discord and Psysonic, return there. The restore
+  closes those workspaces at the end, so a login does not start with an overlay.

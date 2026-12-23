@@ -1,0 +1,132 @@
+diff --git a/src/core/restore.rs b/src/core/restore.rs
+index 93ef725..b1ed059 100644
+--- a/src/core/restore.rs
++++ b/src/core/restore.rs
+@@ -336,6 +336,7 @@ impl RestoreEngine {
+             drop(ctl.keyword("misc:focus_on_activate true").await);
+         }
+         listener.abort();
++        close_special_workspaces(ctl).await;
+ 
+         tracing::info!(
+             "restore complete: {}/{total} apps ({} failed, {} pending)",
+@@ -2050,6 +2051,25 @@ fn terminal_cwd_flag(launch_cmd: &str) -> Option<&'static str> {
+         .map(|(_, flag)| *flag)
+ }
+ 
++/// Placing a window on a special workspace opens that workspace over the
++/// monitor's normal one. Close what the restore left open.
++async fn close_special_workspaces(ctl: &HyprCtl) {
++    let Ok(monitors) = ctl.get_monitors().await else {
++        return;
++    };
++    for monitor in monitors {
++        let Some(workspace) = monitor.special_workspace else {
++            continue;
++        };
++        if let Some(name) = workspace.name.strip_prefix("special:") {
++            // The toggle acts on the focused monitor and would move the
++            // workspace there if it is open on another one.
++            drop(ctl.dispatch(&format!("focusmonitor {}", monitor.name)).await);
++            drop(ctl.dispatch(&format!("togglespecialworkspace {name}")).await);
++        }
++    }
++}
++
+ /// Before restoring windows, move each workspace to the monitor it was
+ /// originally saved on. Only binds to monitors that are currently connected;
+ /// workspaces targeting unavailable monitors get default Hyprland placement
+@@ -2182,6 +2202,10 @@ mod tests {
+                     log.lock().await.push(buf.clone());
+                     let response = if buf.contains("j/clients") {
+                         clients_json.lock().await.clone()
++                    } else if buf.contains("j/monitors") {
++                        r#"[{"id":0,"name":"DP-1","specialWorkspace":{"id":0,"name":""}},
++                            {"id":1,"name":"DP-2","specialWorkspace":{"id":-98,"name":"special:music"}}]"#
++                            .to_string()
+                     } else {
+                         "ok".to_string()
+                     };
+@@ -5175,4 +5199,34 @@ mod tests {
+ 
+         s1.abort();
+     }
++
++    #[tokio::test]
++    async fn restore_closes_special_workspaces_it_opened() {
++        let dir = tempfile::tempdir().unwrap();
++        let sock1 = dir.path().join(".socket.sock");
++        let (server, log) = RecordingSocket1::new(&sock1);
++        let s1 = tokio::spawn(server.serve());
++        let ctl = HyprCtl::new(HyprSocketPaths {
++            socket1: sock1,
++            socket2: dir.path().join(".socket2.sock"),
++        });
++
++        close_special_workspaces(&ctl).await;
++
++        let dispatched: Vec<String> = log
++            .lock()
++            .await
++            .iter()
++            .filter(|c| c.contains("dispatch"))
++            .cloned()
++            .collect();
++        assert_eq!(
++            dispatched,
++            [
++                "dispatch focusmonitor DP-2",
++                "dispatch togglespecialworkspace music"
++            ]
++        );
++        s1.abort();
++    }
+ }
+diff --git a/src/ipc/lua_compat.rs b/src/ipc/lua_compat.rs
+index 1cdc068..e61460c 100644
+--- a/src/ipc/lua_compat.rs
++++ b/src/ipc/lua_compat.rs
+@@ -100,6 +100,11 @@ pub fn translate_dispatch(args: &str) -> Result<String> {
+         // identically to `layoutmsg togglesplit`, so the same passthrough is
+         // used for preselect/splitratio/orientation*/addmaster/etc.
+         "layoutmsg" => Ok(format!(r"hl.dsp.layout({})", lua_quote(rest))),
++        "focusmonitor" => Ok(format!(r#"hl.dsp.focus({{ monitor = "{rest}" }})"#)),
++        "togglespecialworkspace" => Ok(format!(
++            "hl.dsp.workspace.toggle_special({})",
++            lua_quote(rest)
++        )),
+         // Confirmed: hl.dsp.workspace.move({ workspace = .., monitor = .. })
+         "moveworkspacetomonitor" => {
+             let (ws, monitor) = rest.split_once(' ').ok_or_else(|| {
+@@ -159,6 +164,18 @@ fn lua_quote(s: &str) -> String {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn special_workspace_on_a_monitor() {
++        assert_eq!(
++            translate_dispatch("focusmonitor DP-2").unwrap(),
++            r#"hl.dsp.focus({ monitor = "DP-2" })"#
++        );
++        assert_eq!(
++            translate_dispatch("togglespecialworkspace music").unwrap(),
++            r#"hl.dsp.workspace.toggle_special("music")"#
++        );
++    }
++
+     #[test]
+     fn focuswindow() {
+         assert_eq!(
+diff --git a/src/models.rs b/src/models.rs
+index 31afffa..fb99a89 100644
+--- a/src/models.rs
++++ b/src/models.rs
+@@ -90,6 +90,8 @@ pub struct HyprWorkspace {
+ pub struct HyprMonitor {
+     pub id: i64,
+     pub name: String,
++    #[serde(default, rename = "specialWorkspace")]
++    pub special_workspace: Option<HyprWorkspace>,
+ }
+ 
+ /// Resolved desktop entry info from XDG `.desktop` files.

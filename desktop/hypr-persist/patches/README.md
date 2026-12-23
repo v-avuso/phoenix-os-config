@@ -17,3 +17,8 @@
   longer choose a command by their arguments; such an app needs a desktop entry or
   `phoenix.hyprPersist.launchCommands`. Applies on top of the patch above and
   contains its own tests. Remove it when upstream quotes these values itself.
+- [close-restored-special-workspaces.patch](close-restored-special-workspaces.patch)
+  closes special workspaces at the end of a restore. Placing Discord or Psysonic on
+  theirs opens it, and a login would start with that app over the desktop. Applies on
+  top of the patches above and contains its own tests. Remove it when upstream restores
+  special workspaces without opening them.

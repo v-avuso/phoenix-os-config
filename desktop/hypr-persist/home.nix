@@ -18,6 +18,7 @@ let
     patches = [
       ./patches/window-identity-splash-allowlist.patch
       ./patches/quote-restored-commands.patch
+      ./patches/close-restored-special-workspaces.patch
     ];
     nativeBuildInputs = [
       pkgs.python3
