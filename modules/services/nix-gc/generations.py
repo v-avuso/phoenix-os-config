@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 KEEP_DAYS = 14
 KEEP_NEWEST = 10
-KEEP_BOOTED = 3
+KEEP_BOOTED = 5
 
 PROFILE = Path("/nix/var/nix/profiles/system")
 BOOTED = Path("/run/booted-system")

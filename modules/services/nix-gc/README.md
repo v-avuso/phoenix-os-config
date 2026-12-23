@@ -13,7 +13,7 @@
 
 - every system generation created in the last 14 days;
 - the newest 10, whatever their age;
-- the booted system, the current profile, and the last 3 known-booted systems.
+- the booted system, the current profile, and the last 5 known-booted systems.
 
 Everything else is deleted before the upstream `nix-gc` service collects
 unreachable store paths, every Sunday at 22:30 Europe/Berlin, after the nightly update. `phoenix-gc` starts

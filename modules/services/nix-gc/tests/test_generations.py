@@ -57,13 +57,13 @@ class Files(unittest.TestCase):
             self.assertEqual([(g.number, g.created) for g in read_generations(root / "system")],
                              [(9, 9), (10, 10), (100, 100)])
 
-    def test_record_keeps_the_last_three_distinct_boots(self):
+    def test_record_keeps_the_last_five_distinct_boots(self):
         with tempfile.TemporaryDirectory() as directory:
             record = Path(directory) / "booted"
             self.assertEqual(read_record(record), [])
-            for system in ("/a", "/b", "/a", "/c", "/d"):
+            for system in ("/a", "/b", "/a", "/c", "/d", "/e", "/f"):
                 record_boot(record, system)
-            self.assertEqual(read_record(record), ["/a", "/c", "/d"])
+            self.assertEqual(read_record(record), ["/a", "/c", "/d", "/e", "/f"])
 
 
 if __name__ == "__main__":
